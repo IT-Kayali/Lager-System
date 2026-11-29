@@ -26,9 +26,11 @@ class SystemUserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->normalizeUsername($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'username' => ['nullable', 'required_without:email', 'string', 'min:2', 'max:40', 'regex:/\A[a-z0-9][a-z0-9._-]*\z/', 'unique:users,username'],
+            'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys($this->roles()))],
             'is_active' => ['nullable', 'boolean'],
             'password' => ['required', 'string', Password::default(), 'confirmed'],
@@ -39,6 +41,7 @@ class SystemUserController extends Controller
         $user = User::create($data);
 
         ActivityLog::record('user.created', $user, [
+            'username' => $user->username,
             'email' => $user->email,
             'role' => $user->role,
         ]);
@@ -62,9 +65,16 @@ class SystemUserController extends Controller
         UserSessionService $userSessions
     ): RedirectResponse
     {
+        if (! $request->exists('username')) {
+            $request->merge(['username' => $user->username]);
+        }
+
+        $this->normalizeUsername($request);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'username' => ['required', 'string', 'min:2', 'max:40', 'regex:/\A[a-z0-9][a-z0-9._-]*\z/', Rule::unique('users', 'username')->ignore($user->id)],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(array_keys($this->roles()))],
             'is_active' => ['nullable', 'boolean'],
             'password' => ['nullable', 'string', Password::default(), 'confirmed'],
@@ -95,15 +105,23 @@ class SystemUserController extends Controller
         $roleChanged = $oldRole !== $data['role'];
         $activeChanged = (bool) $oldActive !== (bool) $data['is_active'];
 
+        $identityChanged = $user->username !== $data['username']
+            || (array_key_exists('email', $data) && $user->email !== $data['email']);
+
+        if (array_key_exists('email', $data) && $user->email !== $data['email']) {
+            $user->email_verified_at = null;
+        }
+
         $user->update($data);
 
-        $sessionsRevoked = $passwordChanged || $roleChanged || $activeChanged;
+        $sessionsRevoked = $passwordChanged || $roleChanged || $activeChanged || $identityChanged;
 
         if ($sessionsRevoked) {
             $userSessions->revoke($user);
         }
 
         ActivityLog::record('user.updated', $user, [
+            'username' => $user->username,
             'email' => $user->email,
             'old_role' => $oldRole,
             'new_role' => $user->role,
@@ -182,6 +200,17 @@ class SystemUserController extends Controller
             ->where('is_active', true)
             ->where('id', '!=', $user->id)
             ->doesntExist();
+    }
+
+    private function normalizeUsername(Request $request): void
+    {
+        $username = $request->input('username');
+
+        if (is_string($username)) {
+            $request->merge([
+                'username' => strtolower(trim($username)),
+            ]);
+        }
     }
 
     private function roles(): array

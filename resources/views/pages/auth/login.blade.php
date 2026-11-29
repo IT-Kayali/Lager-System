@@ -55,16 +55,16 @@
                     </div>
 
                     <div class="login-field">
-                        <label for="email">E-Mail-Adresse</label>
+                        <label for="email">Benutzername oder E-Mail-Adresse</label>
                         <div class="login-input">
-                            <i class="bi bi-envelope"></i>
+                            <i class="bi bi-person"></i>
                             <input
                                 id="email"
                                 name="email"
-                                type="email"
+                                type="text"
                                 value="{{ old('email') }}"
-                                placeholder="name@firma.de"
-                                autocomplete="email"
+                                placeholder="Benutzername oder E-Mail-Adresse"
+                                autocomplete="username"
                                 required
                                 autofocus
                             >

@@ -15,7 +15,7 @@ new #[Title('Profile settings')] class extends Component {
     use ProfileValidationRules;
 
     public string $name = '';
-    public string $email = '';
+    public ?string $email = null;
 
     /**
      * Mount the component.
@@ -32,6 +32,10 @@ new #[Title('Profile settings')] class extends Component {
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
+
+        $this->email = filled($this->email)
+            ? trim($this->email)
+            : null;
 
         $validated = $this->validate($this->profileRules($user->id));
 
@@ -83,8 +87,19 @@ new #[Title('Profile settings')] class extends Component {
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
+            <flux:input
+                label="Benutzername"
+                value="{{ auth()->user()->username }}"
+                readonly
+            />
+
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input
+                    wire:model="email"
+                    label="E-Mail-Adresse (optional)"
+                    type="email"
+                    autocomplete="email"
+                />
 
                 {{-- @chisel-email-verification --}}
                 @if ($this->hasUnverifiedEmail)

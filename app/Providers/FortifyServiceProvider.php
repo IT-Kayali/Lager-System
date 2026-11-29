@@ -47,11 +47,15 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureAuthentication(): void
     {
         Fortify::authenticateUsing(function (Request $request): ?User {
-            $username = Fortify::username();
+            $request->merge(['remember' => false]);
 
-            $user = User::query()
-                ->where($username, (string) $request->input($username))
-                ->first();
+            $identifier = $request->input(Fortify::username());
+
+            if (! is_string($identifier)) {
+                return null;
+            }
+
+            $user = User::findForLogin($identifier);
 
             if (
                 ! $user
@@ -88,9 +92,22 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $input = $request->input(Fortify::username());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            $identifier = is_string($input)
+                ? Str::lower(trim($input))
+                : '';
+
+            $user = User::findForLogin($identifier);
+
+            $key = $user
+                ? 'user:'.$user->getKey()
+                : 'identifier:'.hash('sha256', $identifier);
+
+            return [
+                Limit::perMinute(5)->by($key.'|'.$request->ip()),
+                Limit::perMinute(60)->by('login-ip:'.$request->ip()),
+            ];
         });
 
     }

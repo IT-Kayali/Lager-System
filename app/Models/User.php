@@ -33,6 +33,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name',
+        'username',
         'email',
         'password',
         'role',
@@ -51,6 +52,69 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user): void {
+            if (blank($user->username)) {
+                $user->username = self::generateUsername(
+                    (string) ($user->email ?: $user->name)
+                );
+            }
+        });
+    }
+
+    public static function generateUsername(string $source): string
+    {
+        $base = Str::lower(Str::ascii(
+            Str::before($source, '@')
+        ));
+
+        $base = preg_replace('/[^a-z0-9._-]+/', '-', $base);
+        $base = substr(trim($base, '._-'), 0, 40);
+
+        if (strlen($base) < 2) {
+            $base = 'user';
+        }
+
+        $candidate = $base;
+        $counter = 2;
+
+        while (self::query()->where('username', $candidate)->exists()) {
+            $suffix = '-'.$counter++;
+            $candidate = substr($base, 0, 40 - strlen($suffix)).$suffix;
+        }
+
+        return $candidate;
+    }
+
+    public static function findForLogin(string $identifier): ?self
+    {
+        $identifier = Str::lower(trim($identifier));
+
+        if ($identifier === '' || strlen($identifier) > 255) {
+            return null;
+        }
+
+        if (str_contains($identifier, '@')) {
+            return self::query()
+                ->whereRaw('LOWER(email) = ?', [$identifier])
+                ->first();
+        }
+
+        return self::query()
+            ->where('username', $identifier)
+            ->first();
+    }
+
+    /**
+     * Persistent authentication is disabled.
+     * Keep the database column for compatibility.
+     */
+    public function getRememberToken(): ?string
+    {
+        return null;
     }
 
     public function hasRole(string|array $roles): bool

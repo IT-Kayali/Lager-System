@@ -1145,3 +1145,71 @@ wurden vereinheitlicht.
 - Manuelle Browser-Funktionsprüfung erfolgreich.
 - Mindestbestand, Reservierungsfreigabe und Preisberechnung manuell bestätigt.
 - Vollständige automatisierte Regressionstests und MySQL-Parallelitätstests noch offen.
+
+
+## Benutzerverwaltung – Benutzername und E-Mail-Anmeldung
+
+### Anmeldung
+
+- Anmeldung mit Benutzername oder E-Mail-Adresse.
+- Passwort bleibt verpflichtend.
+- Benutzernamen werden unabhängig von Groß- und Kleinschreibung erkannt.
+- Keine dauerhafte Anmeldung über Remember-Me-Cookies.
+- Manipulierte Remember-Me-Anfragen werden ignoriert.
+- Deaktivierte Benutzer können sich nicht anmelden.
+- Benutzername und E-Mail teilen sich dasselbe kontobezogene Anmeldeversuchslimit.
+- Zusätzliches IP-basiertes Anmeldeversuchslimit.
+
+### Benutzerverwaltung
+
+- Separates und eindeutiges Datenbankfeld username.
+- Kurze Benutzernamen wie lager, verkauf oder admin.
+- Benutzernamen mit 2 bis 40 Zeichen.
+- E-Mail-Adresse ist optional.
+- Benutzernamen können durch Administratoren geändert werden.
+- Bestehende Rollen und Berechtigungen bleiben erhalten.
+- Bestehende zentrale Passwortregeln bleiben aktiv.
+- Schutz des letzten aktiven Administrators bleibt erhalten.
+- Bestehende Sitzungen werden bei administrativen Änderungen
+  von Benutzername, E-Mail, Passwort, Rolle oder Status widerrufen.
+
+### Bestehende Benutzerkonten
+
+- Automatische Vergabe eindeutiger Benutzernamen während der Migration.
+- Bestehende E-Mail-Adressen, Passwörter und Rollen bleiben erhalten.
+- Vorhandene Remember-Me-Tokens werden ungültig gemacht.
+- Alle acht vorhandenen Benutzerkonten wurden erfolgreich migriert.
+
+### Profil und Passwort-Wiederherstellung
+
+- Persönliche Profilverwaltung unterstützt Konten ohne E-Mail-Adresse.
+- Benutzername wird im persönlichen Profil angezeigt.
+- Konten mit E-Mail behalten die bestehende Passwort-Wiederherstellung.
+- Konten ohne E-Mail können ihr Passwort durch einen Administrator
+  zurücksetzen lassen.
+
+### Technische Umsetzung
+
+- Bestehende Laravel-Fortify-Authentifizierung erweitert.
+- Datenbankmigration:
+  2026_11_29_213300_add_username_to_users_table.php
+- Bestehendes Login-Design und Branding bleiben erhalten.
+- Aus Kompatibilitätsgründen bleibt der interne Login-Feldname email erhalten.
+- Keine zusätzlichen Composer- oder JavaScript-Abhängigkeiten.
+
+### Prüfstatus
+
+- Datenbank-Backup erfolgreich erstellt und geprüft.
+- Datenbankmigration erfolgreich abgeschlossen.
+- PHP-Syntaxprüfungen erfolgreich.
+- Laravel-Route- und View-Cache erfolgreich erstellt.
+- Lesende Benutzernamen-, E-Mail- und Remember-Me-Prüfungen
+  für alle acht vorhandenen Konten erfolgreich.
+- Manueller Funktionstest durch Betreiber bestätigt.
+- 13 zusätzliche automatisierte Funktionstests vorbereitet.
+- Vollständige automatisierte Prüfung erfolgt über GitHub Actions.
+
+### Hinweis zur Datenbanksicherung
+
+Backups mit älterer Tabellenstruktur können aufgrund der
+Schemaänderung eine gesonderte Wiederherstellung erfordern.
