@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\ApplicationSetting;
 use App\Models\Offer;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -14,27 +15,16 @@ class OfferFulfillmentService
 {
     public function complete(Offer $offer): void
     {
-        if ($offer->isCompleted() || $offer->completed_at) {
-            throw new RuntimeException('Dieses Angebot wurde bereits erledigt.');
-        }
+        DB::transaction(function () use ($offer): void {
+            $offer = $this->lockEditableOffer($offer);
+            $items = $offer->items()->orderBy('id')->get();
+            $inventory = app(InventoryAvailability::class);
+            $products = $inventory->lockProducts($items->pluck('product_id'));
+            $inventory->assertOffer($items, $products, $offer->id, allowArchived: true);
 
-        if ($offer->isFinal()) {
-            throw new RuntimeException('Dieses Angebot ist bereits abgeschlossen.');
-        }
-
-        DB::transaction(function () use ($offer) {
-            $offer = Offer::query()
-                ->with('items.product')
-                ->lockForUpdate()
-                ->findOrFail($offer->id);
-
-            foreach ($offer->items as $item) {
-                $product = Product::query()
-                    ->lockForUpdate()
-                    ->findOrFail($item->product_id);
-
+            foreach ($items as $item) {
                 $this->deductProductByFifo(
-                    product: $product,
+                    product: $products->get($item->product_id),
                     quantity: (float) $item->quantity,
                     offer: $offer
                 );
@@ -50,42 +40,91 @@ class OfferFulfillmentService
                 'offer_number' => $offer->offer_number,
                 'total' => (float) $offer->total,
             ]);
-        });
+        }, 5);
     }
 
     public function cancel(Offer $offer, string $status = Offer::STATUS_CANCELLED): void
     {
-        if ($offer->isFinal()) {
-            throw new RuntimeException('Dieses Angebot ist bereits abgeschlossen.');
+        if (! in_array($status, [Offer::STATUS_CANCELLED, Offer::STATUS_RESERVATION_EXPIRED], true)) {
+            throw new RuntimeException('Ungültiger Stornierungsstatus.');
         }
 
-        $offer->update([
-            'status' => $status,
-            'cancelled_at' => now(),
-            'reservation_released_at' => now(),
-        ]);
+        DB::transaction(function () use ($offer, $status): void {
+            $offer = $this->lockEditableOffer($offer, allowExpired: true);
+            app(InventoryAvailability::class)->lockProducts($offer->items()->pluck('product_id'));
+            $offer->update([
+                'status' => $status,
+                'cancelled_at' => now(),
+                'reservation_released_at' => now(),
+            ]);
 
-        ActivityLog::record(
-            $status === Offer::STATUS_CANCELLED ? 'offer.cancelled' : 'offer.reservation_expired',
-            $offer,
-            [
+            ActivityLog::record(
+                $status === Offer::STATUS_CANCELLED ? 'offer.cancelled' : 'offer.reservation_expired',
+                $offer,
+                ['offer_number' => $offer->offer_number],
+            );
+        }, 5);
+    }
+
+    /** Active status transitions must use the same inventory check as saving. */
+    public function changeStatus(Offer $offer, string $status, ?string $source = null): void
+    {
+        if ($status === Offer::STATUS_COMPLETED) {
+            $this->complete($offer);
+
+            return;
+        }
+
+        if (in_array($status, [Offer::STATUS_CANCELLED, Offer::STATUS_RESERVATION_EXPIRED], true)) {
+            $this->cancel($offer, $status);
+
+            return;
+        }
+
+        if (! in_array($status, Offer::RESERVING_STATUSES, true)) {
+            throw new RuntimeException('Ungültiger Angebotsstatus.');
+        }
+
+        DB::transaction(function () use ($offer, $status, $source): void {
+            $offer = $this->lockEditableOffer($offer);
+            $oldStatus = $offer->status;
+            if ($oldStatus === $status) {
+                return;
+            }
+
+            $items = $offer->items()->get();
+            $inventory = app(InventoryAvailability::class);
+            $products = $inventory->lockProducts($items->pluck('product_id'));
+            $inventory->assertOffer($items, $products, $offer->id, allowArchived: true);
+
+            $attributes = ['status' => $status];
+            if ($status === Offer::STATUS_OFFER) {
+                $attributes['reserved_until'] = now()->addHours(ApplicationSetting::reservationHours());
+            }
+            $offer->update($attributes);
+            ActivityLog::record('offer.status.updated', $offer, [
                 'offer_number' => $offer->offer_number,
-            ]
-        );
+                'old_status' => $oldStatus,
+                'new_status' => $status,
+            ] + ($source === null ? [] : ['source' => $source]));
+        }, 5);
+    }
+
+    private function lockEditableOffer(Offer $expected, bool $allowExpired = false): Offer
+    {
+        $offer = Offer::query()->lockForUpdate()->findOrFail($expected->id);
+        if ($offer->status !== $expected->status || $offer->isFinal() || $offer->completed_at !== null
+            || (! $allowExpired && $offer->status === Offer::STATUS_OFFER && $offer->reserved_until?->isPast())
+            || StockMovement::query()->where('reference_type', Offer::class)
+                ->where('reference_id', $offer->id)->where('type', 'out')->exists()) {
+            throw new RuntimeException('Das Angebot wurde bereits geändert, ist abgelaufen oder enthält eine Lagerabbuchung. Bitte aktualisieren.');
+        }
+
+        return $offer;
     }
 
     private function deductProductByFifo(Product $product, float $quantity, Offer $offer): void
     {
-        $totalStock = (float) $product->batches()->sum('quantity');
-
-        if ($quantity > $totalStock) {
-            throw new RuntimeException(
-                'Nicht genug Bestand für ' . $product->product_code . ' — ' . $product->name .
-                '. Benötigt: ' . \App\Support\GermanNumber::format($quantity) .
-                ', vorhanden: ' . \App\Support\GermanNumber::format($totalStock)
-            );
-        }
-
         $remaining = $quantity;
 
         $batches = ProductBatch::query()

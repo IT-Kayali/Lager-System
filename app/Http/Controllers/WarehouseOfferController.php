@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ActivityLog;
-use App\Models\ApplicationSetting;
 use App\Models\Offer;
 use App\Services\OfferFulfillmentService;
 use App\Services\ReservationReleaseService;
 use App\Services\WarehouseNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -108,22 +107,9 @@ class WarehouseOfferController extends Controller
         $oldStatus = $offer->status;
 
         try {
-            if ($newStatus === Offer::STATUS_COMPLETED) {
-                $fulfillmentService->complete($offer);
-            } else {
-                $offer->update(['status' => $newStatus]);
-                ActivityLog::record('offer.status.updated', $offer, [
-                    'offer_number' => $offer->offer_number,
-                    'old_status' => $oldStatus,
-                    'new_status' => $newStatus,
-                    'source' => 'warehouse',
-                ]);
-            }
+            $fulfillmentService->changeStatus($offer, $newStatus, 'warehouse');
 
             if ($newStatus === Offer::STATUS_OFFER) {
-                $offer->update([
-                    'reserved_until' => now()->addHours(ApplicationSetting::reservationHours()),
-                ]);
                 $warehouseNotifications->dismissOffer($offer);
 
                 return redirect()
@@ -132,6 +118,8 @@ class WarehouseOfferController extends Controller
             }
 
             return redirect()->route('warehouse.offers.show', $offer)->with('success', 'Status wurde geändert.');
+        } catch (ValidationException $exception) {
+            return redirect()->route('warehouse.offers.show', $offer)->with('error', $exception->validator->errors()->first());
         } catch (\Throwable $exception) {
             report($exception);
 

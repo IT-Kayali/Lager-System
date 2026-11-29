@@ -123,4 +123,6 @@
         defer
     ></script>
 
+    <script src="{{ asset('js/offer-stock-validation.js') }}?v=1" defer></script>
+
 </x-layouts.premium>

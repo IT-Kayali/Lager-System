@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\ApplicationSetting;
-use App\Models\BranchWithdrawal;
 use App\Models\Customer;
 use App\Models\ManualPriceRule;
 use App\Models\Offer;
 use App\Models\Product;
 use App\Models\ProductPriceTier;
+use App\Models\StockMovement;
+use App\Services\InventoryAvailability;
+use App\Services\OfferFulfillmentService;
+use App\Services\ReservationReleaseService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,14 +90,14 @@ class OfferController extends Controller
     }
 
     public function show(Offer $offer): View { $offer->load(['customer.group', 'items.product', 'internalNotes.user']); return view('pages.offers.show', compact('offer')); }
-    public function create(): View { return view('pages.offers.create', ['offer' => new Offer(), 'customers' => $this->customers(), 'products' => $this->products(), 'templates' => $this->templates(), 'formItems' => collect([['product_id' => '', 'quantity' => '', 'line_total' => '']])]); }
+    public function create(): View { app(ReservationReleaseService::class)->releaseExpired(); return view('pages.offers.create', ['offer' => new Offer(), 'customers' => $this->customers(), 'products' => $this->products(), 'templates' => $this->templates(), 'formItems' => collect([['product_id' => '', 'quantity' => '', 'line_total' => '']])]); }
 
     public function pricePreview(Request $request): JsonResponse
     {
         $data = $request->validate([
             'customer_id' => ['required', 'exists:customers,id'],
             'product_id' => ['required', 'exists:products,id'],
-            'quantity' => ['required', 'numeric', 'gt:0', 'max:5000'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999.999', 'decimal:0,3'],
         ]);
 
         $customer = Customer::with('group')->findOrFail($data['customer_id']);
@@ -112,15 +115,35 @@ class OfferController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $this->normalizeShippingData($this->validatedData($request)); $customer = Customer::with('group')->findOrFail($data['customer_id']); $cleanItems = $this->cleanItems($data['items']);
-        if ($cleanItems->isEmpty()) return back()->withInput()->with('error', 'Bitte mindestens eine Produktposition mit einer Menge größer als 0 hinzufügen.');
-        $prepared = $this->prepareItems($customer, $cleanItems); $total = collect($prepared)->sum('line_total');
-        $offer = DB::transaction(function () use ($customer, $data, $prepared, $total) { $offer = Offer::create(['customer_id' => $customer->id, 'user_id' => auth()->id(), 'status' => Offer::STATUS_OFFER, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'document_type' => 'offer', 'subtotal' => $total, 'total' => $total, 'reserved_until' => now()->addHours(ApplicationSetting::reservationHours()), 'notes' => $data['notes'] ?? null]); $this->syncOfferItems($offer, $prepared); ActivityLog::record('offer.created', $offer, ['offer_number' => $offer->offer_number, 'customer' => $customer->company_name, 'total' => $total]); return $offer; });
+        app(ReservationReleaseService::class)->releaseExpired();
+        $data = $this->normalizeShippingData($this->validatedData($request));
+        $customer = Customer::with('group')->findOrFail($data['customer_id']);
+        $cleanItems = $this->cleanItems($data['items']);
+        if ($cleanItems->isEmpty()) {
+            return back()->withInput()->with('error', 'Bitte mindestens eine Produktposition mit einer Menge größer als 0 hinzufügen.');
+        }
+
+        $offer = DB::transaction(function () use ($customer, $data, $cleanItems) {
+            $inventory = app(InventoryAvailability::class);
+            $products = $inventory->lockProducts($cleanItems->pluck('product_id'));
+            $inventory->assertOffer($cleanItems, $products);
+            $products->load(['categories', 'priceTiers', 'manualPriceRules']);
+            $prepared = $this->prepareItems($customer, $cleanItems, $products);
+            $total = collect($prepared)->sum('line_total');
+            $offer = Offer::create(['customer_id' => $customer->id, 'user_id' => auth()->id(), 'status' => Offer::STATUS_OFFER, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'document_type' => 'offer', 'subtotal' => $total, 'total' => $total, 'reserved_until' => now()->addHours(ApplicationSetting::reservationHours()), 'notes' => $data['notes'] ?? null]);
+            $this->syncOfferItems($offer, $prepared);
+            ActivityLog::record('offer.created', $offer, ['offer_number' => $offer->offer_number, 'customer' => $customer->company_name, 'total' => $total]);
+
+            return $offer;
+        }, 5);
+
         return redirect()->route('offers.show', $offer)->with('success', 'Angebot ' . $offer->offer_number . ' wurde erstellt und Ware wurde reserviert.');
     }
 
     public function edit(Offer $offer): View|RedirectResponse
     {
+        app(ReservationReleaseService::class)->releaseExpired();
+        $offer->refresh();
         if (! $this->canEdit($offer)) {
             return redirect()
                 ->route('offers.show', $offer)
@@ -137,7 +160,7 @@ class OfferController extends Controller
         return view('pages.offers.edit', [
             'offer' => $offer,
             'customers' => $this->customers(),
-            'products' => $this->products(),
+            'products' => $this->products($offer),
             'templates' => $this->templates(),
             'formItems' => $offer->items->map(fn ($item) => [
                 'product_id' => $item->product_id,
@@ -149,6 +172,8 @@ class OfferController extends Controller
 
     public function update(Request $request, Offer $offer): RedirectResponse
     {
+        app(ReservationReleaseService::class)->releaseExpired();
+        $offer->refresh();
         if (! $this->canEdit($offer)) {
             return redirect()
                 ->route('offers.show', $offer)
@@ -159,54 +184,97 @@ class OfferController extends Controller
                         : 'Dieses Angebot kann nicht mehr bearbeitet werden.'
                 );
         }
-        $data = $this->normalizeShippingData($this->validatedData($request)); $customer = Customer::with('group')->findOrFail($data['customer_id']); $cleanItems = $this->cleanItems($data['items']);
-        if ($cleanItems->isEmpty()) return back()->withInput()->with('error', 'Bitte mindestens eine Produktposition mit einer Menge größer als 0 hinzufügen.');
-        $prepared = $this->prepareItems($customer, $cleanItems, $offer); $total = collect($prepared)->sum('line_total');
-        DB::transaction(function () use ($offer, $customer, $data, $prepared, $total) { $offer->update(['customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null]); $offer->items()->delete(); $this->syncOfferItems($offer, $prepared); ActivityLog::record('offer.updated', $offer, ['offer_number' => $offer->offer_number, 'total' => $total]); });
+        $data = $this->normalizeShippingData($this->validatedData($request));
+        $customer = Customer::with('group')->findOrFail($data['customer_id']);
+        $cleanItems = $this->cleanItems($data['items']);
+        if ($cleanItems->isEmpty()) {
+            return back()->withInput()->with('error', 'Bitte mindestens eine Produktposition mit einer Menge größer als 0 hinzufügen.');
+        }
+
+        DB::transaction(function () use ($offer, $customer, $data, $cleanItems): void {
+            $offer = Offer::query()->lockForUpdate()->findOrFail($offer->id);
+            if (! $this->canEdit($offer)) {
+                throw ValidationException::withMessages(['items' => 'Dieses Angebot kann nicht mehr bearbeitet werden.']);
+            }
+
+            $inventory = app(InventoryAvailability::class);
+            $oldIds = $offer->items()->pluck('product_id');
+            $products = $inventory->lockProducts($oldIds->merge($cleanItems->pluck('product_id')));
+            $inventory->assertOffer($cleanItems, $products, $offer->id);
+            $products->load(['categories', 'priceTiers', 'manualPriceRules']);
+            $prepared = $this->prepareItems($customer, $cleanItems, $products);
+            $total = collect($prepared)->sum('line_total');
+            $offer->update(['customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null]);
+            $offer->items()->delete();
+            $this->syncOfferItems($offer, $prepared);
+            ActivityLog::record('offer.updated', $offer, ['offer_number' => $offer->offer_number, 'total' => $total]);
+        }, 5);
+
         return redirect()->route('offers.show', $offer)->with('success', 'Angebot wurde aktualisiert.');
     }
 
-    public function updateStatus(Request $request, Offer $offer): RedirectResponse { $data = $request->validate(['status' => ['required', 'string', 'in:' . implode(',', array_keys($this->statuses()))]]); $oldStatus = $offer->status; $offer->update(['status' => $data['status']]); ActivityLog::record('offer.status.updated', $offer, ['offer_number' => $offer->offer_number, 'old_status' => $oldStatus, 'new_status' => $offer->status]); return redirect()->route('offers.show', $offer)->with('success', 'Status wurde geändert.'); }
     public function cancel(Offer $offer): RedirectResponse
     {
-        if (auth()->user()?->isSales() && $offer->status !== Offer::STATUS_OFFER) {
-            return redirect()
-                ->route('offers.index')
-                ->with('error', 'Das Angebot wurde bereits an das Lager übergeben und kann vom Verkauf nicht mehr storniert werden.');
-        }
+        app(ReservationReleaseService::class)->releaseExpired();
+        $cancelled = DB::transaction(function () use ($offer): bool {
+            $offer = Offer::query()->lockForUpdate()->findOrFail($offer->id);
+            if ((auth()->user()?->isSales() && $offer->status !== Offer::STATUS_OFFER)
+                || ! $offer->isReservationActive()) {
+                return false;
+            }
 
-        if (! $offer->isReservationActive()) {
+            app(OfferFulfillmentService::class)->cancel($offer);
+
+            return true;
+        }, 5);
+
+        if (! $cancelled) {
             return redirect()->route('offers.index')->with('error', 'Dieses Angebot kann nicht storniert werden.');
         }
 
-        $offer->update(['status' => Offer::STATUS_CANCELLED]);
-        ActivityLog::record('offer.cancelled', $offer, ['offer_number' => $offer->offer_number]);
+        app(\App\Services\WarehouseNotificationService::class)->dismissOffer($offer);
 
         return redirect()->route('offers.index')->with('success', 'Angebot wurde storniert. Die Reservierung wurde freigegeben.');
     }
 
     public function destroy(Offer $offer): RedirectResponse
     {
-        if ($offer->status === Offer::STATUS_COMPLETED) { $hasFifoMovements = \App\Models\StockMovement::query()->where('reference_type', Offer::class)->where('reference_id', $offer->id)->exists(); if ($hasFifoMovements) return redirect()->route('offers.index')->with('error', 'Erledigte Angebote mit FIFO-Abbuchung können nicht gelöscht werden. Bitte als Nachweis behalten.'); }
-        $number = $offer->offer_number; $offer->items()->delete(); $offer->delete(); ActivityLog::record('offer.deleted', null, ['offer_number' => $number]); return redirect()->route('offers.index')->with('success', 'Angebot wurde gelöscht.');
+        $deleted = DB::transaction(function () use ($offer): bool {
+            $offer = Offer::query()->lockForUpdate()->findOrFail($offer->id);
+            if ($offer->isCompleted() || $offer->completed_at !== null
+                || StockMovement::query()->where('reference_type', Offer::class)
+                    ->where('reference_id', $offer->id)->where('type', 'out')->exists()) {
+                return false;
+            }
+
+            // Reservierungen bestehen aus aktiven Angebotspositionen, nicht aus
+            // physischen Abbuchungen. Atomisches Löschen gibt sie genau einmal frei.
+            app(InventoryAvailability::class)->lockProducts($offer->items()->pluck('product_id'));
+            $number = $offer->offer_number;
+            $offer->items()->delete();
+            $offer->delete();
+            ActivityLog::record('offer.deleted', null, ['offer_number' => $number]);
+
+            return true;
+        }, 5);
+
+        return $deleted
+            ? redirect()->route('offers.index')->with('success', 'Angebot wurde gelöscht. Die Reservierung wurde freigegeben.')
+            : redirect()->route('offers.index')->with('error', 'Erledigte Angebote oder Angebote mit Lagerabbuchung können nicht gelöscht werden. Bitte als Nachweis behalten.');
     }
 
     private function validatedData(Request $request): array
     {
-        return $request->validate(['customer_id' => ['required', 'exists:customers,id'], 'template_type' => ['required', 'in:with_company,without_company'], 'shipping_method' => ['nullable', 'string', 'max:255'], 'shipping_price_gross' => ['nullable', 'numeric', 'min:0'], 'carton_count' => ['nullable', 'required_if:shipping_method,Lieferung', 'integer', 'min:1', 'max:9999'], 'notes' => ['nullable', 'string'], 'items' => ['required', 'array'], 'items.*.product_id' => ['nullable', 'exists:products,id'], 'items.*.quantity' => ['nullable', 'numeric', 'min:0'], 'items.*.line_total' => ['nullable', 'numeric', 'min:0', 'max:999999999.99']]);
+        return $request->validate(['customer_id' => ['required', 'exists:customers,id'], 'template_type' => ['required', 'in:with_company,without_company'], 'shipping_method' => ['nullable', 'string', 'max:255'], 'shipping_price_gross' => ['nullable', 'numeric', 'min:0'], 'carton_count' => ['nullable', 'required_if:shipping_method,Lieferung', 'integer', 'min:1', 'max:9999'], 'notes' => ['nullable', 'string'], 'items' => ['required', 'array'], 'items.*.product_id' => ['nullable', 'exists:products,id'], 'items.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:999999999.999', 'decimal:0,3'], 'items.*.line_total' => ['nullable', 'numeric', 'min:0', 'max:999999999.99']]);
     }
 
     private function cleanItems(array $items): Collection { return collect($items)->filter(fn ($item) => ! empty($item['product_id']) && (float) ($item['quantity'] ?? 0) > 0)->values(); }
 
-    private function prepareItems(Customer $customer, Collection $items, ?Offer $editingOffer = null): array
+    private function prepareItems(Customer $customer, Collection $items, Collection $products): array
     {
-        $products = Product::query()->with(['categories', 'priceTiers', 'manualPriceRules'])->whereIn('id', $items->pluck('product_id'))->get()->keyBy('id'); $prepared = [];
+        $prepared = [];
         foreach ($items as $item) {
             $product = $products->get((int) $item['product_id']); $quantity = (float) $item['quantity']; if (! $product) continue;
-            $reservedElsewhere = $this->reservedQuantityForProduct($product->id, $editingOffer?->id); $available = max(0, (float) $product->total_stock - $reservedElsewhere);
-            if ($quantity > $available) {
-                throw ValidationException::withMessages(['items' => "Für {$product->name} sind nur {$available} {$product->unitLabel('de')} verfügbar. Bitte Menge anpassen."]);
-            }
             $pricing = $this->resolvePrice($product, $customer, $quantity);
             $automaticTotal = round($quantity * (float) $pricing['price'], 2);
             $hasManualTotal = array_key_exists('line_total', $item) && $item['line_total'] !== null && $item['line_total'] !== '';
@@ -224,10 +292,10 @@ class OfferController extends Controller
     }
 
     private function syncOfferItems(Offer $offer, array $prepared): void { foreach ($prepared as $item) $offer->items()->create($item); }
-    private function reservedQuantityForProduct(int $productId, ?int $excludeOfferId = null): float { $offerReserved = (float) \App\Models\OfferItem::query()->where('product_id', $productId)->whereHas('offer', fn ($q) => $q->whereIn('status', Offer::RESERVING_STATUSES)->when($excludeOfferId, fn ($q2) => $q2->where('id', '!=', $excludeOfferId)))->sum('quantity'); $branchReserved = (float) \App\Models\BranchWithdrawalItem::query()->where('product_id', $productId)->whereHas('withdrawal', fn ($q) => $q->whereIn('status', BranchWithdrawal::RESERVING_STATUSES))->sum('quantity'); return $offerReserved + $branchReserved; }
     private function canEdit(Offer $offer): bool
     {
-        if ($offer->isFinal()) {
+        if ($offer->isFinal() || $offer->completed_at !== null
+            || ($offer->status === Offer::STATUS_OFFER && $offer->reserved_until?->isPast())) {
             return false;
         }
 
@@ -238,66 +306,37 @@ class OfferController extends Controller
         return auth()->user()?->isManager() ?? false;
     }
     private function customers(): Collection { return Customer::query()->with('group')->orderByRaw('LOWER(company_name) ASC')->get(); }
-    /**
-     * Bestandsanzeige für die Angebotsformulare in Sammelabfragen berechnen.
-     * Die zentrale Lagerlogik für Reservierungen und Buchungen bleibt unverändert.
-     */
-    private function products(): Collection
+    /** Bulk stock metadata; never query inventory once per option or row. */
+    private function products(?Offer $editingOffer = null): Collection
     {
-        $products = Product::query()
-            ->active()
-            ->with(['categories', 'priceTiers', 'manualPriceRules'])
-            ->naturalNameOrder()
-            ->get();
-
-        if ($products->isEmpty()) {
-            return $products;
-        }
-
-        $totalStocks = DB::table('product_batches')
-            ->select('product_id')
-            ->selectRaw('SUM(quantity) AS total_quantity')
-            ->groupBy('product_id')
-            ->pluck('total_quantity', 'product_id');
-
-        $offerReservations = collect();
-        if (\Illuminate\Support\Facades\Schema::hasTable('offers')
-            && \Illuminate\Support\Facades\Schema::hasTable('offer_items')) {
-            $offerReservations = DB::table('offer_items')
-                ->join('offers', 'offers.id', '=', 'offer_items.offer_id')
-                ->whereIn('offers.status', Offer::RESERVING_STATUSES)
-                ->select('offer_items.product_id')
-                ->selectRaw('SUM(offer_items.quantity) AS reserved_quantity')
-                ->groupBy('offer_items.product_id')
-                ->pluck('reserved_quantity', 'offer_items.product_id');
-        }
-
-        $branchReservations = collect();
-        if (\Illuminate\Support\Facades\Schema::hasTable('branch_withdrawals')
-            && \Illuminate\Support\Facades\Schema::hasTable('branch_withdrawal_items')) {
-            $branchReservations = DB::table('branch_withdrawal_items')
-                ->join('branch_withdrawals', 'branch_withdrawals.id', '=', 'branch_withdrawal_items.branch_withdrawal_id')
-                ->whereIn('branch_withdrawals.status', BranchWithdrawal::RESERVING_STATUSES)
-                ->select('branch_withdrawal_items.product_id')
-                ->selectRaw('SUM(branch_withdrawal_items.quantity) AS reserved_quantity')
-                ->groupBy('branch_withdrawal_items.product_id')
-                ->pluck('reserved_quantity', 'branch_withdrawal_items.product_id');
-        }
-
+        $products = Product::query()->active()->with(['categories', 'priceTiers', 'manualPriceRules'])->naturalNameOrder()->get();
+        $stock = app(InventoryAvailability::class)->snapshot($products, excludeOffer: $editingOffer?->id);
         foreach ($products as $product) {
-            $id = $product->getKey();
-            $total = (float) $totalStocks->get($id, 0);
-            $reserved = (float) $offerReservations->get($id, 0)
-                + (float) $branchReservations->get($id, 0);
-
-            $product->setAttribute(
-                'offer_editor_available_stock',
-                max(0.0, $total - $reserved)
-            );
+            $product->setAttribute('offer_editor_stock', $stock[$product->id]);
+            $product->setAttribute('offer_editor_available_stock', $stock[$product->id]['max'] / 1000);
         }
 
         return $products;
     }
+
+    public function stockPreview(Request $request): JsonResponse
+    {
+        app(ReservationReleaseService::class)->releaseExpired();
+        $data = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'product_ids.*' => ['required', 'integer', 'distinct'],
+            'offer_id' => ['nullable', 'integer', 'exists:offers,id'],
+        ]);
+        $offer = isset($data['offer_id']) ? Offer::query()->findOrFail($data['offer_id']) : null;
+        if ($offer !== null) {
+            abort_unless($this->canEdit($offer), 403);
+        }
+        $products = Product::query()->active()->whereIn('id', $data['product_ids'])->get();
+
+        return response()->json(['stock' => app(InventoryAvailability::class)->snapshot($products, excludeOffer: $offer?->id)])
+            ->header('Cache-Control', 'no-store');
+    }
+
     private function templates(): array { return ['with_company' => 'Mit Firmendaten & Logo', 'without_company' => 'Ohne Firmendaten & Logo']; }
     private function statuses(): array { return Offer::STATUS_LABELS; }
     private function normalizeShippingData(array $data): array
