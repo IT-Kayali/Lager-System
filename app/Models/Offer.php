@@ -27,16 +27,33 @@ class Offer extends Model
 
     protected function casts(): array
     {
-        return ['shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime'];
+        return ['shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime'];
     }
 
     protected static function booted(): void
     {
+        static::saving(function (Offer $offer): void {
+            if (! $offer->exists) {
+                $offer->status_changed_at = $offer->created_at
+                    ?? $offer->freshTimestamp();
+            } elseif ($offer->isDirty('status')) {
+                $offer->status_changed_at = $offer->freshTimestamp();
+            }
+        });
+
         static::creating(function (Offer $offer): void {
             if (! $offer->offer_number) {
                 $offer->offer_number = static::nextOfferNumber();
             }
         });
+    }
+
+    public function scopeLatestStatusChange(
+        \Illuminate\Database\Eloquent\Builder $query
+    ): \Illuminate\Database\Eloquent\Builder {
+        return $query
+            ->orderByDesc('status_changed_at')
+            ->orderByDesc('id');
     }
 
     public static function nextOfferNumber(): string
