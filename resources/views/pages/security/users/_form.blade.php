@@ -33,14 +33,37 @@
             </div>
 
             <div class="premium-form-field">
-                <label for="email">E-Mail <span>*</span></label>
+                <label for="username">Benutzername <span>*</span></label>
+                <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    class="premium-input @error('username') premium-invalid-field @enderror"
+                    value="{{ old('username', $user->username) }}"
+                    placeholder="z. B. lager"
+                    minlength="2"
+                    maxlength="40"
+                    required
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                >
+                @error('username')
+                    <div class="system-user-form-error">{{ $message }}</div>
+                @enderror
+                <div class="system-user-form-help">
+                    Buchstaben, Zahlen, Punkt, Bindestrich und Unterstrich.
+                </div>
+            </div>
+
+            <div class="premium-form-field">
+                <label for="email">E-Mail <span class="optional">(optional)</span></label>
                 <input
                     id="email"
                     name="email"
                     type="email"
                     class="premium-input @error('email') premium-invalid-field @enderror"
                     value="{{ old('email', $user->email) }}"
-                    required
                     autocomplete="email"
                 >
                 @error('email')
@@ -189,7 +212,7 @@
             <div>
                 <strong>Sitzungsschutz aktiv</strong>
                 <span>
-                    Wird Status, Rolle oder Passwort geändert, werden bestehende
+                    Werden Benutzername, E-Mail, Status, Rolle oder Passwort geändert, werden bestehende
                     Anmeldesitzungen dieses Benutzers automatisch beendet.
                 </span>
             </div>

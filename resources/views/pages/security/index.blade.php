@@ -29,6 +29,7 @@
                 <thead>
                     <tr>
                         <th>Name</th>
+                        <th>Benutzername</th>
                         <th>E-Mail</th>
                         <th>Rolle</th>
                         <th>Status</th>
@@ -40,7 +41,8 @@
                     @foreach ($users as $user)
                         <tr>
                             <td><strong>{{ $user->name }}</strong></td>
-                            <td>{{ $user->email }}</td>
+                            <td><strong>{{ $user->username ?? '–' }}</strong></td>
+                            <td>{{ $user->email ?: '–' }}</td>
                             <td><span class="premium-badge ok">{{ $user->roleLabel() }}</span></td>
                             <td>
                                 @if ($user->is_active)

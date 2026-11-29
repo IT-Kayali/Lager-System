@@ -23,6 +23,10 @@
             </flux:button>
         </form>
 
+        <p class="text-center text-sm text-zinc-500">
+            Konten ohne E-Mail-Adresse: Bitte wende dich zum Zurücksetzen des Passworts an einen Administrator.
+        </p>
+
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-400">
             <span>{{ __('Or, return to') }}</span>
             <flux:link :href="route('login')" wire:navigate>{{ __('log in') }}</flux:link>
