@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ActivityLog;
 use App\Models\Offer;
 use App\Services\OfferFulfillmentService;
 use App\Services\WarehouseNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class OfferStatusController extends Controller
 {
@@ -18,6 +18,8 @@ class OfferStatusController extends Controller
         WarehouseNotificationService $warehouseNotifications
     ): RedirectResponse
     {
+        app(\App\Services\ReservationReleaseService::class)->releaseExpired();
+        $offer->refresh();
         $data = $request->validate([
             'status' => ['required', 'string', 'in:' . implode(',', array_keys($this->statuses()))],
         ]);
@@ -57,15 +59,7 @@ class OfferStatusController extends Controller
                     ->with('success', 'Status wurde geändert. Die Reservierung wurde freigegeben.');
             }
 
-            $offer->update([
-                'status' => $newStatus,
-            ]);
-
-            ActivityLog::record('offer.status.updated', $offer, [
-                'offer_number' => $offer->offer_number,
-                'old_status' => $oldStatus,
-                'new_status' => $newStatus,
-            ]);
+            $fulfillmentService->changeStatus($offer, $newStatus);
 
             if ($newStatus === Offer::STATUS_IN_PROGRESS && $oldStatus !== Offer::STATUS_IN_PROGRESS) {
                 $warehouseNotifications->notifyOfferHandoff($offer);
@@ -76,6 +70,8 @@ class OfferStatusController extends Controller
             return redirect()
                 ->route('offers.show', $offer)
                 ->with('success', 'Status wurde geändert.');
+        } catch (ValidationException $exception) {
+            return redirect()->route('offers.show', $offer)->with('error', $exception->validator->errors()->first());
         } catch (\Throwable $exception) {
             report($exception);
 
