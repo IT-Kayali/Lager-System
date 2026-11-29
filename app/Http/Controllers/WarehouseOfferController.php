@@ -63,7 +63,7 @@ class WarehouseOfferController extends Controller
                 });
             })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->latest()
+            ->latestStatusChange()
             ->paginate(15)
             ->withQueryString();
 

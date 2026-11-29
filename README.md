@@ -1213,3 +1213,53 @@ wurden vereinheitlicht.
 
 Backups mit älterer Tabellenstruktur können aufgrund der
 Schemaänderung eine gesonderte Wiederherstellung erfordern.
+
+
+## Angebote – Sortierung nach letzter Statusänderung
+
+### Funktion
+
+- Angebote werden nach der letzten tatsächlichen Statusänderung
+  absteigend sortiert.
+- Zuletzt im Status geänderte Angebote stehen oben.
+- Einheitliche Sortierung für Verwaltung, Manager, Verkauf und Lager.
+- Neue Angebote erhalten einen initialen Status-Zeitstempel.
+- Änderungen von Preisen, Mengen, Notizen und Dokumentvorlagen
+  verändern die Sortierung nicht.
+- Automatische Reservierungsabläufe werden berücksichtigt.
+- Identische Statuszeitpunkte werden zusätzlich nach ID
+  absteigend sortiert.
+- Suchfunktionen, Filter, Berechtigungen und Seitenaufteilung
+  bleiben unverändert.
+
+### Technische Umsetzung
+
+- Neues indiziertes Datenbankfeld status_changed_at.
+- Zentrale Aktualisierung im Eloquent-Angebotsmodell.
+- Gemeinsamer Query-Scope latestStatusChange.
+- Migration:
+  2026_11_29_220000_add_status_changed_at_to_offers_table.php
+- Historische Zeitpunkte werden aus Aktivitätsprotokollen und
+  vorhandenen Statuszeitpunkten rekonstruiert.
+- Falls keine passende Historie existiert, wird das
+  Erstellungsdatum verwendet.
+- Keine Änderung an der FIFO- und Mindestbestandslogik.
+- Keine zusätzlichen Abhängigkeiten.
+
+### Prüfstatus
+
+- Datenbank-Backup erfolgreich geprüft.
+- Migration erfolgreich abgeschlossen.
+- Alle 83 bestehenden Angebote besitzen einen Status-Zeitstempel.
+- PHP-Syntaxprüfungen erfolgreich.
+- Serverseitige Sortierung erfolgreich geprüft.
+- Manueller Funktionstest durch Betreiber bestätigt.
+- Preis- und Vorlagenänderungen verändern die Sortierung nicht.
+- Neun zusätzliche automatisierte Funktionstests vorbereitet.
+- Automatisierte Ausführung über GitHub Actions.
+
+### Hinweis
+
+Historische Statuszeitpunkte sind nur so genau wie die
+vorhandenen Aktivitätsprotokolle und Statusdaten.
+Nach der Schemaänderung wird ein neues Datenbank-Backup erstellt.
