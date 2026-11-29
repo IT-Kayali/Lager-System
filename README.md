@@ -1307,6 +1307,10 @@ Nach der Schemaänderung wird ein neues Datenbank-Backup erstellt.
   1013 Bestellpositionen und 343 Produkte mit Bestellverlauf.
 - Sieben Browser-Funktionstests durch Betreiber bestätigt.
 - Zehn zusätzliche automatisierte Funktionstests vorbereitet.
+- HTTP-Tests prüfen die tatsächlich gerenderte HTML-Tabelle
+  einschließlich Mengen, Reihenfolge, Seitenaufteilung und Rollen.
+- Kompatibilität mit der vorhandenen SortableTables-
+  Nachbearbeitung der HTTP-Antworten berücksichtigt.
 - Automatisierte Ausführung über GitHub Actions.
 
 ### Einschränkungen

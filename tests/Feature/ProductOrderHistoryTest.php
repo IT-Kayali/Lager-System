@@ -5,6 +5,7 @@ use App\Models\CustomerGroup;
 use App\Models\Offer;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     $this->manager = User::factory()->create([
@@ -35,6 +36,59 @@ beforeEach(function () {
         'minimum_stock' => 0,
     ]);
 });
+
+function historyTestRows(TestResponse $response): array
+{
+    $document = new DOMDocument;
+
+    $loaded = $document->loadHTML(
+        $response->getContent(),
+        LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
+    );
+
+    if (! $loaded) {
+        throw new RuntimeException(
+            'Product history HTML could not be parsed.'
+        );
+    }
+
+    $xpath = new DOMXPath($document);
+
+    $nodes = $xpath->query(
+        "//table[contains(concat(' ', normalize-space(@class), ' '), ' offers-modern-table ')]/tbody/tr"
+    );
+
+    if ($nodes === false) {
+        throw new RuntimeException(
+            'Product history table query failed.'
+        );
+    }
+
+    $rows = [];
+
+    foreach ($nodes as $node) {
+        $rows[] = [
+            'number' => (string) $xpath->evaluate(
+                'normalize-space(td[1]/a/strong)',
+                $node
+            ),
+            'quantity' => (string) $xpath->evaluate(
+                'normalize-space(td[3])',
+                $node
+            ),
+        ];
+    }
+
+    return $rows;
+}
+
+function historyTestNumbers(TestResponse $response): array
+{
+    return array_column(
+        historyTestRows($response),
+        'number'
+    );
+}
 
 function historyTestOffer(
     Customer $customer,
@@ -108,10 +162,8 @@ it('only includes orders containing the selected product', function () {
         ->get(route('products.show', $this->product))
         ->assertOk();
 
-    $history = $response->viewData('orderHistory');
-
-    expect($history->total())->toBe(1)
-        ->and($history->first()->id)->toBe($matching->id);
+    expect(historyTestNumbers($response))
+        ->toBe([$matching->offer_number]);
 
     $response->assertDontSee($unrelated->offer_number);
 });
@@ -130,12 +182,12 @@ it('combines matching positions without duplicating orders', function () {
         ->get(route('products.show', $this->product))
         ->assertOk();
 
-    $history = $response->viewData('orderHistory');
-
-    expect($history->total())->toBe(1)
-        ->and($history->first()->items->count())->toBe(2)
-        ->and((float) $history->first()->items->sum('quantity'))
-        ->toBe(375.0);
+    expect(historyTestRows($response))->toBe([
+        [
+            'number' => $offer->offer_number,
+            'quantity' => '375,000 Gramm',
+        ],
+    ]);
 
     $response->assertSee('375,000');
 });
@@ -174,12 +226,10 @@ it('sorts the product history by the latest status change', function () {
         ->get(route('products.show', $this->product))
         ->assertOk();
 
-    expect(
-        $response->viewData('orderHistory')
-            ->getCollection()
-            ->pluck('id')
-            ->all()
-    )->toBe([$older->id, $newer->id]);
+    expect(historyTestNumbers($response))->toBe([
+        $older->offer_number,
+        $newer->offer_number,
+    ]);
 
     $response->assertSeeInOrder([
         $older->offer_number,
@@ -233,8 +283,8 @@ it('restricts warehouse history to authorized order statuses', function () {
         ->get(route('products.show', $this->product))
         ->assertOk();
 
-    expect($response->viewData('orderHistory')->total())
-        ->toBe(3);
+    expect(historyTestNumbers($response))
+        ->toHaveCount(3);
 
     foreach ($visible as $offer) {
         $response->assertSee($offer->offer_number)
@@ -304,6 +354,8 @@ it('does not grant crm access to product order history', function () {
 });
 
 it('paginates the history with fifteen orders per page', function () {
+    $numbers = [];
+
     for ($i = 0; $i < 16; $i++) {
         $offer = historyTestOffer(
             $this->customer,
@@ -311,25 +363,26 @@ it('paginates the history with fifteen orders per page', function () {
         );
 
         historyTestItem($offer, $this->product, 100);
+
+        $numbers[] = $offer->offer_number;
     }
+
+    $numbers = array_reverse($numbers);
 
     $response = $this->actingAs($this->manager)
         ->get(route('products.show', $this->product))
         ->assertOk();
 
-    $history = $response->viewData('orderHistory');
+    expect(historyTestNumbers($response))
+        ->toBe(array_slice($numbers, 0, 15));
 
-    expect($history->total())->toBe(16)
-        ->and($history->count())->toBe(15)
-        ->and($history->lastPage())->toBe(2);
+    $response->assertSee('order_history_page=2');
 
     $response = $this->get(route('products.show', [
         'product' => $this->product,
         'order_history_page' => 2,
     ]))->assertOk();
 
-    expect($response->viewData('orderHistory')->count())
-        ->toBe(1)
-        ->and($response->viewData('orderHistory')->currentPage())
-        ->toBe(2);
+    expect(historyTestNumbers($response))
+        ->toBe(array_slice($numbers, 15));
 });
