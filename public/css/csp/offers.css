@@ -1037,3 +1037,22 @@
             grid-template-columns: 1fr !important;
         }
     }
+
+
+/* ERP14/15 stock validation */
+#offer-main-form .offer-stock-invalid {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12) !important;
+}
+
+#offer-main-form .offer-stock-message {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 6px;
+}
+
+#offer-main-form .offer-stock-message.is-error {
+    color: #dc2626;
+    font-weight: 700;
+}

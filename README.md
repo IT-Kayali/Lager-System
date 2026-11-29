@@ -1104,3 +1104,44 @@ wurden vereinheitlicht.
 - Einzel- und Sammellöschen behalten die aktuelle Suchanfrage, das Suchfeld, die Exaktsuche, Sortierung und Seitenzahl bei. Existiert die bisherige Seite nicht mehr, wird auf die letzte verfügbare Seite des gefilterten Ergebnisses zurückgekehrt. Die aktuelle Produktliste hat eine feste Seitengröße von 15 und keinen separaten Kategoriefilter.
 - Beide Löschwege verwenden denselben serverseitigen Schutz. Produkte mit Angeboten, Chargen (auch bei Nullbestand), Lagerbewegungen oder Filialausgängen sowie archivierte Produkte werden nicht gelöscht. Bei einer gemischten Auswahl werden nur unbenutzte Produkte gelöscht; geschützte und fehlende Produkte werden separat gemeldet.
 - Die Sammelaktion akzeptiert ausschließlich gültige eindeutige Datenbank-IDs und die zugelassene Aktion. CSRF, bestehende Rollenberechtigungen und historische Belege bleiben geschützt. Keine Datenbankmigration oder Änderung der Lagerbuchungslogik.
+
+
+## ERP 14/15 – Mindestbestand und Echtzeitprüfung
+
+### Angebote und Lagerbestand
+
+- Mindestbestand wird bei der Angebotserstellung und Bearbeitung berücksichtigt.
+- Maximal verkaufbare Menge = Gesamtbestand minus aktive Reservierungen minus Mindestbestand, mindestens 0.
+- Reservierungen aus Angeboten und Filialausgängen werden berücksichtigt.
+- Mehrere Positionen desselben Produkts werden gemeinsam geprüft.
+- Beim Bearbeiten wird die eigene Reservierung nicht doppelt berücksichtigt.
+- Beim Löschen oder Stornieren werden aktive Reservierungen freigegeben.
+- Der physische Lagerbestand bleibt bei der Freigabe unverändert.
+- Abgeschlossene Angebote mit FIFO-Abbuchungen werden geschützt.
+- Serverseitige Bestandsprüfung innerhalb von Datenbanktransaktionen.
+- Mengenberechnung mit drei Nachkommastellen.
+
+### Echtzeitprüfung im Angebotsformular
+
+- Sofortige Prüfung bei der Mengeneingabe.
+- Rote Markierung bei Überschreitung der verkaufbaren Menge.
+- Anzeige der maximal verkaufbaren Menge.
+- Aktualisierung des Bestands alle fünf Sekunden.
+- Erneute serverseitige Prüfung beim Speichern.
+- Bestandsinformationen werden gesammelt geladen, um unnötige Datenbankabfragen zu vermeiden.
+
+### Technische Umsetzung
+
+- Zentraler Service: InventoryAvailability.
+- API-Endpunkt: GET /offers/stock-preview.
+- Zugriff auf die API ausschließlich für berechtigte Benutzer.
+- JavaScript: public/js/offer-stock-validation.js.
+- Automatisierte Tests für Bestandslogik und Performance ergänzt.
+
+### Prüfstatus
+
+- PHP- und JavaScript-Syntaxprüfungen erfolgreich.
+- Sechs JavaScript-Berechnungstests erfolgreich.
+- Manuelle Browser-Funktionsprüfung erfolgreich.
+- Mindestbestand, Reservierungsfreigabe und Preisberechnung manuell bestätigt.
+- Vollständige automatisierte Regressionstests und MySQL-Parallelitätstests noch offen.

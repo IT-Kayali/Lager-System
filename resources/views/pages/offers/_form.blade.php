@@ -80,7 +80,20 @@
     ];
 @endphp
 
-<div id="offer-items" class="offer-items-list">
+@error('items')
+    <div class="premium-error" role="alert">{{ $message }}</div>
+@enderror
+
+@foreach ($errors->get('items.*.quantity') as $messages)
+    @foreach ($messages as $message)
+        <div class="premium-error" role="alert">{{ $message }}</div>
+    @endforeach
+@endforeach
+
+<div id="offer-items" class="offer-items-list"
+    data-stock-preview-url="{{ route('offers.stock-preview') }}"
+    data-stock-offer-id="{{ $offer->exists ? $offer->id : '' }}"
+    data-stock-limits="{{ json_encode($products->mapWithKeys(fn ($product) => [(string) $product->id => $product->offer_editor_stock])) }}">
     @foreach ($itemsForForm as $index => $item)
         <div class="premium-card offer-item-row" data-csp-style="s-7853b09f">
             <div class="premium-form-grid" data-csp-style="s-0ff0a633">
@@ -91,7 +104,7 @@
                         @foreach ($products as $product)
                             <option value="{{ $product->id }}" @selected((string) ($item['product_id'] ?? '') === (string) $product->id)>
                                 {{ $product->name }}
-                                | {{ number_format($product->available_stock, 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
+                                | {{ number_format($product->offer_editor_available_stock, 3, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verkaufbar
                             </option>
                         @endforeach
                     </select>
@@ -169,7 +182,7 @@
                     @foreach ($products as $product)
                         <option value="{{ $product->id }}">
                             {{ $product->name }}
-                            | {{ number_format($product->available_stock, 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
+                            | {{ number_format($product->offer_editor_available_stock, 3, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verkaufbar
                         </option>
                     @endforeach
                 </select>
