@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ApplicationSetting;
+use App\Models\Offer;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductCategory;
@@ -137,8 +138,35 @@ class ProductController extends Controller
                 ->orderBy('id'),
         ]);
 
+        $user = auth()->user();
+
+        $isWarehouse = $user?->isWarehouse() ?? false;
+
+        $productItems = fn ($query) => $query
+            ->where('product_id', $product->id);
+
+        $orderHistory = Offer::query()
+            ->whereHas('items', $productItems)
+            ->when($isWarehouse, fn ($query) => $query
+                ->whereIn('status', [
+                    Offer::STATUS_IN_PROGRESS,
+                    Offer::STATUS_READY,
+                    Offer::STATUS_COMPLETED,
+                ]))
+            ->with([
+                'customer',
+                'items' => $productItems,
+            ])
+            ->latestStatusChange()
+            ->paginate(15, ['*'], 'order_history_page')
+            ->withQueryString();
+
         return view('pages.products.show', [
             'product' => $product,
+            'orderHistory' => $orderHistory,
+            'orderHistoryRoute' => $isWarehouse
+                ? 'warehouse.offers.show'
+                : 'offers.show',
         ]);
     }
 

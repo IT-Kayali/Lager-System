@@ -137,4 +137,6 @@
     </section>
 
 
+    @include('pages.products._order-history')
+
 </x-layouts.premium>

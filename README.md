@@ -1263,3 +1263,54 @@ Schemaänderung eine gesonderte Wiederherstellung erfordern.
 Historische Statuszeitpunkte sind nur so genau wie die
 vorhandenen Aktivitätsprotokolle und Statusdaten.
 Nach der Schemaänderung wird ein neues Datenbank-Backup erstellt.
+
+
+## Produktdetails – Bestellverlauf
+
+### Funktionen
+
+- Eigener Bestellverlauf unterhalb der Chargen jedes Produkts.
+- Anzeige der Angebotsnummer, des Kunden, des Erstellungsdatums,
+  der Produktmenge, des aktuellen Status und der letzten Statusänderung.
+- Direkter Link zur jeweiligen Angebots- oder Bestellansicht.
+- Ausschließlich Bestellpositionen des geöffneten Produkts.
+- Mehrere Positionen desselben Produkts werden pro Einheit
+  zusammengefasst.
+- Historische Einheiten werden berücksichtigt.
+- Sortierung nach letzter Statusänderung, neueste zuerst.
+- Seitenaufteilung mit 15 Bestellungen pro Seite.
+- Hinweis bei Produkten ohne Bestellungen.
+
+### Berechtigungen
+
+- Administrator, Manager und Verkauf sehen alle vorhandenen
+  Angebote und Bestellungen des Produkts.
+- Lager sieht ausschließlich In Bearbeitung, Abholbereit
+  und Erledigt.
+- CRM erhält keinen zusätzlichen Zugriff.
+- Verkaufspreise werden nicht zusätzlich offengelegt.
+- Bestehende Routen und Rollen bleiben erhalten.
+
+### Technische Umsetzung
+
+- Bestehende Verknüpfung über offers und offer_items.
+- Gefiltertes Eager Loading der Produktpositionen.
+- Keine neue Datenbanktabelle oder Migration.
+- Keine Änderung an Lagerbestand, Preisen, Chargen oder FIFO.
+- Neue Bestellungen erscheinen automatisch.
+- Bestehende Premium-Oberfläche wird weiterverwendet.
+
+### Prüfstatus
+
+- Datenbank-Backup erfolgreich geprüft.
+- Ausgangsbestand: 598 Produkte, 83 Angebote,
+  1013 Bestellpositionen und 343 Produkte mit Bestellverlauf.
+- Sieben Browser-Funktionstests durch Betreiber bestätigt.
+- Zehn zusätzliche automatisierte Funktionstests vorbereitet.
+- Automatisierte Ausführung über GitHub Actions.
+
+### Einschränkungen
+
+Der Bestellverlauf basiert auf vorhandenen Angebotspositionen.
+Gelöschte Bestellungen und frühere Versionen bearbeiteter
+Positionen werden nicht rekonstruiert.
