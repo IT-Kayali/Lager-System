@@ -466,7 +466,7 @@ it('übernimmt mehr als hundert Preise in einzelnen Paketen ohne Input-Limit', f
         ])->assertOk()->assertJsonPath('processed', $total - 2)->assertJsonPath('done', true);
 
         expect(ProductPriceTier::query()->where('customer_group_id', $group->id)->where('price', '7.00001')->count())->toBe($total - 2)
-            ->and(ProductPriceTier::query()->where('customer_group_id', $group->id)->where('price', 0)->count())->toBe(2);
+            ->and(ProductPriceTier::query()->where('customer_group_id', $group->id)->whereNull('price')->count())->toBe(2);
     } finally {
         @unlink($upload->getRealPath());
     }
