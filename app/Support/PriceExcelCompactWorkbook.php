@@ -6,13 +6,17 @@ use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class PriceExcelCompactWorkbook
 {
-    private const MARKER = 'ALOWIDAT_PRICE_MATRIX_V1';
+    private const MARKER = 'ALOWIDAT_PRICE_MATRIX_V2';
+
+    private const LEGACY_MARKER = 'ALOWIDAT_PRICE_MATRIX_V1';
 
     private const MAX_SLOTS = 50000;
 
@@ -22,7 +26,7 @@ class PriceExcelCompactWorkbook
 
     private int $count = 0;
 
-    public function __construct(private array $groupOrder = []) {}
+    public function __construct(private array $groupOrder = [], private bool $template = false) {}
 
     public function append(array $values, string $unit): void
     {
@@ -53,7 +57,11 @@ class PriceExcelCompactWorkbook
             foreach ([
                 'ALOWIDAT – Kompakte Preisliste',
                 'Nur die hellen Preisfelder ausfüllen. Graue Felder gehören zu keiner Preisregel.',
-                'Leere Preise werden ignoriert; 0 wird übernommen. Maximal fünf Nachkommastellen.',
+                $this->template
+                    ? 'Leere Felder in dieser Importvorlage ändern bestehende Preise nicht.'
+                    : 'Leere Preisfelder im Export deaktivieren den bisherigen Preis erst nach bestätigter Vorschau.',
+                'Ohne gültigen positiven Preis ist die betreffende Menge nicht verkaufbar. Maximal fünf Nachkommastellen.',
+                'Für eine gezielte Deaktivierung den aktuellen Export verwenden, nicht die leere Vorlage.',
                 'Keine Formeln, keine Änderungen an Überschriften oder ausgeblendeten Zuordnungen.',
                 'Einheiten und Kundengruppen werden beim Export dynamisch aus der Datenbank geladen.',
                 'Importvorschau prüfen und bestätigen. Alte Standarddateien bleiben gültig.',
@@ -110,14 +118,16 @@ class PriceExcelCompactWorkbook
         self::writeText($sheet, 1, 2, $unit['label']);
         self::writeText($sheet, 2, 1, self::MARKER);
         $sheet->setCellValue([2, 2], $width);
-        $sheet->getColumnDimension('A')->setWidth(32);
+        $nameWidth = 12;
+        foreach ($products as $product) {
+            $nameWidth = max($nameWidth, min(32, mb_strlen($product['name']) + 3));
+        }
+        $sheet->getColumnDimension('A')->setWidth($nameWidth);
         $sheet->getColumnDimension('B')->setVisible(false);
 
-        $colors = ['EAD99F', 'DFE2E7', 'CDE5F5', 'DFC1A5', 'DCD2EB'];
         $index = 0;
         $groupStart = 3;
         $previous = null;
-        $groupIndex = -1;
         foreach ($columns as $key => $column) {
             $col = $index + 3;
             if ($previous !== $column[0]) {
@@ -126,13 +136,10 @@ class PriceExcelCompactWorkbook
                 }
                 $groupStart = $col;
                 $previous = $column[0];
-                $groupIndex++;
                 self::writeText($sheet, $col, 1, (string) $column[1]);
             }
             self::writeText($sheet, $col, 2, self::rangeLabel($column));
-            $sheet->getStyle(self::address($col, 1) . ':' . self::address($col, 2))
-                ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($colors[$groupIndex % count($colors)]);
-            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($col))->setWidth(25);
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($col))->setWidth(15);
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($col + $width))->setVisible(false);
             $index++;
         }
@@ -158,14 +165,27 @@ class PriceExcelCompactWorkbook
                 if ($values[7] !== null) {
                     $sheet->setCellValueExplicit($cell, (float) $values[7], DataType::TYPE_NUMERIC);
                 }
-                $values[7] = null;
-                $json = json_encode($values, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                // An export records its original price; a blank template never clears a price.
+                $json = json_encode(['values' => $values, 'export' => ! $this->template], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
                 self::writeText($sheet, $col + $width, $row, hash_hmac('sha256', $json, (string) config('app.key')) . ':' . $json);
             }
             $row++;
         }
 
-        $sheet->getStyle('A1:' . self::address($width + 2, 2))->getFont()->setBold(true);
+        $lastColumn = Coordinate::stringFromColumnIndex($width + 2);
+        $sheet->getStyle('A1:' . $lastColumn . ($row - 1))->getFont()->setName('Arial')->setSize(10);
+        $sheet->getStyle('A1:' . $lastColumn . ($row - 1))->getBorders()->getAllBorders()
+            ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('D1D5DB');
+        $sheet->getStyle('A1:' . $lastColumn . '1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFF00');
+        $sheet->getStyle('A2:' . $lastColumn . '2')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('9CD4E5');
+        $header = $sheet->getStyle('A1:' . $lastColumn . '2');
+        $header->getFont()->setBold(true);
+        $header->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)
+            ->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+        $sheet->getRowDimension(1)->setRowHeight(28);
+        $sheet->getRowDimension(2)->setRowHeight(30);
+        $sheet->getDefaultRowDimension()->setRowHeight(16);
+        $sheet->getStyle('A3:A' . ($row - 1))->getAlignment()->setWrapText(true);
         $sheet->freezePane('C3');
     }
 
@@ -173,6 +193,7 @@ class PriceExcelCompactWorkbook
     {
         $rows = [];
         $sources = [];
+        $snapshots = [];
         $slots = 0;
         $units = 0;
         foreach ($book->getWorksheetIterator() as $sheet) {
@@ -180,7 +201,8 @@ class PriceExcelCompactWorkbook
                 continue;
             }
             $units++;
-            if (self::readCell($sheet, 2, 1) !== self::MARKER) {
+            $marker = self::readCell($sheet, 2, 1);
+            if (! in_array($marker, [self::MARKER, self::LEGACY_MARKER], true)) {
                 self::reject('Unbekanntes Preisblatt: ' . $sheet->getTitle());
             }
             $width = filter_var(self::readCell($sheet, 2, 2), FILTER_VALIDATE_INT, [
@@ -210,25 +232,39 @@ class PriceExcelCompactWorkbook
                 $name = self::readCell($sheet, 1, $row);
                 for ($col = 3; $col < $width + 3; $col++) {
                     $price = self::readCell($sheet, $col, $row);
-                    if ($price === null || trim((string) $price) === '') {
+                    $blank = $price === null || trim((string) $price) === '';
+                    if ($blank && $marker === self::LEGACY_MARKER) {
                         continue;
                     }
                     $source = $sheet->getTitle() . '!' . self::address($col, $row);
                     $encoded = (string) self::readCell($sheet, $col + $width, $row);
+                    if ($blank && $encoded === '') {
+                        continue; // Gray, unassigned slot.
+                    }
                     [$signature, $json] = array_pad(explode(':', $encoded, 2), 2, '');
                     if ($json === '' || ! hash_equals(hash_hmac('sha256', $json, (string) config('app.key')), $signature)) {
                         self::reject("{$source}: Keine gültige Preiszuordnung. Graue Felder dürfen nicht ausgefüllt werden.");
                     }
-                    $values = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+                    $payload = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+                    $export = $marker === self::MARKER && is_array($payload) && ($payload['export'] ?? false) === true;
+                    $values = $marker === self::MARKER ? ($payload['values'] ?? null) : $payload;
                     if (! is_array($values) || ! array_is_list($values) || count($values) !== count(PriceExcelImportPlan::HEADERS)
                         || (string) $name !== (string) $values[0]
                         || (string) self::readCell($sheet, 1, 2) !== (string) $values[6]
                         || $headers[$col] !== [(string) $values[1], self::rangeLabel([$values[10], $values[1], $values[2], $values[3], $values[4], $values[5]])]) {
                         self::reject("{$source}: Produkt, Einheit oder Spaltenüberschrift wurde verändert.");
                     }
-                    $values[7] = $price;
+                    $original = $values[7];
+                    if ($blank && (! $export || $original === null || (int) $values[11] === 0)) {
+                        continue;
+                    }
+                    $values[7] = $blank ? null : $price;
                     $rows[] = $values;
-                    $sources[count($rows) + 1] = $source;
+                    $line = count($rows) + 1;
+                    $sources[$line] = $source;
+                    if ($export && (int) $values[11] > 0) {
+                        $snapshots[$line] = $original === null ? null : number_format((float) $original, 5, '.', '');
+                    }
                 }
             }
         }
@@ -236,7 +272,7 @@ class PriceExcelCompactWorkbook
             self::reject('Keine Einheitentabellen vorhanden.');
         }
 
-        return [$rows, $sources];
+        return [$rows, $sources, $snapshots];
     }
 
     private static function columnKey(array $values): string

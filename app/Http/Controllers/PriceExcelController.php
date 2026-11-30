@@ -45,7 +45,7 @@ class PriceExcelController extends Controller
         $format = $request->validate(['format' => ['nullable', 'in:standard,compact']])['format'] ?? 'standard';
         $compact = $format === 'compact';
         $writer = $compact
-            ? new PriceExcelCompactWorkbook(array_flip($groups->pluck('id')->all()))
+            ? new PriceExcelCompactWorkbook(array_flip($groups->pluck('id')->all()), $template)
             : new PriceExcelStreamWriter();
 
         Product::query()
@@ -105,7 +105,7 @@ class PriceExcelController extends Controller
                                 $mode === 'staffel' ? $rule->min_grams : (float) $rule->min_quantity,
                                 $mode === 'staffel' ? $rule->max_grams : ($rule->max_quantity !== null ? (float) $rule->max_quantity : null),
                                 $product->unitLabel('de'),
-                                $template ? null : number_format((float) $rule->price, 5, '.', ''),
+                                $template || $rule->price === null || (float) $rule->price <= 0 ? null : number_format((float) $rule->price, 5, '.', ''),
                                 $mode === 'staffel' ? $rule->tier_label : $rule->label,
                                 $product->id,
                                 $group->id,
@@ -167,12 +167,13 @@ class PriceExcelController extends Controller
             $spreadsheet = $reader->load($path);
             try {
                 if ($compact) {
-                    [$rows, $sources] = PriceExcelCompactWorkbook::readRows($spreadsheet);
+                    [$rows, $sources, $snapshots] = PriceExcelCompactWorkbook::readRows($spreadsheet);
                     $spreadsheet->disconnectWorksheets();
                     $preview = $service->prepareCells(
                         count($rows) + 1,
                         fn (int $column, int $line) => $rows[$line - 2][$column - 1],
-                        $scope
+                        $scope,
+                        $snapshots
                     );
                     foreach ($preview['rows'] as &$row) {
                         $row['source_cell'] = $sources[$row['line']];

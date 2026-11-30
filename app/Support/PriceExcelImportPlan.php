@@ -55,7 +55,7 @@ class PriceExcelImportPlan
      * Both workbook formats use the same identity checks, price validation
      * and preview; line numbers remain unique for the existing batch API.
      */
-    public function prepareCells(int $lastRow, callable $readCell, string $scope): array
+    public function prepareCells(int $lastRow, callable $readCell, string $scope, array $snapshots = []): array
     {
         $groupId = $this->groupId($scope);
         if ($lastRow > 50001) {
@@ -76,7 +76,7 @@ class PriceExcelImportPlan
 
                 for ($candidateLine = $line; $candidateLine <= $chunkEnd; $candidateLine++) {
                     $price = $readCell(8, $candidateLine);
-                    if ($price === null || trim((string) $price) === '') {
+                    if (($price === null || trim((string) $price) === '') && ! isset($snapshots[$candidateLine])) {
                         continue;
                     }
 
@@ -107,8 +107,9 @@ class PriceExcelImportPlan
                 $values[$header] = $readCell($index + 1, $line);
             }
 
-            // Leere Preise sind ausdrücklich kein Lösch- oder Nullsetz-Befehl.
-            if ($values['price'] === null || trim((string) $values['price']) === '') {
+            // Only a signed compact export with an original price can clear it.
+            $blank = $values['price'] === null || trim((string) $values['price']) === '';
+            if ($blank && ! isset($snapshots[$line])) {
                 continue;
             }
 
@@ -134,22 +135,31 @@ class PriceExcelImportPlan
             }
             $seen[$uniqueKey] = $line;
 
-            $priceValue = GermanNumber::parse($values['price']);
-            // Excel speichert sehr kleine Zahlen oft als 1.0E-5. Diese dürfen
-            // nicht versehentlich als ungültige Preise verworfen werden.
-            if (is_int($priceValue) || is_float($priceValue)) {
-                $rounded = round((float) $priceValue, 5);
-                if (! is_finite((float) $priceValue) || abs((float) $priceValue - $rounded) > 0.00000001) {
-                    $this->reject("Zeile {$line}: Es sind maximal fünf Nachkommastellen erlaubt.");
+            $newPrice = null;
+            if (! $blank) {
+                $priceValue = GermanNumber::parse($values['price']);
+                // Excel speichert sehr kleine Zahlen oft als 1.0E-5. Diese dürfen
+                // nicht versehentlich als ungültige Preise verworfen werden.
+                if (is_int($priceValue) || is_float($priceValue)) {
+                    $rounded = round((float) $priceValue, 5);
+                    if (! is_finite((float) $priceValue) || abs((float) $priceValue - $rounded) > 0.00000001) {
+                        $this->reject("Zeile {$line}: Es sind maximal fünf Nachkommastellen erlaubt.");
+                    }
+                    $priceText = number_format($rounded, 5, '.', '');
+                } else {
+                    $priceText = trim((string) $priceValue);
                 }
-                $priceText = number_format($rounded, 5, '.', '');
-            } else {
-                $priceText = trim((string) $priceValue);
+                if (! preg_match('/^(?:0|[1-9]\d{0,8})(?:\.\d{1,5})?$/D', $priceText)) {
+                    $this->reject("Zeile {$line}: Der Preis muss zwischen 0 und 999999999 liegen und höchstens fünf Nachkommastellen haben.");
+                }
+                $newPrice = number_format((float) $priceText, 5, '.', '');
+                if ((float) $newPrice <= 0) {
+                    $this->reject("Zeile {$line}: Der Verkaufspreis muss größer als 0 sein. Zum Deaktivieren ein Preisfeld im aktuellen Kompaktexport leeren.");
+                }
             }
-            if (! preg_match('/^(?:0|[1-9]\d{0,8})(?:\.\d{1,5})?$/D', $priceText)) {
-                $this->reject("Zeile {$line}: Der Preis muss zwischen 0 und 999999999 liegen und höchstens fünf Nachkommastellen haben.");
+            if ($blank && $createManualRule) {
+                continue;
             }
-            $newPrice = number_format((float) $priceText, 5, '.', '');
 
             if ($createManualRule) {
                 $product = Product::query()->active()->with('categories')->find($productId);
@@ -198,7 +208,10 @@ class PriceExcelImportPlan
             }
 
             $this->verifyIdentity($record, $values, $mode, $productId, $rowGroupId, $line);
-            $oldPrice = number_format((float) $record->price, 5, '.', '');
+            $oldPrice = $this->storedPrice($record->price);
+            if (array_key_exists($line, $snapshots) && $oldPrice !== $snapshots[$line] && $oldPrice !== $newPrice) {
+                $this->reject("Zeile {$line}: Der Preis wurde seit dem Export verändert. Bitte einen aktuellen Export verwenden.");
+            }
 
             if ($oldPrice === $newPrice) {
                 continue;
@@ -263,7 +276,7 @@ class PriceExcelImportPlan
                             && $this->rangeValue($existing->first()->min_quantity) === '1.000'
                             && $existing->first()->max_quantity === null
                             && $existing->first()->label === $row['label']
-                            && number_format((float) $existing->first()->price, 5, '.', '') === $row['new_price']) {
+                            && $this->storedPrice($existing->first()->price) === $row['new_price']) {
                             continue;
                         }
 
@@ -298,7 +311,7 @@ class PriceExcelImportPlan
                     || (int) $record->product_id !== $row['product_id']
                     || (int) $record->customer_group_id !== $row['group_id']
                     || ($scopeId !== null && $scopeId !== $row['group_id'])
-                    || ! in_array(number_format((float) $record->price, 5, '.', ''), [$row['old_price'], $row['new_price']], true)
+                    || ! in_array($this->storedPrice($record->price), [$row['old_price'], $row['new_price']], true)
                     || $this->rangeValue($row['mode'] === 'staffel' ? $record->min_grams : $record->min_quantity) !== $row['min']
                     || $this->rangeValue($row['mode'] === 'staffel' ? $record->max_grams : $record->max_quantity) !== $row['max']
                     || ($row['mode'] === 'staffel' && $record->tier_key !== $row['tier_key'])
@@ -313,7 +326,7 @@ class PriceExcelImportPlan
                     $this->reject("Zeile {$row['line']}: Produkt, Preisart oder Kundengruppe hat sich geändert.");
                 }
 
-                if (number_format((float) $record->price, 5, '.', '') === $row['new_price']) {
+                if ($this->storedPrice($record->price) === $row['new_price']) {
                     // Bereits uebernommenes Paket nach einem Netzabbruch.
                     continue;
                 }
@@ -364,6 +377,11 @@ class PriceExcelImportPlan
             || $this->rangeValue($values['quantity_to']) !== $this->rangeValue($mode === 'staffel' ? $record->max_grams : $record->max_quantity)) {
             $this->reject("Zeile {$line}: Produkt, Gruppe oder Mengenbereich passt nicht mehr zur Datenbank. Bitte neue Vorlage exportieren.");
         }
+    }
+
+    private function storedPrice(mixed $value): ?string
+    {
+        return $value === null ? null : number_format((float) $value, 5, '.', '');
     }
 
     private function rangeValue(mixed $value): ?string

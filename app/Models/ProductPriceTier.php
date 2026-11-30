@@ -122,7 +122,7 @@ class ProductPriceTier extends Model
                         'tier_label' => $definition->label,
                         'min_grams' => $definition->min_grams,
                         'max_grams' => $definition->max_grams,
-                        'price' => 0,
+                        'price' => null,
                         'created_at' => $timestamp,
                         'updated_at' => $timestamp,
                     ];

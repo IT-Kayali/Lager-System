@@ -232,3 +232,50 @@ it('returns the automatic position total for the live price preview', function (
             'tier_label' => 'Vorschaupreis',
         ]);
 });
+
+it('blocks missing and cleared manual prices in preview and offer submission even with a manual total', function () {
+    $manager = pricingModeManager();
+    $group = pricingModeGroup('offer-no-price');
+    $product = manualPricingProduct('Nicht verkaufbar');
+    ProductBatch::query()->create([
+        'product_id' => $product->id,
+        'quantity' => 100,
+        'received_at' => now()->subDay()->toDateString(),
+    ]);
+    $customer = Customer::query()->create([
+        'customer_group_id' => $group->id,
+        'company_name' => 'Sperrtest Kunde',
+    ]);
+    $this->actingAs($manager);
+    $this->getJson(route('offers.price-preview', [
+        'customer_id' => $customer->id,
+        'product_id' => $product->id,
+        'quantity' => 5,
+    ]))->assertUnprocessable()->assertJsonValidationErrors('items');
+
+    $rule = ManualPriceRule::query()->create([
+        'product_id' => $product->id,
+        'customer_group_id' => $group->id,
+        'min_quantity' => 1,
+        'max_quantity' => null,
+        'price' => null,
+    ]);
+
+    $payload = [
+        'customer_id' => $customer->id,
+        'template_type' => 'with_company',
+        'shipping_method' => 'Abholung',
+        'items' => [['product_id' => $product->id, 'quantity' => 5, 'line_total' => 10]],
+    ];
+
+    $this->post(route('offers.store'), $payload)->assertSessionHasErrors('items');
+    expect(Offer::query()->where('customer_id', $customer->id)->count())->toBe(0);
+    $rule->update(['price' => '2.00000']);
+    $this->getJson(route('offers.price-preview', [
+        'customer_id' => $customer->id,
+        'product_id' => $product->id,
+        'quantity' => 5,
+    ]))->assertOk()->assertJsonPath('line_total', 10);
+    $this->post(route('offers.store'), $payload)->assertRedirect();
+    expect(Offer::query()->where('customer_id', $customer->id)->count())->toBe(1);
+});

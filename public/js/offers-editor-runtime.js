@@ -145,6 +145,19 @@
                         credentials: 'same-origin',
                     });
 
+                    if (response.status === 422) {
+                        const failure = await response.json();
+                        if (row.dataset.priceRequestId !== requestId) return;
+                        if (autoValue) autoValue.textContent = '—';
+                        if (badge) badge.classList.add('is-waiting');
+                        if (hint) hint.textContent = failure.errors?.items?.[0] || 'Für diese Auswahl ist kein gültiger Preis hinterlegt.';
+                        if (row.dataset.keepSavedTotal !== '1') {
+                            total.value = '';
+                            total.dataset.manualOverride = '0';
+                        }
+                        updateGrandTotal();
+                        return;
+                    }
                     if (!response.ok) throw new Error('Preis konnte nicht berechnet werden.');
 
                     const data = await response.json();
@@ -181,9 +194,10 @@
 
                     updateGrandTotal();
                 } catch (error) {
+                    if (row.dataset.priceRequestId !== requestId) return;
                     if (autoValue) autoValue.textContent = '—';
                     if (badge) badge.classList.add('is-waiting');
-                    if (hint) hint.textContent = 'Automatischer Preis konnte nicht geladen werden. Gesamtpreis kann manuell eingetragen werden.';
+                    if (hint) hint.textContent = 'Automatischer Preis konnte nicht geladen werden. Bitte erneut prüfen; ohne gültigen Preis ist kein Verkauf möglich.';
                 }
             }
 

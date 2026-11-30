@@ -81,7 +81,7 @@ it('adds a price tier and creates price rows for existing products and groups', 
         'tier_label' => 'Sondermenge',
         'min_grams' => 4001,
         'max_grams' => 5000,
-        'price' => 0,
+        'price' => null,
     ]);
 });
 
