@@ -33,6 +33,21 @@ function offerStockFixture(float $minimum = 20): array
         'minimum_stock' => $minimum,
     ]);
 
+    // Stock tests need a valid price for every tested quantity, including below 50 g.
+    // Pricing-specific behavior is covered separately in CategoryPricingModeTest.
+    $category = \App\Models\ProductCategory::query()->create([
+        'name' => 'Mindestbestand Testkategorie',
+        'price_tiers_enabled' => false,
+    ]);
+    $product->categories()->attach($category->id);
+    \App\Models\ManualPriceRule::query()->create([
+        'product_id' => $product->id,
+        'customer_group_id' => $group->id,
+        'min_quantity' => 1,
+        'max_quantity' => null,
+        'price' => '0.50000',
+    ]);
+
     ProductBatch::query()->create([
         'product_id' => $product->id,
         'quantity' => 100,
@@ -55,7 +70,6 @@ function offerStockPayload(
             fn ($quantity) => [
                 'product_id' => $product->id,
                 'quantity' => $quantity,
-                'line_total' => 0,
             ],
             $quantities
         ),
