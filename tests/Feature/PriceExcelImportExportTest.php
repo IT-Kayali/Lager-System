@@ -316,6 +316,8 @@ it('prueft auch einen ausgefuellten Gesamtpreisexport mit gebuendelten Datenbank
         erp11Product('Preisimport Produkt ' . $i);
     }
 
+    ProductPriceTier::query()->update(['price' => '0.50000']);
+
     $this->actingAs(erp11Manager());
     $spreadsheet = erp11Workbook($this, 'all');
     $sheet = $spreadsheet->getSheetByName('Preise');
