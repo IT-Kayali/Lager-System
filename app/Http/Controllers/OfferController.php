@@ -286,9 +286,42 @@ class OfferController extends Controller
 
     private function resolvePrice(Product $product, Customer $customer, float $quantity): array
     {
-        $groupId = $customer->customer_group_id; if (! $groupId) return ['key' => 'none', 'label' => 'Keine Kundengruppe', 'price' => 0.0];
-        if (! $product->usesPriceTiers()) { $rule = ManualPriceRule::query()->where('product_id', $product->id)->where('customer_group_id', $groupId)->where('min_quantity', '<=', $quantity)->where(fn ($q) => $q->whereNull('max_quantity')->orWhere('max_quantity', '>=', $quantity))->orderByDesc('min_quantity')->first(); return $rule ? ['key' => 'manual:' . $rule->id, 'label' => $rule->rangeLabel($product->unitLabel('de')), 'price' => (float) $rule->price] : ['key' => 'manual:none', 'label' => 'Keine Preisregel', 'price' => 0.0]; }
-        $tier = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $groupId)->where('min_grams', '<=', $quantity)->where('max_grams', '>=', $quantity)->orderByDesc('min_grams')->first(); return $tier ? ['key' => $tier->tier_key, 'label' => $tier->tier_label, 'price' => (float) $tier->price] : ['key' => 'none', 'label' => 'Keine Preisstufe', 'price' => 0.0];
+        $groupId = $customer->customer_group_id;
+        $pricing = null;
+
+        if ($groupId && ! $product->usesPriceTiers()) {
+            $rule = ManualPriceRule::query()
+                ->where('product_id', $product->id)
+                ->where('customer_group_id', $groupId)
+                ->where('min_quantity', '<=', $quantity)
+                ->where(fn ($q) => $q->whereNull('max_quantity')->orWhere('max_quantity', '>=', $quantity))
+                ->orderByDesc('min_quantity')
+                ->first();
+
+            if ($rule && $rule->price !== null && (float) $rule->price > 0) {
+                $pricing = ['key' => 'manual:' . $rule->id, 'label' => $rule->rangeLabel($product->unitLabel('de')), 'price' => (float) $rule->price];
+            }
+        } elseif ($groupId) {
+            $tier = ProductPriceTier::query()
+                ->where('product_id', $product->id)
+                ->where('customer_group_id', $groupId)
+                ->where('min_grams', '<=', $quantity)
+                ->where('max_grams', '>=', $quantity)
+                ->orderByDesc('min_grams')
+                ->first();
+
+            if ($tier && $tier->price !== null && (float) $tier->price > 0) {
+                $pricing = ['key' => $tier->tier_key, 'label' => $tier->tier_label, 'price' => (float) $tier->price];
+            }
+        }
+
+        if ($pricing === null) {
+            throw ValidationException::withMessages([
+                'items' => 'Für „' . $product->name . '“ ist in dieser Kundengruppe und Menge kein gültiger Verkaufspreis hinterlegt. Bitte zuerst die Preisregel pflegen.',
+            ]);
+        }
+
+        return $pricing;
     }
 
     private function syncOfferItems(Offer $offer, array $prepared): void { foreach ($prepared as $item) $offer->items()->create($item); }
