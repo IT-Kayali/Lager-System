@@ -27,8 +27,8 @@
             </select>
             <label for="price-excel-format">Excel-Format</label>
             <select id="price-excel-format" name="format" class="premium-select erp-list-select">
-                <option value="standard">Standard (Preiszeilen)</option>
                 <option value="compact">Kompakt (je Einheit ein Blatt)</option>
+                <option value="standard">Standard (Preiszeilen)</option>
             </select>
             <button type="submit" formaction="{{ route('prices.excel.template') }}" class="premium-btn">
                 <i class="bi bi-file-earmark-spreadsheet"></i> Importvorlage herunterladen
@@ -126,12 +126,13 @@
                                         <td>
                                             <input
                                                 name="prices[{{ $tier->id }}]"
+                                                placeholder="Nicht verkaufbar"
                                                 type="text"
                                                 inputmode="decimal"
                                                 autocomplete="off"
                                                 class="premium-input"
                                                 data-csp-style="s-74d516ba"
-                                                value="{{ old('prices.' . $tier->id, \App\Support\GermanNumber::format($tier->price, 5)) }}"
+                                                value="{{ old('prices.' . $tier->id, $tier->price === null ? '' : \App\Support\GermanNumber::format($tier->price, 5)) }}"
                                             >
                                         </td>
                                     </tr>
@@ -147,7 +148,7 @@
                             : $manualRules->map(fn ($rule) => [
                                 'min_quantity' => \App\Support\GermanNumber::input($rule->min_quantity),
                                 'max_quantity' => $rule->max_quantity !== null ? \App\Support\GermanNumber::input($rule->max_quantity) : '',
-                                'price' => \App\Support\GermanNumber::format($rule->price, 5),
+                                'price' => $rule->price === null ? '' : \App\Support\GermanNumber::format($rule->price, 5),
                                 'label' => $rule->label,
                             ]);
 
@@ -190,7 +191,7 @@
                                         <td><input name="rules[{{ $index }}][min_quantity]" type="number" step="0.001" min="0.001" class="premium-input" value="{{ $rule['min_quantity'] ?? '' }}" required></td>
                                         <td><input name="rules[{{ $index }}][max_quantity]" type="number" step="0.001" min="0.001" class="premium-input" value="{{ $rule['max_quantity'] ?? '' }}" placeholder="unbegrenzt"></td>
                                         <td><strong>{{ $selectedProduct->unitLabel('de') }}</strong></td>
-                                        <td><input name="rules[{{ $index }}][price]" type="text" inputmode="decimal" autocomplete="off" class="premium-input" value="{{ $rule['price'] ?? '' }}" required></td>
+                                        <td><input name="rules[{{ $index }}][price]" type="text" inputmode="decimal" autocomplete="off" class="premium-input" value="{{ $rule['price'] ?? '' }}" placeholder="Nicht verkaufbar"></td>
                                         <td><input name="rules[{{ $index }}][label]" class="premium-input" maxlength="100" value="{{ $rule['label'] ?? '' }}" placeholder="z. B. Kartonpreis"></td>
                                         <td><button type="button" class="premium-icon-btn premium-danger remove-price-rule" title="Regel entfernen"><i class="bi bi-trash"></i></button></td>
                                     </tr>
@@ -204,7 +205,7 @@
                             <td><input data-name="min_quantity" type="number" step="0.001" min="0.001" class="premium-input" required></td>
                             <td><input data-name="max_quantity" type="number" step="0.001" min="0.001" class="premium-input" placeholder="unbegrenzt"></td>
                             <td><strong>{{ $selectedProduct->unitLabel('de') }}</strong></td>
-                            <td><input data-name="price" type="text" inputmode="decimal" autocomplete="off" class="premium-input" required></td>
+                            <td><input data-name="price" type="text" inputmode="decimal" autocomplete="off" class="premium-input" placeholder="Nicht verkaufbar"></td>
                             <td><input data-name="label" class="premium-input" maxlength="100" placeholder="z. B. Kartonpreis"></td>
                             <td><button type="button" class="premium-icon-btn premium-danger remove-price-rule" title="Regel entfernen"><i class="bi bi-trash"></i></button></td>
                         </tr>
