@@ -45,7 +45,7 @@ class PriceExcelController extends Controller
         $format = $request->validate(['format' => ['nullable', 'in:standard,compact']])['format'] ?? 'standard';
         $compact = $format === 'compact';
         $writer = $compact
-            ? new PriceExcelCompactWorkbook(array_flip($groups->pluck('id')->all()))
+            ? new PriceExcelCompactWorkbook(array_flip($groups->pluck('id')->all()), $template)
             : new PriceExcelStreamWriter();
 
         Product::query()
@@ -105,7 +105,7 @@ class PriceExcelController extends Controller
                                 $mode === 'staffel' ? $rule->min_grams : (float) $rule->min_quantity,
                                 $mode === 'staffel' ? $rule->max_grams : ($rule->max_quantity !== null ? (float) $rule->max_quantity : null),
                                 $product->unitLabel('de'),
-                                $template ? null : number_format((float) $rule->price, 5, '.', ''),
+                                $template || $rule->price === null || (float) $rule->price <= 0 ? null : number_format((float) $rule->price, 5, '.', ''),
                                 $mode === 'staffel' ? $rule->tier_label : $rule->label,
                                 $product->id,
                                 $group->id,
