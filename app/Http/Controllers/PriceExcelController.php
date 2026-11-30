@@ -167,12 +167,13 @@ class PriceExcelController extends Controller
             $spreadsheet = $reader->load($path);
             try {
                 if ($compact) {
-                    [$rows, $sources] = PriceExcelCompactWorkbook::readRows($spreadsheet);
+                    [$rows, $sources, $snapshots] = PriceExcelCompactWorkbook::readRows($spreadsheet);
                     $spreadsheet->disconnectWorksheets();
                     $preview = $service->prepareCells(
                         count($rows) + 1,
                         fn (int $column, int $line) => $rows[$line - 2][$column - 1],
-                        $scope
+                        $scope,
+                        $snapshots
                     );
                     foreach ($preview['rows'] as &$row) {
                         $row['source_cell'] = $sources[$row['line']];
