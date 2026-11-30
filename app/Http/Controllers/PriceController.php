@@ -93,7 +93,7 @@ class PriceController extends Controller
         if (is_array($prices)) {
             foreach ($prices as $tierId => $price) {
                 if (is_string($price)) {
-                    $prices[$tierId] = GermanNumber::parse($price);
+                    $prices[$tierId] = trim($price) === '' ? null : GermanNumber::parse($price);
                 }
             }
             $request->merge(['prices' => $prices]);
@@ -101,7 +101,7 @@ class PriceController extends Controller
 
         $data = $request->validate([
             'prices' => ['required', 'array'],
-            'prices.*' => ['required', 'numeric', 'decimal:0,5', 'min:0', 'max:999999999'],
+            'prices.*' => ['nullable', 'numeric', 'decimal:0,5', 'gt:0', 'max:999999999'],
         ]);
 
         ProductPriceTier::ensureForProduct($product);
@@ -113,8 +113,8 @@ class PriceController extends Controller
                 ->where('customer_group_id', $group->id)
                 ->firstOrFail();
 
-            $oldPrice = (float) $tier->price;
-            $newPrice = round((float) $price, 5);
+            $oldPrice = $tier->price === null ? null : (float) $tier->price;
+            $newPrice = $price === null || $price === '' ? null : round((float) $price, 5);
 
             if ($oldPrice !== $newPrice) {
                 $tier->update([
@@ -152,7 +152,7 @@ class PriceController extends Controller
             )
             ->map(function (array $rule): array {
                 if (isset($rule['price']) && is_string($rule['price'])) {
-                    $rule['price'] = GermanNumber::parse($rule['price']);
+                    $rule['price'] = trim($rule['price']) === '' ? null : GermanNumber::parse($rule['price']);
                 }
 
                 return $rule;
@@ -166,14 +166,13 @@ class PriceController extends Controller
             'rules' => ['required', 'array', 'min:1', 'max:100'],
             'rules.*.min_quantity' => ['required', 'numeric', 'min:0.001', 'max:999999999.999'],
             'rules.*.max_quantity' => ['nullable', 'numeric', 'gte:rules.*.min_quantity', 'max:999999999.999'],
-            'rules.*.price' => ['required', 'numeric', 'decimal:0,5', 'min:0', 'max:999999999'],
+            'rules.*.price' => ['nullable', 'numeric', 'decimal:0,5', 'gt:0', 'max:999999999'],
             'rules.*.label' => ['nullable', 'string', 'max:100'],
         ], [
             'rules.required' => 'Bitte mindestens eine Preisregel anlegen.',
             'rules.min' => 'Bitte mindestens eine Preisregel anlegen.',
             'rules.*.min_quantity.required' => 'Für jede Regel ist eine Mindestmenge erforderlich.',
             'rules.*.max_quantity.gte' => 'Die Bis-Menge darf nicht kleiner als die Von-Menge sein.',
-            'rules.*.price.required' => 'Für jede Regel ist ein Preis erforderlich.',
         ]);
 
         $normalizedRules = collect($data['rules'])
@@ -182,7 +181,7 @@ class PriceController extends Controller
                 'max_quantity' => filled($rule['max_quantity'] ?? null)
                     ? round((float) $rule['max_quantity'], 3)
                     : null,
-                'price' => round((float) $rule['price'], 5),
+                'price' => filled($rule['price'] ?? null) ? round((float) $rule['price'], 5) : null,
                 'label' => filled($rule['label'] ?? null) ? trim((string) $rule['label']) : null,
             ])
             ->sortBy('min_quantity')
