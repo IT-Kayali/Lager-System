@@ -105,7 +105,7 @@ it('zeigt Änderungen erst in der Vorschau und aktualisiert nur die bestätigte 
     }
 });
 
-it('überspringt leere Preise, übernimmt ausdrücklich 0 und bewahrt andere Zeilen', function () {
+it('weist ausdrücklich 0 zurück und bewahrt bestehende Preise bei leerer Vorlage', function () {
     $group = erp11Group('Gruppe Null');
     $product = erp11Product('Preisprodukt B');
     $rules = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $group->id)->orderBy('min_grams')->get();
@@ -116,20 +116,24 @@ it('überspringt leere Preise, übernimmt ausdrücklich 0 und bewahrt andere Zei
     $workbook = erp11Workbook($this, (string) $group->id, true);
     $workbook->getSheetByName('Preise')->setCellValue('H2', 0);
     $upload = erp11Upload($workbook);
-
+    try {
+        $this->post(route('prices.excel.import'), [
+            'excel_file' => $upload,
+            'customer_group_id' => (string) $group->id,
+        ])->assertSessionHasErrors('excel_file');
+        expect((float) $rules[0]->fresh()->price)->toBe(4.5)
+            ->and((float) $rules[1]->fresh()->price)->toBe(9.5);
+    } finally {
+        @unlink($upload->getRealPath());
+    }
+    $upload = erp11Upload(erp111Compact($this, (string) $group->id, true));
     try {
         $preview = $this->post(route('prices.excel.import'), [
             'excel_file' => $upload,
             'customer_group_id' => (string) $group->id,
         ])->assertOk();
-
-        $this->post(route('prices.excel.import.confirm'), [
-            'preview_token' => $preview->viewData('previewToken'),
-            'selected_rows' => [2],
-        ])->assertRedirect();
-
-        expect((float) $rules[0]->fresh()->price)->toBe(0.0)
-            ->and((float) $rules[1]->fresh()->price)->toBe(9.5);
+        expect($preview->viewData('preview')['rows'])->toBeEmpty()
+            ->and((float) $rules[0]->fresh()->price)->toBe(4.5);
     } finally {
         @unlink($upload->getRealPath());
     }
@@ -717,7 +721,7 @@ it('imports multiple compact unit sheets through the same preview and confirmati
         $rows = $preview->viewData('preview')['rows'];
         expect($rows)->toHaveCount(2)
             ->and(array_column($rows, 'source_cell'))->toContain('Gramm!C3', 'Stück!C3')
-            ->and((string) $tier->fresh()->price)->toBe('0.00000')
+            ->and($tier->fresh()->price)->toBeNull()
             ->and(ManualPriceRule::query()->where('product_id', $piece->id)->count())->toBe(0);
 
         $this->post(route('prices.excel.import.confirm'), [
@@ -757,5 +761,62 @@ it('rejects changed compact headers, formulas and missing signed price assignmen
             @unlink($upload->getRealPath());
         }
     }
-    expect((string) $product->priceTiers()->where('customer_group_id', $group->id)->firstOrFail()->price)->toBe('0.00000');
+    expect($product->priceTiers()->where('customer_group_id', $group->id)->firstOrFail()->price)->toBeNull();
+});
+
+it('clears only a selected empty price from a signed compact export and preserves the rule', function () {
+    $group = erp11Group('Matrix Sperre');
+    $product = erp11Product('Matrix Gesperrt');
+    $rules = $product->priceTiers()->where('customer_group_id', $group->id)->orderBy('min_grams')->get();
+    $rules[0]->update(['price' => '0.12345']);
+    $rules[1]->update(['price' => '0.23456']);
+    $this->actingAs(erp11Manager());
+
+    $book = erp111Compact($this, (string) $group->id, false);
+    $book->getSheetByName('Gramm')->setCellValue('C3', null);
+    $upload = erp11Upload($book);
+    try {
+        $preview = $this->post(route('prices.excel.import'), [
+            'excel_file' => $upload,
+            'customer_group_id' => (string) $group->id,
+        ])->assertOk();
+        $rows = $preview->viewData('preview')['rows'];
+        expect($rows)->toHaveCount(1)
+            ->and($rows[0]['source_cell'])->toBe('Gramm!C3')
+            ->and($rows[0]['old_price'])->toBe('0.12345')
+            ->and($rows[0]['new_price'])->toBeNull()
+            ->and($rules[0]->fresh()->price)->toBe('0.12345');
+        $this->post(route('prices.excel.import.confirm'), [
+            'preview_token' => $preview->viewData('previewToken'),
+            'selected_rows' => array_column($rows, 'line'),
+        ])->assertRedirect(route('prices.index'));
+        expect($rules[0]->fresh()->price)->toBeNull()
+            ->and($rules[1]->fresh()->price)->toBe('0.23456');
+        $export = erp111Compact($this, (string) $group->id, false);
+        expect($export->getSheetByName('Gramm')->getCell('C3')->getValue())->toBeNull();
+        $export->disconnectWorksheets();
+    } finally {
+        @unlink($upload->getRealPath());
+    }
+});
+
+it('rejects a cleared compact export when its original price was changed before preview', function () {
+    $group = erp11Group('Matrix Veraltet');
+    $product = erp11Product('Matrix Konflikt');
+    $rule = $product->priceTiers()->where('customer_group_id', $group->id)->orderBy('min_grams')->firstOrFail();
+    $rule->update(['price' => '0.12345']);
+    $this->actingAs(erp11Manager());
+    $book = erp111Compact($this, (string) $group->id, false);
+    $book->getSheetByName('Gramm')->setCellValue('C3', null);
+    $upload = erp11Upload($book);
+    $rule->update(['price' => '0.45678']);
+    try {
+        $this->post(route('prices.excel.import'), [
+            'excel_file' => $upload,
+            'customer_group_id' => (string) $group->id,
+        ])->assertSessionHasErrors('excel_file');
+        expect($rule->fresh()->price)->toBe('0.45678');
+    } finally {
+        @unlink($upload->getRealPath());
+    }
 });
