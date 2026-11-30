@@ -18,7 +18,7 @@
     <section class="premium-card erp-list-card">
         <h3>Preisdatei hochladen</h3>
         <p class="premium-muted">Lade zuerst auf der Seite <a href="{{ route('prices.index') }}">Preise</a> eine aktuelle Vorlage für eine Kundengruppe oder alle Gruppen herunter. Im Standardformat nur die Spalte <strong>price</strong>, im Kompaktformat nur die hellen Preisfelder bearbeiten. Beide Formate werden automatisch erkannt.</p>
-        <p class="premium-muted">Leere Preiszellen werden ignoriert, 0 ist ein gültiger Preis. Bestehende Mengenregeln, nicht enthaltene Zeilen und andere Kundengruppen bleiben unverändert. Bei Produkten ohne manuelle Preisregel kann Excel eine neue Regel ab 1 Einheit anlegen.</p>
+        <p class="premium-muted">Nur im aktuellen signierten Kompaktexport deaktiviert ein geleertes Preisfeld den bisherigen Verkaufspreis nach Bestätigung. In leeren Importvorlagen, alten Dateien und im Standardformat werden leere Zellen ignoriert. Preise müssen größer als 0 sein. Mengenregeln und nicht enthaltene Produkte bleiben erhalten.</p>
 
         <form method="POST" action="{{ route('prices.excel.import') }}" enctype="multipart/form-data">
             @csrf
@@ -68,8 +68,8 @@
                                         <td>{{ $row['product'] }}</td>
                                         <td>{{ $row['group'] }}</td>
                                         <td>{{ $row['label'] }} ({{ $row['mode'] }})</td>
-                                        <td>{{ $row['old_price'] === null ? 'Neu' : \App\Support\GermanNumber::format($row['old_price'], 5) . ' €' }}</td>
-                                        <td><strong>{{ \App\Support\GermanNumber::format($row['new_price'], 5) }} €</strong></td>
+                                        <td>{{ $row['old_price'] === null ? 'Nicht verkaufbar' : \App\Support\GermanNumber::format($row['old_price'], 5) . ' €' }}</td>
+                                        <td><strong>{{ $row['new_price'] === null ? 'Nicht verkaufbar' : \App\Support\GermanNumber::format($row['new_price'], 5) . ' €' }}</strong></td>
                                     </tr>
                                 @endforeach
                             </tbody>
