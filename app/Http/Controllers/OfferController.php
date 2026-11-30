@@ -306,7 +306,7 @@ class OfferController extends Controller
                 ->where('product_id', $product->id)
                 ->where('customer_group_id', $groupId)
                 ->where('min_grams', '<=', $quantity)
-                ->where('max_grams', '>=', $quantity)
+                ->where(fn ($q) => $q->whereNull('max_grams')->orWhere('max_grams', '>=', $quantity))
                 ->orderByDesc('min_grams')
                 ->first();
 
