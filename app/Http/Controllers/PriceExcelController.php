@@ -71,14 +71,14 @@ class PriceExcelController extends Controller
                 $tiers = ProductPriceTier::query()
                     ->whereIn('product_id', $productIds)
                     ->whereIn('customer_group_id', $groupIds)
-                    ->orderBy('min_grams')
+                    ->orderByDesc('min_grams')
                     ->get()
                     ->groupBy(fn ($rule) => $rule->product_id . ':' . $rule->customer_group_id);
 
                 $manualRules = ManualPriceRule::query()
                     ->whereIn('product_id', $productIds)
                     ->whereIn('customer_group_id', $groupIds)
-                    ->orderBy('min_quantity')
+                    ->orderByDesc('min_quantity')
                     ->get()
                     ->groupBy(fn ($rule) => $rule->product_id . ':' . $rule->customer_group_id);
 
