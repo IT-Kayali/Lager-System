@@ -63,7 +63,7 @@ class PriceExcelCompactWorkbook
                 'Ohne gültigen positiven Preis ist die betreffende Menge nicht verkaufbar. Maximal fünf Nachkommastellen.',
                 'Für eine gezielte Deaktivierung den aktuellen Export verwenden, nicht die leere Vorlage.',
                 'Keine Formeln, keine Änderungen an Überschriften oder ausgeblendeten Zuordnungen.',
-                'Einheiten und Kundengruppen werden beim Export dynamisch aus der Datenbank geladen.',
+                'Einheiten, Kundengruppen und Mengenstaffeln werden dynamisch geladen; Mengenbereiche absteigend.',
                 'Importvorschau prüfen und bestätigen. Alte Standarddateien bleiben gültig.',
             ] as $i => $line) {
                 self::writeText($help, 1, $i + 1, $line);
@@ -105,8 +105,8 @@ class PriceExcelCompactWorkbook
         $columns = $unit['columns'];
         uasort($columns, function ($a, $b): int {
             return (($this->groupOrder[$a[0]] ?? $a[0]) <=> ($this->groupOrder[$b[0]] ?? $b[0]))
-                ?: ((float) $a[4] <=> (float) $b[4])
-                ?: (($a[5] === null ? INF : (float) $a[5]) <=> ($b[5] === null ? INF : (float) $b[5]))
+                ?: ((float) $b[4] <=> (float) $a[4])
+                ?: (($b[5] === null ? INF : (float) $b[5]) <=> ($a[5] === null ? INF : (float) $a[5]))
                 ?: strcmp($a[2], $b[2])
                 ?: strcmp((string) $a[3], (string) $b[3]);
         });
