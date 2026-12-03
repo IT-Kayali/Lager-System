@@ -991,3 +991,72 @@ it('omits empty compact export columns independently per group and unit and rest
         $book->disconnectWorksheets();
     }
 });
+
+it('imports actual changed prices despite formatted empty cells outside the compact price matrix', function () {
+    $group = erp11Group('Formatierung');
+    $product = erp11Product('Formatierung Duft');
+    $rule = $product->priceTiers()->where('customer_group_id', $group->id)->orderByDesc('min_grams')->firstOrFail();
+    $rule->update(['price' => '0.12345']);
+    $this->actingAs(erp11Manager());
+
+    $book = erp111Compact($this, (string) $group->id, false);
+    $sheet = $book->getSheetByName('Gramm');
+    $sheet->setCellValue('C3', '0,54321');
+    $sheet->getStyle('AN3:AO30')->getFont()->setBold(true);
+    $sheet->getCell('AN3')->setValueExplicit('', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+
+    [$rows, $sources] = \App\Support\PriceExcelCompactWorkbook::readRows($book);
+    expect($rows)->toHaveCount(1)
+        ->and((int) $rows[0][11])->toBe($rule->id)
+        ->and(array_values($sources))->toBe(['Gramm!C3']);
+
+    $upload = erp11Upload($book);
+    try {
+        $preview = $this->post(route('prices.excel.import'), [
+            'excel_file' => $upload,
+            'customer_group_id' => (string) $group->id,
+        ])->assertOk();
+        $changes = $preview->viewData('preview')['rows'];
+        expect($changes)->toHaveCount(1)
+            ->and($changes[0]['new_price'])->toBe('0.54321')
+            ->and($changes[0]['source_cell'])->toBe('Gramm!C3')
+            ->and($rule->fresh()->price)->toBe('0.12345');
+
+        $this->post(route('prices.excel.import.confirm'), [
+            'preview_token' => $preview->viewData('previewToken'),
+            'selected_rows' => array_column($changes, 'line'),
+        ])->assertRedirect(route('prices.index'));
+
+        expect($rule->fresh()->price)->toBe('0.54321');
+    } finally {
+        @unlink($upload->getRealPath());
+    }
+});
+
+it('rejects real contents or formulas outside the compact matrix with their exact cell address', function () {
+    $group = erp11Group('Zusatzinhalt');
+    $product = erp11Product('Zusatzinhalt Duft');
+    $rule = $product->priceTiers()->where('customer_group_id', $group->id)->orderByDesc('min_grams')->firstOrFail();
+    $rule->update(['price' => '0.12345']);
+    $this->actingAs(erp11Manager());
+
+    foreach ([0, '0.98765', 'Zusatz', '=1+1'] as $value) {
+        $book = erp111Compact($this, (string) $group->id, false);
+        $sheet = $book->getSheetByName('Gramm');
+        $sheet->setCellValue('C3', 0.54321);
+        $sheet->setCellValue('AN3', $value);
+        $upload = erp11Upload($book);
+        try {
+            $this->post(route('prices.excel.import'), [
+                'excel_file' => $upload,
+                'customer_group_id' => (string) $group->id,
+            ])->assertSessionHasErrors([
+                'excel_file' => 'Gramm!AN3: Inhalt außerhalb des zulässigen Preisbereichs.',
+            ]);
+
+            expect($rule->fresh()->price)->toBe('0.12345');
+        } finally {
+            @unlink($upload->getRealPath());
+        }
+    }
+});
