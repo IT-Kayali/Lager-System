@@ -8,6 +8,22 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 **Repository:** `IT-Kayali/Lager-System`
 
+## Aktueller Projekt- und Produktionsstand – 03.12.2026
+
+**Letzter produktiv bestätigter Funktionsstand:** `95caf320afd6f3cad5b5c268985add865a6b4d6a` (PR #165). Die nachfolgende README-Pflege ändert ausschließlich die Dokumentation.
+
+| Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
+| --- | --- | --- |
+| ERP11.2: Kompaktformat V2, leere Preise als Nicht verkaufbar | [#161](https://github.com/IT-Kayali/Lager-System/pull/161) · `385e471` | Migration und Preisimport am 30.11.2026 bestätigt; separate Prüfung der Altangebote bleibt offen |
+| Excel-Reihenfolge der Kundengruppen und Mengenstaffeln | [#162](https://github.com/IT-Kayali/Lager-System/pull/162) · `1ca0961` | Installiert am 03.12.2026; Dateiberechtigungen nach HTTP 500 gezielt korrigiert |
+| Dynamische Ausblendung vollständig leerer Preisspalten | [#163](https://github.com/IT-Kayali/Lager-System/pull/163) · `1585f8b` | Installiert; Kompaktexport und vollständige Importvorlage praktisch bestätigt |
+| Eigene Passwortänderung unter strenger CSP | [#164](https://github.com/IT-Kayali/Lager-System/pull/164) · `d4d6ef1` | Installiert; erfolgreiche Passwortänderung vom Betreiber bestätigt |
+| Preisimport trotz leerer Excel-Randformatierungen | [#165](https://github.com/IT-Kayali/Lager-System/pull/165) · `95caf32` | Installiert; Einlesen der zuvor abgelehnten Datei vom Betreiber bestätigt |
+
+Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
+
+**Offene Punkte:** Die Bestätigung der finalen Preisübernahme aus der zuletzt bearbeiteten Geschäftsdatei und ein anschließender vollständiger Datenabgleich sind nicht dokumentiert. Die fachliche Prüfung der Altangebote, der gesonderte Angebotspreis-Browsertest nach ERP11.2, der Produktarchiv-Bereich und die verbleibenden Security-Hardening-Aufgaben bleiben separat offen. Historische Mengen-, Preis- und Benutzerzahlen in dieser README sind datierte Momentaufnahmen und keine laufenden Live-Zähler.
+
 ## Aktueller Funktionsumfang
 
 ### Produkte
@@ -31,27 +47,27 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 - **Offene Folgeaufgabe:** Einen eigenen Archivbereich für archivierte Produkte mit Suche, Anzeige des Archivierungsgrundes und Möglichkeit zur Wiederherstellung ergänzen. Diese Oberfläche gehört **nicht** zum aktuellen Excel-Arbeitspaket und darf bei späteren Änderungen nicht vergessen werden.
 - Für den geplanten Produkt-Excel-Abgleich gilt: Entfernte Zeilen werden ausschließlich in einem ausdrücklich bestätigten Synchronisierungsmodus archiviert, niemals endgültig gelöscht. Historische Belege und Lagerbewegungen bleiben erhalten.
-- Der Produktimport/-export und der zukünftige Preisstaffelimport/-export auf der Seite **Preise** sind eigenständige Arbeitsabläufe. Der Produktimport darf Preise nicht überschreiben.
+- Der Produktimport/-export und der bereits produktive Preisstaffelimport/-export auf der Seite **Preise** sind eigenständige Arbeitsabläufe. Der Produktimport darf Preise nicht überschreiben.
 - Archivierte Produkte bleiben als Datenbankdatensätze für historische Belege und Lagerbewegungen erhalten. Im normalen Produkt- und Preisbereich sowie in neuen Auswahllisten werden aktive Produkte angezeigt. Ein separates Archiv-Menü mit Such- und Wiederherstellungsfunktion muss noch entwickelt werden.
 
 ### Preise – Excel nach Kundengruppen (Änderung 11)
 
 - Im Preisbereich stehen **Importvorlage**, **Preise exportieren** und **Preise importieren** zur Verfügung; jeweils für **eine ausgewählte Kundengruppe** oder **alle Kundengruppen**.
 - Die Kundengruppen und die vorhandenen Mengenstaffeln werden bei jedem Download dynamisch aus der Datenbank geladen. Neue Kundengruppen oder Staffeldefinitionen benötigen keine feste Excel-Spalte und keinen Programmumbau.
-- Die Excel-Tabelle **Preise** enthält Produktname, Kundengruppe, Preisart (`staffel` oder `manuell`), Preisstufe, Von-/Bis-Menge, Einheit, Preis und Beschreibung. Ausgeblendete IDs schützen die Zuordnung zu einer vorhandenen Preisregel. Ein zweites Blatt **Anleitung** erklärt die Bedienung.
+- Die Excel-Tabelle **Preise** im Standardformat enthält Produktname, Kundengruppe, Preisart (`staffel` oder `manuell`), Preisstufe, Von-/Bis-Menge, Einheit, Preis und Beschreibung. Ausgeblendete IDs schützen die Zuordnung zu einer vorhandenen Preisregel. Ein zweites Blatt **Anleitung** erklärt die Bedienung.
 - **Vorlage:** Spalte `price` ist leer; **Export:** aktuelle Preise sind eingetragen. Ausschließlich `price` bearbeiten und anschließend die Datei zur Vorschau hochladen. Deutsche Dezimalzahlen (z. B. `12,50`) werden angenommen. Leere Zellen im Standardformat und in einer Importvorlage werden ignoriert. Verkaufspreise müssen positiv sein; ausdrücklich eingetragene `0` wird abgewiesen. Zum Deaktivieren einer bestehenden Preisregel den aktuellen signierten Kompaktexport verwenden.
 - Die Vorschau prüft alle gefüllten Preiszeilen und zeigt die Differenz zwischen Alt und Neu. Nach Auswahl und Bestätigung werden die Preise in Paketen zu jeweils 100 Zeilen aktualisiert und im Aktivitätsprotokoll dokumentiert. Jedes Paket ist für sich transaktional; bei einem Fehler bleiben **bereits abgeschlossene Pakete** gespeichert, und der Import lässt sich im offenen Browser fortsetzen. Parallel geänderte Preise oder Mengenregeln werden zurückgewiesen.
 - Bestehende Preisstaffeln **und vorhandene manuelle Mengenregeln** können aktualisiert werden. Fehlt für ein manuell bepreistes Produkt (z. B. eine **Stück**-Kategorie ohne Preisstaffel) die Preisregel, erscheint eine leere Standardzeile **ab 1 Einheit** mit interner Preis-ID `0`. Erst wenn `price` in dieser Zeile ausgefüllt und in der Vorschau bestätigt wurde, entsteht eine einzelne offene manuelle Regel; vorhandene manuelle Mengenregeln werden niemals überschrieben oder gelöscht. Für zusätzliche bzw. komplexe Mengenbereiche weiterhin die Preisverwaltung verwenden. Excel entfernt oder archiviert keine Produkte, Gruppen oder Preisregeln.
 - Die Datei enthält höchstens 50.000 Importzeilen (10 MB Upload), Formeln und doppelte Preiszuordnungen werden abgewiesen. Bei der Bestätigung überträgt der Browser nur abgewählte Zeilennummern in einem kompakten Feld, damit das PHP-POST-Limit `max_input_vars` große Importe nicht still abschneidet. Die Verarbeitung zeigt einen Fortschrittszähler und läuft über separat bestätigte 100er-Pakete; JavaScript und eine gültige Sitzung werden benötigt. Während des Imports die Seite geöffnet lassen; nach einem Fehler mit „Import fortsetzen“ weiterarbeiten. Nur Manager, Administratoren und Verkauf haben gemäß bestehenden Preisbereichs-Rollen Zugriff.
 - Der **Produkt-Excel-Import** bleibt davon unabhängig; er überschreibt weiterhin keine Preise.
 - **Korrektur für große Exporte:** Der XLSX-Export schreibt die Tabellen zeilenweise in temporäre XML-Dateien und verarbeitet Produkte in kleinen Datenbankpaketen. Dadurch werden nicht mehr sämtliche Excel-Zellen im PHP-Arbeitsspeicher aufgebaut. Importiert wird weiterhin über PhpSpreadsheet.
-- **Korrektur für umfangreiche Preisimporte:** Beim Hochladen wird nur das Tabellenblatt `Preise` ohne Formatierungsdaten eingelesen. Die bestehenden Staffel- und Mengenpreisregeln werden in Paketen zu jeweils 250 Excel-Zeilen vorab geladen statt pro ausgefüllter Preiszeile einzeln aus MySQL abgefragt. Die Prüfung sämtlicher Zuordnungen, die Vorschau und die ausdrückliche Bestätigung bleiben erhalten. Die Einlesung der XLSX-Datei selbst erfolgt weiterhin über PhpSpreadsheet; große Dateien benötigen deshalb ausreichend PHP-FPM-Arbeitsspeicher.
+- **Korrektur für umfangreiche Preisimporte:** Beim Hochladen wird im Standardformat nur das Tabellenblatt `Preise`, im Kompaktformat werden die Einheitentabellen ohne Formatierungsobjekte eingelesen; das Anleitungsblatt wird beim Import übersprungen. Die bestehenden Staffel- und Mengenpreisregeln werden in Paketen zu jeweils 250 Excel-Zeilen vorab geladen statt pro ausgefüllter Preiszeile einzeln aus MySQL abgefragt. Die Prüfung sämtlicher Zuordnungen, die Vorschau und die ausdrückliche Bestätigung bleiben erhalten. Die Einlesung der XLSX-Datei selbst erfolgt weiterhin über PhpSpreadsheet; große Dateien benötigen deshalb ausreichend PHP-FPM-Arbeitsspeicher.
 - **Fünf Nachkommastellen:** Produkt-Preisstaffeln und manuelle Mengenpreise speichern `DECIMAL(15,5)`. Export und Vorlagen zeigen Preise mit fünf Dezimalstellen; der Import akzeptiert maximal fünf. Im Preisformular werden fünf Nachkommastellen jetzt **sichtbar und unverändert als deutsche Kommazahl** dargestellt (z. B. `12,34567`), unabhängig von der Darstellung nativer Zahlenfelder im Browser. Der Server normalisiert Komma- und Punktzahlen und validiert maximal fünf Stellen. Die zentrale JavaScript-Zahlenformatierung bewahrt die fünf Nachkommastellen auch nach dem Laden, bei Livewire-Navigation und nach Verlassen der Preisfelder; Mengen und andere Geldbeträge behalten ihre bisherige Genauigkeit. Rechnungssummen in Euro bleiben auf zwei Cent-Stellen gerundet.
-- **Deployment:** Die Fünf-Dezimalstellen-Migration stammt aus einer früheren ERP11-Korrektur und muss bereits angewendet sein. Die aktuelle JavaScript-Korrektur benötigt **keine neue Migration**, aber einen Vite-Asset-Build (`npm ci` bei fehlenden Abhängigkeiten, danach `npm run build`), damit die neue `resources/js/german-numbers.js` über `public/build/` ausgeliefert wird. Vor einem Produktiv-Update eine Datenbanksicherung erstellen und vorhandene lokale Änderungen auf Dateikonflikte prüfen. **Wichtig:** SSH-Deployments mit `umask 027` ausführen (nicht mit `umask 077`); generierte `bootstrap/cache`- und `storage/framework/views`-Dateien sowie durch Git aktualisierte PHP-/Blade-Dateien müssen für die PHP-FPM-Gruppe lesbar sein. Nach dem Update Berechtigungen gezielt prüfen und erst dann Laravel-Caches neu erstellen. Ein falscher Dateimodus (`700`) führte am 19.11.2026 auf dem Produktionsserver zu HTTP 500. Neue Composer-Pakete sind nicht nötig.
+- **Deployment:** Die Fünf-Dezimalstellen-Migration stammt aus einer früheren ERP11-Korrektur und muss bereits angewendet sein. Die aktuelle JavaScript-Korrektur benötigt **keine neue Migration**, aber einen Vite-Asset-Build (`npm ci` bei fehlenden Abhängigkeiten, danach `npm run build`), damit die neue `resources/js/german-numbers.js` über `public/build/` ausgeliefert wird. Vor einem Produktiv-Update eine Datenbanksicherung erstellen und vorhandene lokale Änderungen auf Dateikonflikte prüfen. **Wichtig:** SSH-Deployments mit `umask 027` ausführen (nicht mit `umask 077`); die umask allein garantiert keine passende Gruppenzugehörigkeit. Generierte `bootstrap/cache`- und `storage/framework/views`-Dateien sowie durch Git aktualisierte PHP-/Blade-Dateien müssen für PHP-FPM lesbar sein. Nach dem Update Eigentümer/Gruppe und effektiven Lesezugriff gezielt prüfen, danach bei Bedarf Laravel-Caches neu erstellen. Falsche Berechtigungen führten am 19.11., 29.11. und 03.12.2026 zu HTTP 500; die Korrektur beim Export wurde für `PriceExcelController.php` und `PriceExcelCompactWorkbook.php` mit `lager:www-data`, Modus `640`, erfolgreich geprüft. Neue Composer-Pakete sind nicht nötig.
 
-### Preise – kompaktes Format und Verkaufssperre (ERP11.2, produktiv installiert am 30.11.2026)
+### Preise – kompaktes Format und Verkaufssperre (ERP11.2 seit 30.11.2026, erweitert am 03.12.2026)
 
-- Zusätzlich zum unveränderten Standardformat steht ein kompaktes Excel-Format für Export und Importvorlage zur Verfügung.
+- Zusätzlich zum Standardformat steht ein kompaktes Excel-Format für Export und Importvorlage zur Verfügung. Beide Formate verwenden seit PR #162 dieselbe Kundengruppen-Reihenfolge und absteigende Mengenstaffeln.
 - Für jede verwendete Produkteinheit mit exportierbaren Preisregeln entsteht ein eigenes Blatt; Produkte werden natürlich sortiert, Kundengruppen in der Excel-Reihenfolge Diamond → Gold → Silber (Silver) → Bronze → Spezieller Kunde (Kh / special cases), weitere Gruppen danach in ihrer bisherigen Namenssortierung und Mengenbereiche innerhalb jeder Kundengruppe numerisch absteigend (größte Menge zuerst). Im kompakten Export werden je Einheit und Kundengruppe nur Mengenstaffeln mit mindestens einem positiven Preis ausgegeben; vollständig leere Spalten entfallen, einzelne leere Preisfelder bleiben leer. Wird später ein Preis gesetzt, erscheint die entsprechende Spalte wieder automatisch. Einheiten ohne positive Preise behalten ihr Produktblatt ohne Preisspalten. Die vollständige kompakte Importvorlage und der Standardexport enthalten weiterhin alle Preisstaffeln. Die Zuordnungen im signierten V2-Format bleiben geschützt; neue Exporte mit null Preisspalten benötigen die aktualisierte Importlogik. Individuelle Preisregeln und die leere Standardregel ab 1 Einheit werden berücksichtigt.
 - Kompakte, an Farahs Vorlage angelehnte gelbe Gruppenüberschriften, hellblaue Mengenüberschriften, schmale Spalten, fixierte Kopfzeilen, fünf Nachkommastellen; graue Preisfelder ohne passende Regel dürfen nicht ausgefüllt werden. Kompakt ist im Preisbereich die vorausgewählte Excel-Ansicht. Verborgene, per Anwendungsschlüssel signierte Zuordnungen schützen die Zuordnung; Produktnamen, Einheit und Spaltenüberschriften müssen unverändert bleiben.
 - Der Import erkennt Standardformat sowie Kompaktformat V1/V2 automatisch und nutzt dieselbe Validierung, Vorschau und 100er-Paketverarbeitung. Rein formatierte, leere Zellen außerhalb der kompakten Matrix werden bei der Strukturprüfung ignoriert. Zusätzliche tatsächliche Inhalte (auch Nullwerte und Formeln) außerhalb des erlaubten Preisbereichs werden weiterhin mit genauer Zelladresse zurückgewiesen. Dateigrößen- und Matrixlimits sowie die signierten Preiszuordnungen bleiben unverändert. Die Vorschau nennt bei kompakten Dateien die Excel-Zelle. V2 speichert den ursprünglichen Preis und Export-/Vorlagenmodus in den signierten Metadaten; das Leeren eines zuvor befüllten Preisfeldes im aktuellen Export wird als `Nicht verkaufbar` vorgeschlagen. Nur nach Auswahl und Bestätigung wird der Preis auf `NULL` gesetzt. Leere V1-Dateien, Standarddateien und Importvorlagen deaktivieren nichts. Ein zwischenzeitlich geänderter ursprünglicher Preis wird zurückgewiesen (ein bereits identisches Ergebnis ist idempotent).
@@ -59,7 +75,9 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 - **Verkaufssicherheit:** Neue und bearbeitete Angebote sowie Preisvorschauen verlangen für Kundengruppe und Menge eine passende positive Preisregel. Fehlende, leere oder alte Nullpreise sperren die Position serverseitig, auch bei manuell eingetragenem Positionsgesamtpreis. Eine unbegrenzte obere Staffel bleibt unterstützt. Die direkte Preisverwaltung zeigt fehlende Preise leer an und akzeptiert bewusst leere Felder. Bereits gespeicherte Angebots- und Rechnungspositionen werden durch die Preisänderung nicht automatisch umgerechnet; offene Altangebote mit Nullpreis vor Übergabe kontrollieren.
 - **Migration/Deployment:** `2026_11_30_230000_make_missing_sale_prices_nullable.php` erlaubt `NULL` in beiden Preistabellen und wandelt vorhandene numerische Nullpreise in `NULL` um. Neue Staffelregeln starten leer. Die produktive MySQL-Migration wurde am 30.11.2026 erfolgreich auf Commit `385e471a7b4aa458b1f883b156b7b72dd0c1b289` (PR #161) ausgeführt, nach erfolgreicher CI unter PHP 8.4/8.5 (392 bestandene Tests, 1 übersprungen, 1 risky) und verifiziertem Wartungsbackup `lager-manual-20261130-232633-86ca7a39.sql.gz`. Die 450 früheren Nullpreise wurden auf `NULL` gesetzt (30 verkaufsrelevant, 420 ungenutzte Staffelregeln für manuell bepreiste Produkte). Alle 17.520 positiven Staffelpreise, 16 positiven manuellen Preise und bestehenden Angebotspositionen blieben laut Vorher-/Nachher-Prüfsummen unverändert. PHP-FPM und Nginx waren nach dem Deployment aktiv; die Anwendung wurde wieder freigegeben. PHP-FPM: 512M RAM-Limit, 120 s Zeitlimit, 12M Upload, 16M POST; Nginx: 20M Request-Limit. Vier offene Altangebote enthalten insgesamt elf vorab festgestellte problematische Positionen; diese separat fachlich kontrollieren. Der produktive Excel-Import und der anschließende erneute Export wurden am 30.11.2026 erfolgreich durchgeführt. Der Vergleich der sichtbaren Preisfelder des erneuten Exports mit der freigegebenen Importdatei ergab keine Abweichungen. Ein Rollback der Migration setzt `NULL` wieder auf `0`; eine Rückkehr zum alten Verkaufscode ist deshalb ohne kontrollierte Rücksicherung nicht sicher.
-- **Abschluss Preisimport (30.11.2026):** 17.538 Gramm-Preisänderungen (9.770 positive Zielpreise, davon 18 zuvor leer; 7.768 bisher positive Preise deaktiviert). Nach dem Import: 9.770 positive und 7.780 leere Gramm-Preisfelder bei 585 Gramm-Produkten; 16 positive manuelle Preise für Stück/Liter unverändert. Farahs `Kh (special cases)` entspricht Spezieller Kunde. Fehlende Preisstaffeln und nicht eindeutig zuordenbare Gramm-Produkte bleiben gesperrt. Offene fachliche Nachpflege: 42 Gramm-Produkte ohne eindeutige Zuordnung, 21 nicht zugeordnete Farah-Zeilen, Diamond-Sonderfälle der Produkte 1 und 2, doppelte Nr. 157 (auch 157 T prüfen), Produkt 226 sowie manuelle Preise für Stück/Liter. Die elf problematischen Positionen in vier Altangeboten wurden nicht automatisch umgerechnet; vor Weiterbearbeitung/Auslieferung prüfen. Der abschließende manuelle Browser-Test der Angebotspreisberechnung wurde noch nicht bestätigt; nicht als bestanden dokumentieren. Neue Preise künftig ausschließlich mit einem aktuellen signierten Kompaktexport pflegen. Die Geschäfts-Excel-Dateien werden nicht in GitHub eingecheckt.
+- **Abschluss Preisimport (30.11.2026):** 17.538 Gramm-Preisänderungen (9.770 positive Zielpreise, davon 18 zuvor leer; 7.768 bisher positive Preise deaktiviert). Nach dem Import: 9.770 positive und 7.780 leere Gramm-Preisfelder bei 585 Gramm-Produkten; 16 positive manuelle Preise für Stück/Liter unverändert. Farahs `Kh (special cases)` entspricht Spezieller Kunde. Fehlende Preisstaffeln und nicht eindeutig zuordenbare Gramm-Produkte bleiben gesperrt. Offene fachliche Nachpflege: 42 Gramm-Produkte ohne eindeutige Zuordnung, 21 nicht zugeordnete Farah-Zeilen, Diamond-Sonderfälle der Produkte 1 und 2, doppelte Nr. 157 (auch 157 T prüfen), Produkt 226 sowie manuelle Preise für Stück/Liter. Die elf problematischen Positionen in vier Altangeboten wurden nicht automatisch umgerechnet; vor Weiterbearbeitung/Auslieferung prüfen. Der abschließende manuelle Browser-Test der Angebotspreisberechnung wurde noch nicht bestätigt; nicht als bestanden dokumentieren. Die genannten Zahlen und Zuordnungsfälle beschreiben ausdrücklich den Stand vom 30.11.2026, nicht den aktuellen Dezember-Preisbestand. Neue Preise über einen aktuellen signierten Kompaktexport oder die vollständige Importvorlage pflegen. Die Geschäfts-Excel-Dateien werden nicht in GitHub eingecheckt.
+- **Abschluss Kompaktexport (03.12.2026, PR #162/#163):** Die Sortierung Diamond → Gold → Silber → Bronze → Spezieller Kunde sowie absteigende Mengenbereiche gelten in Standard- und Kompaktformat. Neue Gruppen werden nach den bekannten Gruppen ergänzt. Im Kompaktexport entfallen nur Spalten ohne positiven Preis über alle Produkte der jeweiligen Einheit und Kundengruppe; einzelne Leerfelder und Produkte ohne Preise bleiben erhalten. Die vollständige Vorlage enthält auch derzeit nicht bepreiste Staffeln. Export und Vorlage wurden nach Installation geprüft. Eine zusätzliche bepreiste Staffel bleibt bewusst sichtbar, selbst wenn sie in einer externen Vergleichsliste nicht existiert. Keine Änderung von Preisen, Gruppennamen oder Angebotsberechnungen durch die Exportanpassung.
+- **Abschluss formatierungstoleranter Preisimport (03.12.2026, PR #165):** Ursache der Meldung `Ungültiger Aufbau des kompakten Preisblatts` war die durch leere, formatierte Randzellen erweiterte Excel-Tabellenbreite. `PriceExcelCompactWorkbook::lastContentRow()` ermittelt die Grenzen anhand tatsächlicher Zellinhalte statt gemeldeter Tabellenabmessungen. Formatierte leere Randzellen werden ignoriert. Nicht leere Inhalte einschließlich Nullwerten und Formeln außerhalb der zulässigen Matrix werden mit Zelladresse abgelehnt. Die unveränderten Größenlimits, V1/V2-Zuordnungen, Signaturprüfung und Preisvalidierung bleiben bestehen. Der Regressionstest umfasst Vorschau, Bestätigung und gespeicherten Zielpreis; der Betreiber hat nach Installation die Funktion mit der ursprünglich abgelehnten Datei bestätigt. Die Bestätigung der endgültigen Übernahme sämtlicher Geschäfts-Preisänderungen ist davon zu unterscheiden.
 
 ### Chargen & FIFO
 
@@ -418,7 +436,7 @@ Die Produkt- und Chargensortierung unterstützt auch numerisch benannte Produkte
 - Aktivitätsprotokoll für wichtige Vorgänge
 - Passwörter werden über Laravel gehasht
 - sensible Umgebungsdaten liegen außerhalb des Repositories
-- starke Passwortregeln für administrativ vergebene Passwörter in Produktion
+- zentrale Passwortregeln in Produktion für neue Benutzer, administrative Passwortänderung, eigene Passwortänderung und Passwort-Wiederherstellung: mindestens zwölf Zeichen, Groß- und Kleinbuchstaben, Zahlen und Sonderzeichen, Prüfung auf bekannte kompromittierte Passwörter sowie übereinstimmende Passwortbestätigung
 - deaktivierte Benutzer können sich nicht anmelden
 - bestehende Sitzungen werden bei Deaktivierung, Rollenwechsel und Passwortänderung widerrufen
 - Remember-Tokens werden bei sicherheitsrelevanten Benutzeränderungen ungültig gemacht
@@ -434,21 +452,21 @@ Die Produkt- und Chargensortierung unterstützt auch numerisch benannte Produkte
 - `X-Frame-Options: SAMEORIGIN` ist aktiv
 - konservative `Permissions-Policy` für Kamera, Mikrofon, Geolocation, Payment und USB ist aktiv
 - CSP erzwingt für JavaScript bereits `script-src 'self'`; `unsafe-inline` ist für Scripts nicht mehr erforderlich
-- Livewire verwendet den offiziellen CSP-kompatiblen Modus (`config/livewire.php`, `csp_safe = true`), damit die persönliche Passwortänderung ohne `unsafe-eval` funktioniert. Die Passwortprüfung, Rollen und Sitzungswiderrufe bleiben unverändert. Browser-Funktionsprüfung nach dem Deployment erforderlich.
+- Livewire 4.3.0 verwendet den offiziellen CSP-kompatiblen Modus (`config/livewire.php`, `csp_safe = true`), damit die persönliche Passwortänderung ohne `unsafe-eval` funktioniert. Die Passwortprüfung, Rollen und Sitzungswiderrufe bleiben unverändert. PR #164 ist produktiv installiert; die Passwortänderung im Browser wurde am 03.12.2026 vom Betreiber erfolgreich bestätigt. Eine vollständige manuelle Prüfung aller weiteren Livewire-Komponenten ist nicht dokumentiert.
 - Style-CSP befindet sich noch in Phase 4G; `style-src 'self' 'unsafe-inline'` bleibt derzeit nur im Report-Only-Header aktiv
 - persönliche Seite **Mein Konto & Sicherheit** nutzt das Premium-Layout
 - Benutzer-Bearbeitung nutzt das Premium-Layout mit deutlich sichtbarem Aktiv/Deaktiviert-Status
 
 ## Security-Hardening-Status
 
-Stand: **04.10.2026**
+Stand: **03.12.2026** (frühere Unterphasen dokumentieren ihren damaligen Stand)
 
 Die Security-Arbeiten werden bewusst in getrennten Phasen mit Sicherungen, isolierten Tests und Rückfallpunkten durchgeführt. Ziel ist, Sicherheitsverbesserungen ohne unnötige Unterbrechung des Produktionssystems einzuführen.
 
 
 ### Aktueller Produktions- und CSP-Stand
 
-Maßgeblich ist der produktive Stand vom **04.10.2026** im Repository **`IT-Kayali/Lager-System`**. Zusätzlich zum weiterhin gültigen CSP-/Security-Stand ist die vollständige Admin-Backupverwaltung aus Pull Request **#133** produktiv ausgerollt und technisch geprüft. Die weiter unten aufgeführten Unterphasen dokumentieren teilweise bewusst den jeweiligen historischen Zwischenstand zum damaligen Datum.
+Maßgeblich ist der produktiv bestätigte Stand vom **03.12.2026** im Repository **`IT-Kayali/Lager-System`** (Funktionscommit `95caf32`). Die vollständige Admin-Backupverwaltung aus Pull Request **#133** bleibt produktiv. Die aktiven CSP-Header wurden am 03.12.2026 erneut geprüft. PR #164 behebt die auf `/settings/security` protokollierte Livewire-`eval`-Inkompatibilität ohne Änderung des Enforcement- oder Report-Only-Headers. Die weiter unten aufgeführten Unterphasen dokumentieren teilweise bewusst den jeweiligen historischen Zwischenstand zum damaligen Datum.
 
 Aktuell produktiv bestätigt:
 
@@ -458,6 +476,7 @@ Aktuell produktiv bestätigt:
 - die risikoarmen Security-Header sind aktiv
 - CSP-Reporting an `/api/csp-report` ist aktiv
 - JavaScript-CSP ist vollständig verschärft: `script-src 'self'` wird im echten Enforcement erzwungen
+- Livewire CSP-safe-Modus ist aktiviert; die persönliche Passwortänderung funktioniert wieder, ohne `unsafe-eval` oder `unsafe-inline` für Skripte freizugeben
 - in den getrackten produktiven Browser-Views wurden echte Inline-Scripts, Inline-Event-Handler und `javascript:`-URLs auf **0** reduziert
 - Style-CSP ist noch in Arbeit; `style-src` wird noch **nicht** scharf erzwungen
 - Admin-Backupverwaltung mit manuellen und automatischen MySQL-Backups ist produktiv
@@ -499,6 +518,8 @@ frame-src 'self';
 media-src 'self';
 worker-src 'self' blob:;
 manifest-src 'self';
+report-uri /api/csp-report;
+report-to csp-endpoint;
 ```
 
 `style-src 'self' 'unsafe-inline'` bleibt ausschließlich so lange bestehen, bis Phase 4G die noch vorhandenen Inline-Styles und dynamischen Style-Mutationen kontrolliert bereinigt und im Browser validiert hat.
@@ -965,27 +986,52 @@ php artisan optimize:clear
 
 ## Deployment bestehender Installation
 
-PHP-/Blade-Änderungen:
+Produktivpfad: `/var/www/lager-system`. Deployment-Benutzer: `lager`; bestätigter PHP-FPM-Pool: `www-data:www-data`, PHP 8.5. Vor jedem Update den tatsächlichen Serverstand, sauberen Git-Arbeitsbaum, geplanten Commit und Rückfallpunkt prüfen. Nur geprüfte Fast-Forward-Updates aus `main` installieren. Bei Migrationen, Datenänderungen oder sonstigen relevanten Risiken vorher ein verifiziertes Backup und den passenden Wartungsablauf verwenden.
+
+Vorbereitung und Git-Update:
 
 ```bash
 cd /var/www/lager-system
-git switch main
-git pull --ff-only origin main
-php artisan optimize:clear
+umask 027
+test "$(git branch --show-current)" = main
+test -z "$(git status --porcelain)"
+git fetch origin --prune
+git log -1 --oneline origin/main
+# Zielcommit und Änderungen prüfen, erst danach:
+git merge --ff-only origin/main
 ```
 
-Wenn Migrationen enthalten sind:
+**Dateirechte (verbindlicher Prüfschritt seit 03.12.2026):** Neu geschriebene Dateien können trotz `umask 027` eine für PHP-FPM unpassende Gruppe erhalten. Geänderte PHP-, Blade-, Routen- und Konfigurationsdateien gezielt kontrollieren; für die beiden betroffenen Preisexport-/Import-Dateien ist `lager:www-data` mit Modus `640` bestätigt. Beispiel für eine tatsächlich geänderte Datei:
 
 ```bash
-php artisan migrate --force
+FILE=app/Support/PriceExcelCompactWorkbook.php
+sudo chgrp www-data "$FILE"
+sudo chmod 640 "$FILE"
+sudo -u www-data test -r "$FILE"
+sudo -u www-data php -l "$FILE"
 ```
 
-Wenn JavaScript/Vite geändert wurde:
+Keine pauschalen rekursiven Rechteänderungen an der Anwendung, `.env`, Backups oder Vendor-Dateien. Auch die übergeordneten Verzeichnisse müssen für den PHP-FPM-Benutzer durchsuchbar sein. Laufzeitverzeichnisse (`storage`, `bootstrap/cache`) benötigen die vorgesehenen Schreib- und Leserechte.
+
+Je nach Änderung nach der Rechteprüfung:
+
+- Konfiguration geändert (z. B. `config/livewire.php`): `sudo -u www-data php artisan config:cache`; aktive Einstellung kontrollieren.
+- Routen oder Blade geändert: die betroffenen Laravel-Caches mit passenden Benutzerrechten gezielt neu erzeugen; Route- und View-Cache nicht versehentlich als nicht lesbare Dateien anlegen.
+- Migration erforderlich: nach Backup und geprüfter Freigabe `php artisan migrate --force` im vorgesehenen Deployment-/Wartungsablauf.
+- Vite-Quellcode geändert: Abhängigkeiten bei Bedarf mit `npm ci` installieren, `npm run build` ausführen und Asset-Auslieferung prüfen.
+- Reine README-Änderungen erfordern kein PHP-FPM-Reload, keine Migration und keinen Cache-Neuaufbau.
+
+Bei PHP-/Konfigurationsänderungen abschließend:
 
 ```bash
-npm run build
-php artisan optimize:clear
+sudo php-fpm8.5 -t
+sudo systemctl reload php8.5-fpm
+systemctl is-active php8.5-fpm
+git status --short
+git log -1 --oneline
 ```
+
+Danach den konkret betroffenen Workflow im Browser testen und neue Laravel-/PHP-FPM-Fehler prüfen. Bei einem Fehler keine unkontrollierten Migrationen oder Preisimporte durchführen; zuerst Ursache und Rückfallpunkt prüfen. Die erfolgreiche CI allein ersetzt keinen Produktiv-Funktionstest.
 
 ## Tests
 
@@ -1149,7 +1195,7 @@ wurden vereinheitlicht.
 - Sechs JavaScript-Berechnungstests erfolgreich.
 - Manuelle Browser-Funktionsprüfung erfolgreich.
 - Mindestbestand, Reservierungsfreigabe und Preisberechnung manuell bestätigt.
-- Vollständige automatisierte Regressionstests und MySQL-Parallelitätstests noch offen.
+- Die spätere vollständige CI der PR #161–#165 wurde unter PHP 8.4/8.5 erfolgreich ausgeführt. Eine separate MySQL-Parallelitätsprüfung im produktionsnahen Umfeld ist weiterhin nicht bestätigt.
 
 
 ## Benutzerverwaltung – Benutzername und E-Mail-Anmeldung
@@ -1192,6 +1238,8 @@ wurden vereinheitlicht.
 - Konten mit E-Mail behalten die bestehende Passwort-Wiederherstellung.
 - Konten ohne E-Mail können ihr Passwort durch einen Administrator
   zurücksetzen lassen.
+- Alle angemeldeten aktiven Benutzer können ihr eigenes Passwort über **Mein Konto & Sicherheit** ändern, auch ohne hinterlegte E-Mail. Das aktuelle Passwort muss korrekt sein; die zentralen Passwortregeln und Bestätigung gelten. Nach erfolgreicher Änderung werden bestehende Sitzungen widerrufen und der Benutzer meldet sich neu an.
+- **Fehlerbehebung 03.12.2026 (PR #164):** Livewire 4.3.0 im CSP-safe-Modus (`config/livewire.php`). Die zuvor ausgegraut bleibende Passwort-Schaltfläche funktioniert laut Betreiber wieder. Keine Änderung an Passwortregeln, Admin-Passwortverwaltung oder CSP-Headern; keine Migration.
 
 ### Technische Umsetzung
 
@@ -1211,8 +1259,8 @@ wurden vereinheitlicht.
 - Lesende Benutzernamen-, E-Mail- und Remember-Me-Prüfungen
   für alle acht vorhandenen Konten erfolgreich.
 - Manueller Funktionstest durch Betreiber bestätigt.
-- 13 zusätzliche automatisierte Funktionstests vorbereitet.
-- Vollständige automatisierte Prüfung erfolgt über GitHub Actions.
+- 13 zusätzliche automatisierte Funktionstests wurden für dieses Arbeitspaket ergänzt.
+- Die nachfolgende vollständige GitHub-Actions-CI ist erfolgreich (PHP 8.4/8.5); eigene Passwortänderung nach PR #164 im Browser bestätigt.
 
 ### Hinweis zur Datenbanksicherung
 
@@ -1260,8 +1308,8 @@ Schemaänderung eine gesonderte Wiederherstellung erfordern.
 - Serverseitige Sortierung erfolgreich geprüft.
 - Manueller Funktionstest durch Betreiber bestätigt.
 - Preis- und Vorlagenänderungen verändern die Sortierung nicht.
-- Neun zusätzliche automatisierte Funktionstests vorbereitet.
-- Automatisierte Ausführung über GitHub Actions.
+- Neun zusätzliche automatisierte Funktionstests wurden ergänzt.
+- Nachfolgende vollständige GitHub-Actions-CI unter PHP 8.4/8.5 erfolgreich.
 
 ### Hinweis
 
@@ -1311,12 +1359,12 @@ Nach der Schemaänderung wird ein neues Datenbank-Backup erstellt.
 - Ausgangsbestand: 598 Produkte, 83 Angebote,
   1013 Bestellpositionen und 343 Produkte mit Bestellverlauf.
 - Sieben Browser-Funktionstests durch Betreiber bestätigt.
-- Zehn zusätzliche automatisierte Funktionstests vorbereitet.
+- Zehn zusätzliche automatisierte Funktionstests wurden ergänzt.
 - HTTP-Tests prüfen die tatsächlich gerenderte HTML-Tabelle
   einschließlich Mengen, Reihenfolge, Seitenaufteilung und Rollen.
 - Kompatibilität mit der vorhandenen SortableTables-
   Nachbearbeitung der HTTP-Antworten berücksichtigt.
-- Automatisierte Ausführung über GitHub Actions.
+- Nachfolgende vollständige GitHub-Actions-CI unter PHP 8.4/8.5 erfolgreich.
 
 ### Einschränkungen
 
