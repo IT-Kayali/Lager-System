@@ -822,3 +822,64 @@ it('rejects a cleared compact export when its original price was changed before 
         @unlink($upload->getRealPath());
     }
 });
+
+it('exports all customer groups in the requested order without changing their signed assignments', function () {
+    $groups = [];
+    foreach (['Silber', 'A Zusatzgruppe', 'Spezieller Kunde', 'Gold', 'Bronze', 'Diamond'] as $name) {
+        $groups[$name] = erp11Group($name);
+    }
+    $expected = ['Diamond', 'Gold', 'Silber', 'Bronze', 'Spezieller Kunde', 'A Zusatzgruppe'];
+    $product = erp11Product('Sortierung Duft');
+    foreach ($expected as $index => $name) {
+        $product->priceTiers()->where('customer_group_id', $groups[$name]->id)->update(['price' => $index + 1]);
+    }
+    $category = ProductCategory::query()->create(['name' => 'Sortierung manuell', 'price_tiers_enabled' => false]);
+    foreach (['piece', 'liter'] as $unit) {
+        $manual = Product::query()->create(['name' => 'Sortierung ' . $unit, 'unit' => $unit, 'minimum_stock' => 0]);
+        $manual->categories()->attach($category->id);
+    }
+
+    $this->actingAs(erp11Manager());
+
+    foreach ([false, true] as $template) {
+        $book = erp111Compact($this, 'all', $template);
+        try {
+            foreach (['Gramm', 'Stück', 'Liter'] as $unit) {
+                $sheet = $book->getSheetByName($unit);
+                $headers = [];
+                $width = (int) $sheet->getCell('B2')->getValue();
+                for ($column = 3; $column < $width + 3; $column++) {
+                    $name = $sheet->getCell([$column, 1])->getValue();
+                    if ($name !== null && $name !== '') {
+                        $headers[] = $name;
+                    }
+                }
+                expect($headers)->toBe($expected);
+            }
+
+            [$rows] = \App\Support\PriceExcelCompactWorkbook::readRows($book);
+            foreach ($rows as $row) {
+                expect((int) $row[10])->toBe($groups[$row[1]]->id);
+                if ($row[0] === $product->name && ! $template) {
+                    expect((float) $row[7])->toBe((float) (array_search($row[1], $expected, true) + 1));
+                }
+            }
+        } finally {
+            $book->disconnectWorksheets();
+        }
+
+        $standard = erp11Workbook($this, 'all', $template);
+        try {
+            $sheet = $standard->getSheetByName('Preise');
+            $names = [];
+            for ($row = 2; $row <= $sheet->getHighestDataRow(); $row++) {
+                if ((string) $sheet->getCell('A' . $row)->getValue() === $product->name) {
+                    $names[] = (string) $sheet->getCell('B' . $row)->getValue();
+                }
+            }
+            expect(array_values(array_unique($names)))->toBe($expected);
+        } finally {
+            $standard->disconnectWorksheets();
+        }
+    }
+});
