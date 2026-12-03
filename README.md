@@ -434,6 +434,7 @@ Die Produkt- und Chargensortierung unterstützt auch numerisch benannte Produkte
 - `X-Frame-Options: SAMEORIGIN` ist aktiv
 - konservative `Permissions-Policy` für Kamera, Mikrofon, Geolocation, Payment und USB ist aktiv
 - CSP erzwingt für JavaScript bereits `script-src 'self'`; `unsafe-inline` ist für Scripts nicht mehr erforderlich
+- Livewire verwendet den offiziellen CSP-kompatiblen Modus (`config/livewire.php`, `csp_safe = true`), damit die persönliche Passwortänderung ohne `unsafe-eval` funktioniert. Die Passwortprüfung, Rollen und Sitzungswiderrufe bleiben unverändert. Browser-Funktionsprüfung nach dem Deployment erforderlich.
 - Style-CSP befindet sich noch in Phase 4G; `style-src 'self' 'unsafe-inline'` bleibt derzeit nur im Report-Only-Header aktiv
 - persönliche Seite **Mein Konto & Sicherheit** nutzt das Premium-Layout
 - Benutzer-Bearbeitung nutzt das Premium-Layout mit deutlich sichtbarem Aktiv/Deaktiviert-Status

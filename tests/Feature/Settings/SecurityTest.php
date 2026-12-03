@@ -76,3 +76,7 @@ test('correct password must be provided to update password', function () {
 
     $response->assertHasErrors(['current_password']);
 });
+
+test('livewire uses its CSP-safe evaluator for personal settings', function () {
+    expect(config('livewire.csp_safe'))->toBeTrue();
+});
