@@ -695,7 +695,8 @@ it('creates compact sheets for each used unit and sorts products naturally and q
             ->and((float) $book->getSheetByName('Stück')->getCell('C3')->getValue())->toBe(2.12345)
             ->and($book->getSheetByName('Stück')->getStyle('C3')->getNumberFormat()->getFormatCode())->toBe('0.00000')
             ->and($book->getSheetByName('Stück')->getColumnDimension('B')->getVisible())->toBeFalse()
-            ->and($book->getSheetByName('Liter')->getCell('C3')->getValue())->toBeNull();
+            ->and($book->getSheetByName('Liter')->getCell('B2')->getValue())->toBe(0)
+            ->and($book->getSheetByName('Liter')->getCell('A3')->getValue())->toBe('Flüssigkeit');
     } finally {
         $book->disconnectWorksheets();
     }
@@ -795,7 +796,8 @@ it('clears only a selected empty price from a signed compact export and preserve
         expect($rules[0]->fresh()->price)->toBeNull()
             ->and($rules[1]->fresh()->price)->toBe('0.23456');
         $export = erp111Compact($this, (string) $group->id, false);
-        expect($export->getSheetByName('Gramm')->getCell('C3')->getValue())->toBeNull();
+        expect($export->getSheetByName('Gramm')->getCell('B2')->getValue())->toBe(1)
+            ->and((float) $export->getSheetByName('Gramm')->getCell('C3')->getValue())->toBe(0.23456);
         $export->disconnectWorksheets();
     } finally {
         @unlink($upload->getRealPath());
@@ -848,6 +850,15 @@ it('exports all customer groups in the requested order without changing their si
     foreach (['piece', 'liter'] as $unit) {
         $manual = Product::query()->create(['name' => 'Sortierung ' . $unit, 'unit' => $unit, 'minimum_stock' => 0]);
         $manual->categories()->attach($category->id);
+        foreach ($groups as $group) {
+            ManualPriceRule::query()->create([
+                'product_id' => $manual->id,
+                'customer_group_id' => $group->id,
+                'min_quantity' => 1,
+                'max_quantity' => null,
+                'price' => '0.50000',
+            ]);
+        }
     }
 
     $this->actingAs(erp11Manager());
@@ -904,5 +915,79 @@ it('exports all customer groups in the requested order without changing their si
         } finally {
             $standard->disconnectWorksheets();
         }
+    }
+});
+
+it('omits empty compact export columns independently per group and unit and restores them when priced', function () {
+    $diamond = erp11Group('Diamond');
+    $gold = erp11Group('Gold');
+    $empty = erp11Group('Bronze');
+    $first = erp11Product('A Duft');
+    $second = erp11Product('B Duft');
+    $category = ProductCategory::query()->create(['name' => 'Leere Einheit', 'price_tiers_enabled' => false]);
+    $piece = Product::query()->create(['name' => 'Flasche', 'unit' => 'piece', 'minimum_stock' => 0]);
+    $piece->categories()->attach($category->id);
+    $diamondRules = $first->priceTiers()->where('customer_group_id', $diamond->id)->orderByDesc('min_grams')->get();
+    $goldRules = $second->priceTiers()->where('customer_group_id', $gold->id)->orderByDesc('min_grams')->get();
+    $diamondRules[1]->update(['price' => '0.12345']);
+    $goldRules[2]->update(['price' => '0.54321']);
+
+    $this->actingAs(erp11Manager());
+
+    $book = erp111Compact($this, 'all', false);
+    try {
+        $sheet = $book->getSheetByName('Gramm');
+        expect($sheet->getCell('B2')->getValue())->toBe(2)
+            ->and($sheet->getCell('C1')->getValue())->toBe('Diamond')
+            ->and($sheet->getCell('D1')->getValue())->toBe('Gold')
+            ->and((float) $sheet->getCell('C3')->getValue())->toBe(0.12345)
+            ->and($sheet->getCell('D3')->getValue())->toBeNull()
+            ->and($sheet->getCell('C4')->getValue())->toBeNull()
+            ->and((float) $sheet->getCell('D4')->getValue())->toBe(0.54321);
+        $pieceSheet = $book->getSheetByName('Stück');
+        expect($pieceSheet->getCell('B2')->getValue())->toBe(0)
+            ->and($pieceSheet->getCell('A3')->getValue())->toBe('Flasche');
+        [$rows, $sources, $snapshots] = \App\Support\PriceExcelCompactWorkbook::readRows($book);
+        expect(array_map(fn ($row) => (int) $row[11], $rows))->toBe([$diamondRules[1]->id, $goldRules[2]->id])
+            ->and(array_values($sources))->toBe(['Gramm!C3', 'Gramm!D4'])
+            ->and(array_values($snapshots))->toBe(['0.12345', '0.54321']);
+    } finally {
+        $book->disconnectWorksheets();
+    }
+
+    $template = erp111Compact($this, 'all', true);
+    try {
+        expect($template->getSheetByName('Gramm')->getCell('B2')->getValue())->toBe($diamondRules->count() * 3)
+            ->and($template->getSheetByName('Stück')->getCell('B2')->getValue())->toBe(3);
+    } finally {
+        $template->disconnectWorksheets();
+    }
+
+    $emptyExport = erp111Compact($this, (string) $empty->id, false);
+    $upload = erp11Upload($emptyExport);
+    try {
+        $preview = $this->post(route('prices.excel.import'), [
+            'excel_file' => $upload,
+            'customer_group_id' => (string) $empty->id,
+        ])->assertOk();
+        expect($preview->viewData('preview')['rows'])->toBeEmpty();
+    } finally {
+        @unlink($upload->getRealPath());
+    }
+
+    $diamondRules[0]->update(['price' => '0.98765']);
+    $book = erp111Compact($this, 'all', false);
+    try {
+        $sheet = $book->getSheetByName('Gramm');
+        expect($sheet->getCell('B2')->getValue())->toBe(3)
+            ->and($sheet->getCell('C1')->getValue())->toBe('Diamond')
+            ->and($sheet->getCell('E1')->getValue())->toBe('Gold')
+            ->and((float) $sheet->getCell('C3')->getValue())->toBe(0.98765)
+            ->and((float) $sheet->getCell('D3')->getValue())->toBe(0.12345)
+            ->and((float) $sheet->getCell('E4')->getValue())->toBe(0.54321);
+        [$rows] = \App\Support\PriceExcelCompactWorkbook::readRows($book);
+        expect(array_map(fn ($row) => (int) $row[11], $rows))->toBe([$diamondRules[0]->id, $diamondRules[1]->id, $goldRules[2]->id]);
+    } finally {
+        $book->disconnectWorksheets();
     }
 });
