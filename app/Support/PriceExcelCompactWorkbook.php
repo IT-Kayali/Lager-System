@@ -222,11 +222,13 @@ class PriceExcelCompactWorkbook
             $width = filter_var(self::readCell($sheet, 2, 2), FILTER_VALIDATE_INT, [
                 'options' => ['min_range' => $marker === self::MARKER ? 0 : 1, 'max_range' => self::MAX_COLUMNS],
             ]);
-            $last = $sheet->getHighestDataRow();
-            if ($width === false || $last > self::MAX_SLOTS + 2
-                || Coordinate::columnIndexFromString($sheet->getHighestDataColumn()) > 2 + 2 * $width) {
+            if ($width === false) {
                 self::reject('Ungültiger Aufbau des kompakten Preisblatts.');
             }
+
+            // Excel can store formatting-only cells outside the signed matrix.
+            // Inspect existing cells, not the worksheet's reported dimensions.
+            $last = self::lastContentRow($sheet, 2 + 2 * $width);
             $slots += $width * max(0, $last - 2);
             if ($slots > self::MAX_SLOTS) {
                 self::reject('Maximal 50.000 kompakte Preisfelder pro Import.');
@@ -287,6 +289,27 @@ class PriceExcelCompactWorkbook
         }
 
         return [$rows, $sources, $snapshots];
+    }
+
+    private static function lastContentRow(Worksheet $sheet, int $maxColumn): int
+    {
+        $last = 2;
+        foreach ($sheet->getCellCollection()->getCoordinates() as $address) {
+            $cell = $sheet->getCell($address);
+            $value = $cell->getValue();
+            if ($cell->getDataType() !== DataType::TYPE_FORMULA && ($value === null || $value === '')) {
+                continue;
+            }
+
+            [$column, $row] = Coordinate::indexesFromString($address);
+            if ($column > $maxColumn || $row > self::MAX_SLOTS + 2) {
+                self::reject($sheet->getTitle() . '!' . $address . ': Inhalt außerhalb des zulässigen Preisbereichs.');
+            }
+
+            $last = max($last, $row);
+        }
+
+        return $last;
     }
 
     private static function columnKey(array $values): string
