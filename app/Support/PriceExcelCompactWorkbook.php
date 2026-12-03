@@ -46,6 +46,9 @@ class PriceExcelCompactWorkbook
         }
 
         $this->units[$unit]['products'][$id]['prices'][$key] = $values;
+        if ($values[7] !== null && (float) $values[7] > 0) {
+            $this->units[$unit]['priced_columns'][$key] = true;
+        }
     }
 
     public function finish(string $path): void
@@ -64,6 +67,9 @@ class PriceExcelCompactWorkbook
                 'Für eine gezielte Deaktivierung den aktuellen Export verwenden, nicht die leere Vorlage.',
                 'Keine Formeln, keine Änderungen an Überschriften oder ausgeblendeten Zuordnungen.',
                 'Einheiten, Kundengruppen und Mengenstaffeln werden dynamisch geladen; Mengenbereiche absteigend.',
+                $this->template
+                    ? 'Diese Vorlage enthält alle vorhandenen Mengenstaffeln, auch ohne Preis.'
+                    : 'Nur Mengenstaffeln mit mindestens einem positiven Preis je Einheit und Kundengruppe erscheinen. Für neue Preise die vollständige Importvorlage verwenden.',
                 'Importvorschau prüfen und bestätigen. Alte Standarddateien bleiben gültig.',
             ] as $i => $line) {
                 self::writeText($help, 1, $i + 1, $line);
@@ -73,6 +79,12 @@ class PriceExcelCompactWorkbook
 
             if ($this->units === [] || count($this->units) > 100) {
                 self::reject('Keine oder zu viele Einheitentabellen für das Kompaktformat vorhanden.');
+            }
+
+            if (! $this->template) {
+                foreach ($this->units as $key => $unit) {
+                    $this->units[$key]['columns'] = array_intersect_key($unit['columns'], $unit['priced_columns'] ?? []);
+                }
             }
 
             $slots = 0;
@@ -147,8 +159,10 @@ class PriceExcelCompactWorkbook
             $sheet->mergeCells(self::address($groupStart, 1) . ':' . self::address($width + 2, 1));
         }
 
-        $sheet->getStyle('C3:' . self::address($width + 2, count($products) + 2))
-            ->getNumberFormat()->setFormatCode('0.00000');
+        if ($width > 0) {
+            $sheet->getStyle('C3:' . self::address($width + 2, count($products) + 2))
+                ->getNumberFormat()->setFormatCode('0.00000');
+        }
         $row = 3;
         foreach ($products as $product) {
             self::writeText($sheet, 1, $row, $product['name']);
@@ -206,7 +220,7 @@ class PriceExcelCompactWorkbook
                 self::reject('Unbekanntes Preisblatt: ' . $sheet->getTitle());
             }
             $width = filter_var(self::readCell($sheet, 2, 2), FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 1, 'max_range' => self::MAX_COLUMNS],
+                'options' => ['min_range' => $marker === self::MARKER ? 0 : 1, 'max_range' => self::MAX_COLUMNS],
             ]);
             $last = $sheet->getHighestDataRow();
             if ($width === false || $last > self::MAX_SLOTS + 2
