@@ -77,8 +77,8 @@ it('zeigt Änderungen erst in der Vorschau und aktualisiert nur die bestätigte 
     $alpha = erp11Group('Gruppe A');
     $beta = erp11Group('Gruppe B');
     $product = erp11Product('Preisprodukt A');
-    $a = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $alpha->id)->orderBy('id')->firstOrFail();
-    $b = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $beta->id)->orderBy('id')->firstOrFail();
+    $a = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $alpha->id)->orderByDesc('min_grams')->firstOrFail();
+    $b = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $beta->id)->orderByDesc('min_grams')->firstOrFail();
 
     $this->actingAs(erp11Manager());
     $workbook = erp11Workbook($this, (string) $alpha->id, true);
@@ -108,7 +108,7 @@ it('zeigt Änderungen erst in der Vorschau und aktualisiert nur die bestätigte 
 it('weist ausdrücklich 0 zurück und bewahrt bestehende Preise bei leerer Vorlage', function () {
     $group = erp11Group('Gruppe Null');
     $product = erp11Product('Preisprodukt B');
-    $rules = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $group->id)->orderBy('min_grams')->get();
+    $rules = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $group->id)->orderByDesc('min_grams')->get();
     $rules[0]->update(['price' => 4.5]);
     $rules[1]->update(['price' => 9.5]);
 
@@ -175,7 +175,7 @@ it('weist Gruppenverwechslung und doppelte Preiszeilen vor dem Schreiben zurück
 it('erkennt Preisänderungen seit der Vorschau und rollt die Übernahme zurück', function () {
     $group = erp11Group('Parallel');
     $product = erp11Product('Preisprodukt D');
-    $rule = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $group->id)->orderBy('id')->firstOrFail();
+    $rule = ProductPriceTier::query()->where('product_id', $product->id)->where('customer_group_id', $group->id)->orderByDesc('min_grams')->firstOrFail();
 
     $this->actingAs(erp11Manager());
     $workbook = erp11Workbook($this, (string) $group->id, true);
@@ -243,7 +243,7 @@ it('exportiert und importiert Staffelpreise mit fünf Nachkommastellen', functio
     $tier = ProductPriceTier::query()
         ->where('product_id', $product->id)
         ->where('customer_group_id', $group->id)
-        ->orderBy('min_grams')
+        ->orderByDesc('min_grams')
         ->firstOrFail();
     $tier->update(['price' => '0.12345']);
 
@@ -297,7 +297,7 @@ it('speichert fünfstellige Preise auch über die normale Preisverwaltung', func
     $tier = ProductPriceTier::query()
         ->where('product_id', $product->id)
         ->where('customer_group_id', $group->id)
-        ->orderBy('min_grams')->firstOrFail();
+        ->orderByDesc('min_grams')->firstOrFail();
 
     $this->actingAs(erp11Manager())
         ->put(route('prices.update'), [
@@ -555,7 +555,7 @@ it('zeigt Staffelpreise im Formular mit deutschem Komma und allen fünf Dezimals
     $tier = ProductPriceTier::query()
         ->where('product_id', $product->id)
         ->where('customer_group_id', $group->id)
-        ->orderBy('min_grams')
+        ->orderByDesc('min_grams')
         ->firstOrFail();
 
     $tier->update(['price' => '12.34567']);
@@ -576,7 +576,7 @@ it('speichert deutsche Preisangaben mit fünf Dezimalstellen im Staffelbereich',
     $tier = ProductPriceTier::query()
         ->where('product_id', $product->id)
         ->where('customer_group_id', $group->id)
-        ->orderBy('min_grams')
+        ->orderByDesc('min_grams')
         ->firstOrFail();
 
     $this->actingAs(erp11Manager())
@@ -661,7 +661,7 @@ function erp111Compact(Tests\TestCase $test, string $group = 'all', bool $templa
     }
 }
 
-it('creates compact sheets for each used unit and sorts products and quantities naturally', function () {
+it('creates compact sheets for each used unit and sorts products naturally and quantities descending', function () {
     $group = erp11Group('Matrix Gold');
     $ten = erp11Product('10');
     $two = erp11Product('2');
@@ -690,8 +690,8 @@ it('creates compact sheets for each used unit and sorts products and quantities 
             ->and($book->getSheetByName('Gramm')->getCell('A3')->getValue())->toBe('2')
             ->and($book->getSheetByName('Gramm')->getCell('A4')->getValue())->toBe('3A')
             ->and($book->getSheetByName('Gramm')->getCell('A5')->getValue())->toBe('10')
-            ->and($book->getSheetByName('Stück')->getCell('C2')->getValue())->toBe('1–9 (manuell)')
-            ->and($book->getSheetByName('Stück')->getCell('D2')->getValue())->toBe('ab 10 (manuell)')
+            ->and($book->getSheetByName('Stück')->getCell('C2')->getValue())->toBe('ab 10 (manuell)')
+            ->and($book->getSheetByName('Stück')->getCell('D2')->getValue())->toBe('1–9 (manuell)')
             ->and((float) $book->getSheetByName('Stück')->getCell('C3')->getValue())->toBe(2.12345)
             ->and($book->getSheetByName('Stück')->getStyle('C3')->getNumberFormat()->getFormatCode())->toBe('0.00000')
             ->and($book->getSheetByName('Stück')->getColumnDimension('B')->getVisible())->toBeFalse()
@@ -704,7 +704,7 @@ it('creates compact sheets for each used unit and sorts products and quantities 
 it('imports multiple compact unit sheets through the same preview and confirmation', function () {
     $group = erp11Group('Matrix Import');
     $gram = erp11Product('Matrix Duft');
-    $tier = $gram->priceTiers()->where('customer_group_id', $group->id)->orderBy('min_grams')->firstOrFail();
+    $tier = $gram->priceTiers()->where('customer_group_id', $group->id)->orderByDesc('min_grams')->firstOrFail();
     $category = ProductCategory::query()->create(['name' => 'Matrix Stück', 'price_tiers_enabled' => false]);
     $piece = Product::query()->create(['name' => 'Matrix Flakon', 'unit' => 'piece', 'minimum_stock' => 0]);
     $piece->categories()->attach($category->id);
@@ -769,7 +769,7 @@ it('rejects changed compact headers, formulas and missing signed price assignmen
 it('clears only a selected empty price from a signed compact export and preserves the rule', function () {
     $group = erp11Group('Matrix Sperre');
     $product = erp11Product('Matrix Gesperrt');
-    $rules = $product->priceTiers()->where('customer_group_id', $group->id)->orderBy('min_grams')->get();
+    $rules = $product->priceTiers()->where('customer_group_id', $group->id)->orderByDesc('min_grams')->get();
     $rules[0]->update(['price' => '0.12345']);
     $rules[1]->update(['price' => '0.23456']);
     $this->actingAs(erp11Manager());
@@ -805,7 +805,7 @@ it('clears only a selected empty price from a signed compact export and preserve
 it('rejects a cleared compact export when its original price was changed before preview', function () {
     $group = erp11Group('Matrix Veraltet');
     $product = erp11Product('Matrix Konflikt');
-    $rule = $product->priceTiers()->where('customer_group_id', $group->id)->orderBy('min_grams')->firstOrFail();
+    $rule = $product->priceTiers()->where('customer_group_id', $group->id)->orderByDesc('min_grams')->firstOrFail();
     $rule->update(['price' => '0.12345']);
     $this->actingAs(erp11Manager());
     $book = erp111Compact($this, (string) $group->id, false);
@@ -829,10 +829,21 @@ it('exports all customer groups in the requested order without changing their si
         $groups[$name] = erp11Group($name);
     }
     $expected = ['Diamond', 'Gold', 'Silber', 'Bronze', 'Spezieller Kunde', 'A Zusatzgruppe'];
+    \App\Models\PriceTierDefinition::query()->create([
+        'key' => '6000g',
+        'label' => '6000g',
+        'min_grams' => 6000,
+        'max_grams' => null,
+    ]);
     $product = erp11Product('Sortierung Duft');
     foreach ($expected as $index => $name) {
-        $product->priceTiers()->where('customer_group_id', $groups[$name]->id)->update(['price' => $index + 1]);
+        foreach ($product->priceTiers()->where('customer_group_id', $groups[$name]->id)->get() as $tier) {
+            $tier->update(['price' => number_format($index + 1 + $tier->min_grams / 100000, 5, '.', '')]);
+        }
     }
+    $expectedMins = $product->priceTiers()->where('customer_group_id', $groups['Diamond']->id)
+        ->orderByDesc('min_grams')->pluck('min_grams')->map(fn ($min) => (int) $min)->all();
+    expect($expectedMins[0])->toBe(6000);
     $category = ProductCategory::query()->create(['name' => 'Sortierung manuell', 'price_tiers_enabled' => false]);
     foreach (['piece', 'liter'] as $unit) {
         $manual = Product::query()->create(['name' => 'Sortierung ' . $unit, 'unit' => $unit, 'minimum_stock' => 0]);
@@ -858,10 +869,16 @@ it('exports all customer groups in the requested order without changing their si
             }
 
             [$rows] = \App\Support\PriceExcelCompactWorkbook::readRows($book);
+            if (! $template) {
+                foreach ($expected as $name) {
+                    $groupRows = array_filter($rows, fn ($row) => $row[0] === $product->name && $row[1] === $name);
+                    expect(array_values(array_map(fn ($row) => (int) $row[4], $groupRows)))->toBe($expectedMins);
+                }
+            }
             foreach ($rows as $row) {
                 expect((int) $row[10])->toBe($groups[$row[1]]->id);
                 if ($row[0] === $product->name && ! $template) {
-                    expect((float) $row[7])->toBe((float) (array_search($row[1], $expected, true) + 1));
+                    expect((float) $row[7])->toBe((float) number_format(array_search($row[1], $expected, true) + 1 + $row[4] / 100000, 5, '.', ''));
                 }
             }
         } finally {
@@ -872,12 +889,18 @@ it('exports all customer groups in the requested order without changing their si
         try {
             $sheet = $standard->getSheetByName('Preise');
             $names = [];
+            $mins = [];
             for ($row = 2; $row <= $sheet->getHighestDataRow(); $row++) {
                 if ((string) $sheet->getCell('A' . $row)->getValue() === $product->name) {
-                    $names[] = (string) $sheet->getCell('B' . $row)->getValue();
+                    $name = (string) $sheet->getCell('B' . $row)->getValue();
+                    $names[] = $name;
+                    $mins[$name][] = (int) $sheet->getCell('E' . $row)->getValue();
                 }
             }
             expect(array_values(array_unique($names)))->toBe($expected);
+            foreach ($expected as $name) {
+                expect($mins[$name])->toBe($expectedMins);
+            }
         } finally {
             $standard->disconnectWorksheets();
         }
