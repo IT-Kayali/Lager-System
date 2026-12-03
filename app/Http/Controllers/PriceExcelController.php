@@ -35,10 +35,23 @@ class PriceExcelController extends Controller
     {
         $scope = (string) $request->query('customer_group_id', 'all');
         $groupId = $service->groupId($scope);
+        // Excel folgt der Preislisten-Reihenfolge; die globale UI-Sortierung bleibt unverändert.
+        $groupOrder = [
+            'diamond' => 0,
+            'gold' => 1,
+            'silver' => 2,
+            'silber' => 2,
+            'bronze' => 3,
+            'spezieller-kunde' => 4,
+            'kh' => 4,
+            'kh-special-cases' => 4,
+        ];
         $groups = CustomerGroup::query()
             ->when($groupId !== null, fn ($query) => $query->whereKey($groupId))
             ->ordered()
-            ->get();
+            ->get()
+            ->sortBy(fn (CustomerGroup $group): int => $groupOrder[Str::slug($group->slug)] ?? $groupOrder[Str::slug($group->name)] ?? 5)
+            ->values();
 
         // Preise paketweise laden. Das Standardformat bleibt ein Streaming-Export;
         // die kompakte Matrix hat eigene Größenlimits.
