@@ -69,9 +69,49 @@
                 return Boolean(product && product.value) || Boolean(quantity && quantity.value);
             }
 
+            function normalizedDecimal(value) {
+                let raw = String(value ?? '')
+                    .replace(/\s/g, '')
+                    .trim();
+
+                if (!raw) return NaN;
+
+                if (raw.includes(',') && raw.includes('.')) {
+                    raw = raw.lastIndexOf(',') > raw.lastIndexOf('.')
+                        ? raw.replace(/\./g, '').replace(',', '.')
+                        : raw.replace(/,/g, '');
+                } else {
+                    raw = raw.replace(',', '.');
+                }
+
+                if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) {
+                    return NaN;
+                }
+
+                const parsed = Number(raw);
+
+                return Number.isFinite(parsed)
+                    ? parsed
+                    : NaN;
+            }
+
             function rowIsComplete(row) {
                 const { product, quantity } = getRowFields(row);
-                return Boolean(product && product.value) && Boolean(quantity && Number(quantity.value) > 0);
+
+                return Boolean(product?.value)
+                    && normalizedDecimal(quantity?.value) > 0;
+            }
+
+            function priceContext(row) {
+                const { product, quantity } = getRowFields(row);
+
+                const amount = normalizedDecimal(quantity?.value);
+
+                return JSON.stringify([
+                    customer?.value || '',
+                    product?.value || '',
+                    Number.isFinite(amount) ? amount : null,
+                ]);
             }
 
             function formatMoney(value) {
@@ -81,22 +121,98 @@
                 }).format(Number(value || 0)) + ' €';
             }
 
+            const vatCheckbox = document.getElementById('vat_enabled');
+            const vatSummary = document.getElementById('offer-vat-summary');
+            const vatOutput = document.getElementById('offer-vat-total');
+            const shippingSummary = document.getElementById('offer-shipping-summary');
+            const shippingOutput = document.getElementById('offer-shipping-total');
+            const documentTotal = document.getElementById('offer-document-total');
+            const shippingMethod = document.getElementById('shipping_method');
+            const shippingPrice = document.getElementById('shipping_price_gross');
+
+            function moneyCents(value) {
+                const amount = normalizedDecimal(value);
+
+                return Number.isFinite(amount) && amount >= 0
+                    ? Math.round((amount + Number.EPSILON) * 100)
+                    : 0;
+            }
+
             function updateGrandTotal() {
-                const total = getRows().reduce((sum, row) => {
+                const goodsCents = getRows().reduce((sum, row) => {
+                    if (!rowIsComplete(row)) return sum;
+
                     const field = getRowFields(row).total;
-                    const value = field && field.value !== '' ? Number(field.value) : 0;
-                    return sum + (Number.isFinite(value) ? value : 0);
+
+                    return sum + moneyCents(field?.value);
                 }, 0);
 
-                if (totalOutput) totalOutput.textContent = formatMoney(total);
+                const vatEnabled = Boolean(vatCheckbox?.checked);
+
+                const vatCents = vatEnabled
+                    ? Math.round(goodsCents * 19 / 100)
+                    : 0;
+
+                const shippingCents = shippingMethod?.value === 'Lieferung'
+                    ? moneyCents(shippingPrice?.value)
+                    : 0;
+
+                if (totalOutput) {
+                    totalOutput.textContent = formatMoney(goodsCents / 100);
+                }
+
+                if (vatOutput) {
+                    vatOutput.textContent = formatMoney(vatCents / 100);
+                }
+
+                if (vatSummary) {
+                    vatSummary.classList.toggle('csp-hidden', !vatEnabled);
+                }
+
+                if (shippingOutput) {
+                    shippingOutput.textContent = formatMoney(shippingCents / 100);
+                }
+
+                if (shippingSummary) {
+                    shippingSummary.classList.toggle('csp-hidden', shippingCents <= 0);
+                }
+
+                if (documentTotal) {
+                    documentTotal.textContent = formatMoney(
+                        (goodsCents + vatCents + shippingCents) / 100
+                    );
+                }
             }
+
+            vatCheckbox?.addEventListener('change', updateGrandTotal);
+            shippingMethod?.addEventListener('change', updateGrandTotal);
+            shippingPrice?.addEventListener('input', updateGrandTotal);
+            shippingPrice?.addEventListener('change', updateGrandTotal);
+
+            // Die vorhandene Versandlogik kann den Bruttowert
+            // über ein dynamisch erzeugtes Nettofeld aktualisieren.
+            const syncShippingSummary = (event) => {
+                if ([
+                    'shipping_price_net',
+                    'shipping_price_gross',
+                    'shipping_method',
+                ].includes(event.target?.id)) {
+                    queueMicrotask(updateGrandTotal);
+                }
+            };
+
+            document.addEventListener('input', syncShippingSummary);
+            document.addEventListener('change', syncShippingSummary);
 
             function markInitialState(row) {
                 if (row.dataset.priceStateInitialized === '1') return;
                 const { product, quantity, total } = getRowFields(row);
                 row.dataset.priceStateInitialized = '1';
                 row.dataset.initialProduct = product?.value || '';
-                row.dataset.initialQuantity = quantity?.value || '';
+                row.dataset.initialQuantity = String(
+                    normalizedDecimal(quantity?.value)
+                );
+                row.dataset.priceContext = priceContext(row);
                 row.dataset.initialTotal = total?.value || '';
                 row.dataset.keepSavedTotal = total?.value !== '' ? '1' : '0';
                 if (total) total.dataset.manualOverride = '0';
@@ -121,21 +237,38 @@
 
                 markInitialState(row);
 
-                if (!customer?.value || !product.value || !quantity.value || Number(quantity.value) <= 0) {
-                    if (total.dataset.manualOverride !== '1' && row.dataset.keepSavedTotal !== '1') total.value = '';
+                const amount = normalizedDecimal(quantity.value);
+
+                // Bereits laufende Preisabfragen immer entwerten.
+                const requestId = String(
+                    Number(row.dataset.priceRequestId || 0) + 1
+                );
+
+                row.dataset.priceRequestId = requestId;
+
+                if (!customer?.value || !product.value || !(amount > 0)) {
+                    total.value = '';
+                    total.dataset.manualOverride = '0';
+                    row.dataset.keepSavedTotal = '0';
+
                     setWaitingState(row);
                     updateGrandTotal();
+
                     return;
                 }
 
-                const requestId = String(Number(row.dataset.priceRequestId || 0) + 1);
-                row.dataset.priceRequestId = requestId;
+                const requestedContext = priceContext(row);
+
+                const isCurrentRequest = () =>
+                    row.isConnected
+                    && row.dataset.priceRequestId === requestId
+                    && priceContext(row) === requestedContext;
 
                 try {
                     const url = new URL(pricePreviewUrl, window.location.origin);
                     url.searchParams.set('customer_id', customer.value);
                     url.searchParams.set('product_id', product.value);
-                    url.searchParams.set('quantity', quantity.value);
+                    url.searchParams.set('quantity', String(amount));
 
                     const response = await fetch(url.toString(), {
                         headers: {
@@ -147,7 +280,7 @@
 
                     if (response.status === 422) {
                         const failure = await response.json();
-                        if (row.dataset.priceRequestId !== requestId) return;
+                        if (!isCurrentRequest()) return;
                         if (autoValue) autoValue.textContent = '—';
                         if (badge) badge.classList.add('is-waiting');
                         if (hint) hint.textContent = failure.errors?.items?.[0] || 'Für diese Auswahl ist kein gültiger Preis hinterlegt.';
@@ -161,19 +294,19 @@
                     if (!response.ok) throw new Error('Preis konnte nicht berechnet werden.');
 
                     const data = await response.json();
-                    if (row.dataset.priceRequestId !== requestId) return;
+                    if (!isCurrentRequest()) return;
 
                     const automaticTotal = Number(data.line_total || 0);
                     if (autoValue) autoValue.textContent = formatMoney(automaticTotal);
                     if (badge) badge.classList.remove('is-waiting');
 
                     const savedTotal = row.dataset.keepSavedTotal === '1' && row.dataset.initialTotal !== ''
-                        ? Number(row.dataset.initialTotal)
+                        ? normalizedDecimal(row.dataset.initialTotal)
                         : null;
 
-                    const shouldKeepSavedTotal = savedTotal !== null
+                    const shouldKeepSavedTotal = Number.isFinite(savedTotal)
                         && product.value === row.dataset.initialProduct
-                        && quantity.value === row.dataset.initialQuantity
+                        && String(amount) === row.dataset.initialQuantity
                         && !forceOverwrite;
 
                     if (shouldKeepSavedTotal) {
@@ -185,7 +318,7 @@
                                 ? 'Manuell angepasst · Automatik bleibt rechts sichtbar'
                                 : `${formatMoney(data.unit_price)} je Einheit · ${data.tier_label || 'Preisregel'}`;
                         }
-                    } else if (total.dataset.manualOverride !== '1' || forceOverwrite) {
+                    } else if (total.dataset.manualOverride !== '1') {
                         total.value = automaticTotal.toFixed(2);
                         total.dataset.manualOverride = '0';
                         row.dataset.keepSavedTotal = '0';
@@ -194,10 +327,11 @@
 
                     updateGrandTotal();
                 } catch (error) {
-                    if (row.dataset.priceRequestId !== requestId) return;
+                    if (!isCurrentRequest()) return;
                     if (autoValue) autoValue.textContent = '—';
                     if (badge) badge.classList.add('is-waiting');
                     if (hint) hint.textContent = 'Automatischer Preis konnte nicht geladen werden. Bitte erneut prüfen; ohne gültigen Preis ist kein Verkauf möglich.';
+                    updateGrandTotal();
                 }
             }
 
@@ -233,6 +367,12 @@
             function bindRowEvents() {
                 getRows().forEach((row) => {
                     markInitialState(row);
+
+                    if (row.dataset.pricingEventsBound === '1') {
+                        return;
+                    }
+
+                    row.dataset.pricingEventsBound = '1';
                     const { product, quantity, total, hint } = getRowFields(row);
                     const removeButton = row.querySelector('.remove-offer-item');
 
@@ -241,11 +381,29 @@
                         field.dataset.autoBound = '1';
 
                         const changed = function () {
+                            const context = priceContext(row);
+
+                            // Eine reine Zahlenformatierung ist kein Preiswechsel.
+                            if (row.dataset.priceContext === context) {
+                                updateGrandTotal();
+                                return;
+                            }
+
+                            row.dataset.priceContext = context;
                             row.dataset.keepSavedTotal = '0';
-                            if (total) total.dataset.manualOverride = '0';
+
+                            if (total) {
+                                total.dataset.manualOverride = '0';
+
+                                // Der Preis des alten Produkts darf nicht bleiben.
+                                total.value = '';
+                            }
+
+                            updateGrandTotal();
+                            refreshAutomaticPrice(row, true);
+
                             ensureTrailingEmptyRow();
                             removeExtraEmptyRows();
-                            refreshAutomaticPrice(row, true);
                         };
 
                         field.addEventListener('change', changed);
@@ -286,11 +444,26 @@
                     refreshCustomerNote();
 
                     getRows().forEach((row) => {
+                        const context = priceContext(row);
+
+                        if (row.dataset.priceContext === context) {
+                            return;
+                        }
+
+                        row.dataset.priceContext = context;
                         row.dataset.keepSavedTotal = '0';
+
                         const total = getRowFields(row).total;
-                        if (total) total.dataset.manualOverride = '0';
+
+                        if (total) {
+                            total.dataset.manualOverride = '0';
+                            total.value = '';
+                        }
+
                         refreshAutomaticPrice(row, true);
                     });
+
+                    updateGrandTotal();
                 });
             }
 

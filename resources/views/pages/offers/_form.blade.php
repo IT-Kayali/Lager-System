@@ -155,9 +155,62 @@
     @endforeach
 </div>
 
+@php
+    $defaultVatEnabled = $offer->vat_rate !== null
+        ? (int) $offer->vat_rate === 19
+        : ($offer->exists && $offer->template_type === 'with_company');
+
+    $vatEnabled = in_array(
+        old('vat_enabled', $defaultVatEnabled),
+        [true, 1, '1'],
+        true
+    );
+@endphp
+
+<div class="premium-form-field full">
+    <input type="hidden" name="vat_enabled" value="0">
+
+    <label for="vat_enabled">
+        <input
+            type="checkbox"
+            id="vat_enabled"
+            name="vat_enabled"
+            value="1"
+            @checked($vatEnabled)
+        >
+        19 % Mehrwertsteuer hinzufügen
+    </label>
+
+    <div class="premium-muted">
+        Unabhängig von der ausgewählten PDF-Vorlage.
+    </div>
+
+    @error('vat_enabled')
+        <div class="premium-error">{{ $message }}</div>
+    @enderror
+</div>
+
 <div class="offer-price-summary">
-    <span class="premium-muted">Summe (netto)</span>
+    <span class="premium-muted">Warensumme</span>
     <strong id="offer-products-total">0,00 €</strong>
+</div>
+
+<div
+    id="offer-vat-summary"
+    class="offer-price-summary @unless($vatEnabled) csp-hidden @endunless"
+>
+    <span class="premium-muted">19 % MwSt. auf Waren</span>
+    <strong id="offer-vat-total">0,00 €</strong>
+</div>
+
+<div id="offer-shipping-summary" class="offer-price-summary csp-hidden">
+    <span class="premium-muted">Versand (brutto)</span>
+    <strong id="offer-shipping-total">0,00 €</strong>
+</div>
+
+<div class="offer-price-summary">
+    <span>Gesamtbetrag</span>
+    <strong id="offer-document-total" aria-live="polite">0,00 €</strong>
 </div>
 
 <div class="offer-form-actions">

@@ -145,6 +145,13 @@
                                 <span class="offer-total">
                                     {{ number_format((float) $offer->total, 2, ',', '.') }} €
                                 </span>
+
+                                @if ($offer->vat_rate !== null)
+                                    <div class="premium-muted">
+                                        Dokumentbetrag:
+                                        {{ number_format($offer->documentAmounts()['total'], 2, ',', '.') }} €
+                                    </div>
+                                @endif
                             </td>
 
                             <td>

@@ -161,6 +161,42 @@ Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sow
 - Pflichtfeld-Markierungen direkt im Formular
 - Technische 422-Seiten bei ungültigen Mengen werden vermieden; Validierungsfehler erscheinen im Formular
 - Interne Angebotsnotizen für ERP-Benutzer
+- Optionale 19 % Mehrwertsteuer je Angebot (ERP-Änderung 01), siehe Abschnitt „Angebote – optionale 19 % Mehrwertsteuer“
+
+### Angebote – optionale 19 % Mehrwertsteuer (ERP-Änderung 01)
+
+**Funktion**
+
+- Checkbox „19 % Mehrwertsteuer hinzufügen“ im Angebotsformular, unabhängig von der gewählten PDF-Vorlage.
+- Bei neuen Angeboten standardmäßig deaktiviert; die Auswahl wird pro Angebot in `offers.vat_rate` gespeichert (`19` oder `0`) und beim Bearbeiten übernommen.
+- Live-Berechnung im Formular: Warensumme, „19 % MwSt. auf Waren“, Versand (brutto) und Gesamtbetrag.
+- Detailansicht, Angebotsliste („Dokumentbetrag“), Angebots- und Rechnungs-PDF beider Vorlagen verwenden dieselbe Berechnung `Offer::documentAmounts()`.
+- Eine deaktivierte Checkbox bedeutet lediglich „keine MwSt. auf dem Dokument“ und wird nicht als gesetzliche Steuerbefreiung ausgewiesen.
+
+**Berechnung** (centgenau, `Offer::documentAmounts()`)
+
+- MwSt. auf Waren = Warensumme netto × 19 %.
+- Versandkosten werden brutto gespeichert. Bei aktivierter MwSt. wird der enthaltene Steueranteil herausgerechnet (keine doppelte Besteuerung); bei deaktivierter MwSt. zählt der Versandpreis unverändert.
+- Bei Abholung wird kein Versand berechnet, auch wenn ein Versandpreis gespeichert ist.
+- Gesamt = Warensumme + MwSt. auf Waren + Versand brutto; Netto + MwSt. = Gesamt.
+
+**Historische Angebote**
+
+- Angebote vor Einführung haben `vat_rate = NULL` und werden unverändert dargestellt (Vorlage „Mit Firmendaten“ weiterhin mit MwSt. aus der Vorlage, Vorlage „Ohne Firmendaten“ ohne MwSt.).
+- Beim Bearbeiten eines Altangebots mit Vorlage „Mit Firmendaten“ ist die Checkbox vorausgewählt, damit die bisherige Darstellung erhalten bleibt.
+
+**Datenbank**
+
+- Migration `2026_12_07_211300_add_vat_rate_to_offers_table` (nullable `unsignedTinyInteger vat_rate`), produktiv am 07.12.2026 ausgeführt; Backup unmittelbar davor: `lager-manual-20261207-211249-61f5b12a.sql.gz`.
+
+**Bekannte Einschränkung / offene fachliche Entscheidung**
+
+- `offers.total`, Statistiken und automatische Kundenkonto-Buchungen basieren wie bisher auf der **Warensumme netto** (ohne MwSt. und Versand). Ob Kundenkonto-Buchungen künftig den Dokumentbetrag verwenden sollen, ist eine separate fachliche Entscheidung.
+
+**Prüfstatus**
+
+- Regressionstests: `tests/Feature/OfferVatTest.php` (Berechnung, Speichern/Bearbeiten, Validierung, Standardzustand, beide PDF-Vorlagen, Altangebote, PDF-Ausgabe).
+- Echte PDF-Beispiele beider Vorlagen (Angebot/Rechnung) geprüft; Browser-Abnahme durch den Betreiber am 14.12.2026 bestätigt.
 
 ### Übergabe Verkauf → Lager bei Angeboten
 
