@@ -119,7 +119,7 @@
 {{-- OFFER_REQUIRED_FIELDS_VALIDATION_END --}}
 
     <script
-        src="{{ asset('js/offers-editor-runtime.js') }}"
+        src="{{ asset('js/offers-editor-runtime.js') }}?v=vat-2"
         defer
     ></script>
 

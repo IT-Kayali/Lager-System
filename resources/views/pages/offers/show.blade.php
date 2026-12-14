@@ -31,7 +31,37 @@
             @endif
 
             <div class="premium-table-wrap"><table class="premium-table"><thead><tr><th>Produkt</th><th>Menge</th><th>Preisstufe</th><th>Einzelpreis</th><th>Summe</th></tr></thead><tbody>@foreach ($offer->items as $item)<tr><td><strong>{{ $item->product_name }}</strong><div class="premium-muted">{{ $item->product_code }}</div></td><td>{{ \App\Support\GermanNumber::format($item->quantity) }} {{ $item->product?->unitLabel('de') ?? '—' }}</td><td><span class="premium-badge ok">{{ $item->tier_label }}</span></td><td>{{ \App\Support\GermanNumber::format($item->unit_price) }} €</td><td>{{ \App\Support\GermanNumber::format($item->line_total) }} €</td></tr>@endforeach</tbody></table></div>
-            <div data-csp-style="s-761d63a5">Gesamt: {{ \App\Support\GermanNumber::format($offer->total) }} €</div>
+            @if ($offer->vat_rate !== null)
+                @php
+                    $amounts = $offer->documentAmounts();
+                @endphp
+
+                <div class="offer-price-summary">
+                    <span class="premium-muted">Warensumme</span>
+                    <strong>{{ \App\Support\GermanNumber::format($amounts['goods_net']) }} €</strong>
+                </div>
+
+                @if ($offer->vat_rate > 0)
+                    <div class="offer-price-summary">
+                        <span class="premium-muted">19 % MwSt. auf Waren</span>
+                        <strong>{{ \App\Support\GermanNumber::format($amounts['goods_vat']) }} €</strong>
+                    </div>
+                @endif
+
+                @if ($amounts['shipping_gross'] > 0)
+                    <div class="offer-price-summary">
+                        <span class="premium-muted">Versand (brutto)</span>
+                        <strong>{{ \App\Support\GermanNumber::format($amounts['shipping_gross']) }} €</strong>
+                    </div>
+                @endif
+
+                <div class="offer-price-summary">
+                    <span>Gesamtbetrag</span>
+                    <strong>{{ \App\Support\GermanNumber::format($amounts['total']) }} €</strong>
+                </div>
+            @else
+                <div data-csp-style="s-761d63a5">Gesamt: {{ \App\Support\GermanNumber::format($offer->total) }} €</div>
+            @endif
         </section>
 
         <aside class="premium-card offer-notes-sidebar">

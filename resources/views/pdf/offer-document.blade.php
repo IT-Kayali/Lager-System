@@ -438,16 +438,23 @@
         $validUntilText = null;
     }
 
-    $taxRate = (float) ($template->tax_rate ?? 19);
+    $explicitVat = $offer->vat_rate !== null;
+    $documentAmounts = $explicitVat ? $offer->documentAmounts() : null;
+
+    $taxRate = $explicitVat
+        ? (float) $offer->vat_rate
+        : (float) ($template->tax_rate ?? 19);
     $taxRateLabel = rtrim(rtrim(number_format($taxRate, 2, ',', '.'), '0'), ',');
 
     $shippingGross = (($offer->shipping_method ?? null) === 'Lieferung')
         ? (float) ($offer->shipping_price_gross ?? 0)
         : 0.0;
 
-    $shippingNet = $shippingGross > 0
-        ? ($taxRate > 0 ? round($shippingGross / (1 + ($taxRate / 100)), 2) : round($shippingGross, 2))
-        : 0.0;
+    $shippingNet = $explicitVat
+        ? $documentAmounts['shipping_net']
+        : ($shippingGross > 0
+            ? ($taxRate > 0 ? round($shippingGross / (1 + ($taxRate / 100)), 2) : round($shippingGross, 2))
+            : 0.0);
 
     $items = $offer->items->values()->map(function ($item) {
         return (object) [
@@ -469,9 +476,17 @@
         ]);
     }
 
-    $subtotal = (float) $items->sum('line_total');
-    $taxAmount = round($subtotal * ($taxRate / 100), 2);
-    $grandTotal = round($subtotal + $taxAmount, 2);
+    $subtotal = $explicitVat
+        ? $documentAmounts['net']
+        : (float) $items->sum('line_total');
+
+    $taxAmount = $explicitVat
+        ? $documentAmounts['vat']
+        : round($subtotal * ($taxRate / 100), 2);
+
+    $grandTotal = $explicitVat
+        ? $documentAmounts['total']
+        : round($subtotal + $taxAmount, 2);
 
     $productLabel = $isLogoTemplate
         ? ($template->product_column_label ?: 'Beschreibung')
@@ -713,10 +728,12 @@
                                         <td>{{ $subtotalLabel }}</td>
                                         <td>{{ number_format($subtotal, 2, ',', '.') }}€</td>
                                     </tr>
-                                    <tr class="tax-row">
-                                        <td>{{ $taxLabel }}</td>
-                                        <td>{{ number_format($taxAmount, 2, ',', '.') }}€</td>
-                                    </tr>
+                                    @if (! $explicitVat || $taxRate > 0)
+                                        <tr class="tax-row">
+                                            <td>{{ $taxLabel }}</td>
+                                            <td>{{ number_format($taxAmount, 2, ',', '.') }}€</td>
+                                        </tr>
+                                    @endif
                                     <tr class="summary-total">
                                         <td>{{ $totalLabel }}</td>
                                         <td>{{ number_format($grandTotal, 2, ',', '.') }}€</td>
@@ -802,10 +819,12 @@
                                         <td>{{ $subtotalLabel }}</td>
                                         <td>{{ number_format($subtotal, 2, ',', '.') }}€</td>
                                     </tr>
-                                    <tr class="tax-row">
-                                        <td>{{ $taxLabel }}</td>
-                                        <td>{{ number_format($taxAmount, 2, ',', '.') }}€</td>
-                                    </tr>
+                                    @if (! $explicitVat || $taxRate > 0)
+                                        <tr class="tax-row">
+                                            <td>{{ $taxLabel }}</td>
+                                            <td>{{ number_format($taxAmount, 2, ',', '.') }}€</td>
+                                        </tr>
+                                    @endif
                                     <tr class="summary-total">
                                         <td>{{ $totalLabel }}</td>
                                         <td>{{ number_format($grandTotal, 2, ',', '.') }}€</td>

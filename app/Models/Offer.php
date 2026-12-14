@@ -23,11 +23,11 @@ class Offer extends Model
     public const RESERVING_STATUSES = [self::STATUS_OFFER, self::STATUS_IN_PROGRESS, self::STATUS_READY];
     public const STATUS_LABELS = [self::STATUS_OFFER => 'Angebot', self::STATUS_IN_PROGRESS => 'In Bearbeitung', self::STATUS_READY => 'Abholbereit', self::STATUS_COMPLETED => 'Erledigt', self::STATUS_CANCELLED => 'Storniert', self::STATUS_RESERVATION_EXPIRED => 'Reservierung abgelaufen'];
 
-    protected $fillable = ['shipping_price_gross', 'shipping_method', 'carton_count', 'offer_number', 'customer_id', 'user_id', 'status', 'template_type', 'document_type', 'subtotal', 'total', 'reserved_until', 'completed_at', 'cancelled_at', 'reservation_released_at', 'notes'];
+    protected $fillable = ['vat_rate', 'shipping_price_gross', 'shipping_method', 'carton_count', 'offer_number', 'customer_id', 'user_id', 'status', 'template_type', 'document_type', 'subtotal', 'total', 'reserved_until', 'completed_at', 'cancelled_at', 'reservation_released_at', 'notes'];
 
     protected function casts(): array
     {
-        return ['shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime'];
+        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -54,6 +54,41 @@ class Offer extends Model
         return $query
             ->orderByDesc('status_changed_at')
             ->orderByDesc('id');
+    }
+
+    public function documentAmounts(): array
+    {
+        $rate = (int) ($this->vat_rate ?? 0);
+
+        $goodsCents = (int) round(
+            (float) $this->total * 100
+        );
+
+        $shippingCents = $this->shipping_method === 'Lieferung'
+            ? (int) round((float) ($this->shipping_price_gross ?? 0) * 100)
+            : 0;
+
+        $shippingNetCents = (int) round(
+            $shippingCents * 100 / (100 + $rate)
+        );
+
+        $goodsTaxCents = (int) round(
+            $goodsCents * $rate / 100
+        );
+
+        $shippingTaxCents = $shippingCents - $shippingNetCents;
+
+        return [
+            'rate' => $rate,
+            'goods_net' => $goodsCents / 100,
+            'shipping_gross' => $shippingCents / 100,
+            'shipping_net' => $shippingNetCents / 100,
+            'goods_vat' => $goodsTaxCents / 100,
+            'shipping_vat' => $shippingTaxCents / 100,
+            'net' => ($goodsCents + $shippingNetCents) / 100,
+            'vat' => ($goodsTaxCents + $shippingTaxCents) / 100,
+            'total' => ($goodsCents + $goodsTaxCents + $shippingCents) / 100,
+        ];
     }
 
     public static function nextOfferNumber(): string

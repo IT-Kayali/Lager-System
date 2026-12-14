@@ -205,16 +205,34 @@
         ];
     });
 
+    $explicitVat = $offer->vat_rate !== null;
+    $documentAmounts = $explicitVat ? $offer->documentAmounts() : null;
+    $taxRate = $explicitVat ? (int) $offer->vat_rate : 0;
+
+    $shippingNet = $explicitVat
+        ? $documentAmounts['shipping_net']
+        : $shippingGross;
+
     if ($shippingGross > 0) {
         $items->push((object) [
             'description' => 'Versand',
             'quantity' => 1,
-            'unit_price' => round($shippingGross, 2),
-            'line_total' => round($shippingGross, 2),
+            'unit_price' => round($shippingNet, 2),
+            'line_total' => round($shippingNet, 2),
         ]);
     }
 
-    $grandTotal = round((float) $items->sum('line_total'), 2);
+    $subtotal = $explicitVat
+        ? $documentAmounts['net']
+        : round((float) $items->sum('line_total'), 2);
+
+    $taxAmount = $explicitVat
+        ? $documentAmounts['vat']
+        : 0.0;
+
+    $grandTotal = $explicitVat
+        ? $documentAmounts['total']
+        : round((float) $items->sum('line_total'), 2);
 
     $firstPageLimit = 12;
     $normalPageLimit = 17;
@@ -233,6 +251,11 @@
 
     if ($remaining->count() > 0) {
         $chunks->push($remaining->values());
+    }
+
+    // Zusätzlichen Platz für Netto- und MwSt.-Zeilen vorsehen.
+    if ($explicitVat && $taxRate > 0 && $chunks->last()->count() > 10) {
+        $chunks->push(collect());
     }
 
     $pageCount = $chunks->count();
@@ -294,6 +317,16 @@
 
                 <div class="summary">
                     <table>
+                        @if ($explicitVat && $taxRate > 0)
+                            <tr>
+                                <td>NET:</td>
+                                <td>{{ number_format($subtotal, 2, ',', '.') }}€</td>
+                            </tr>
+                            <tr>
+                                <td>VAT (19 %):</td>
+                                <td>{{ number_format($taxAmount, 2, ',', '.') }}€</td>
+                            </tr>
+                        @endif
                         <tr>
                             <td>TOTAL:</td>
                             <td>{{ number_format($grandTotal, 2, ',', '.') }}€</td>
