@@ -19,7 +19,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Dynamische Ausblendung vollständig leerer Preisspalten | [#163](https://github.com/IT-Kayali/Lager-System/pull/163) · `1585f8b` | Installiert; Kompaktexport und vollständige Importvorlage praktisch bestätigt |
 | Eigene Passwortänderung unter strenger CSP | [#164](https://github.com/IT-Kayali/Lager-System/pull/164) · `d4d6ef1` | Installiert; erfolgreiche Passwortänderung vom Betreiber bestätigt |
 | Preisimport trotz leerer Excel-Randformatierungen | [#165](https://github.com/IT-Kayali/Lager-System/pull/165) · `95caf32` | Installiert; Einlesen der zuvor abgelehnten Datei vom Betreiber bestätigt |
-| ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | Branch `feature/statistik-heutige-preise` (PR ausstehend) | Browser-Abnahme am 15.12.2026 bestätigt; einmalige Preiskorrektur produktiv ausgeführt; Merge und GitHub-Actions-Prüfung stehen noch aus |
+| ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | [#170](https://github.com/IT-Kayali/Lager-System/pull/170) · gemergt | Installiert am 15.12.2026; einmalige Preiskorrektur produktiv ausgeführt, fehlerhafte automatische Guthabenbuchungen bereinigt |
+| ERP09: Firmenname und Kundenname trennen | Branch `feature/kunden-firmenname-kundenname-trennen` (PR ausstehend) | In Browser-Abnahme; Migration (additiv, bestehende Daten unverändert) am 15.12.2026 produktiv ausgeführt |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -257,7 +258,7 @@ Zusätzlich kann der Gesamtpreis einer einzelnen Angebotsposition manuell angepa
 ### Kunden
 
 - Kundennummer
-- Firmen-/Kundenname
+- Firmenname und optionaler **Kundenname** (Ansprechpartner) als getrennte Felder (ERP09)
 - Kundengruppen
 - E-Mail
 - Telefon / WhatsApp mit Ländervorwahl
@@ -278,6 +279,14 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Kundenname getrennt vom Firmennamen (ERP09)
+
+- Das bisherige gemeinsame Feld „Firmenname / Kundenname" wurde in zwei Felder aufgeteilt: **Firmenname** (Pflichtfeld, `company_name`) und **Kundenname** (optional, `contact_person`, z. B. Ansprechpartner oder Inhaber).
+- Migration `2026_12_15_220000_add_contact_person_to_customers_table` ergänzt die neue, nullable Spalte. **Bestehende Kundendatensätze bleiben unverändert** – historisch kombinierte Namen (z. B. „Alowidat Parfümerie / Amjad Aloweidat") werden nicht automatisch aufgeteilt, da das Format uneinheitlich ist (von 55 Kunden enthalten 21 ein „/", 34 nicht). Eine Aufteilung erfolgt bei Bedarf manuell über „Kunde bearbeiten".
+- Der Kundenname wird, sofern gepflegt, in der Kundenliste, auf der Kundendetailseite sowie auf allen vier kundenbezogenen PDF-Dokumenten angezeigt: Angebot/Rechnung (mit und ohne Firmendaten) sowie Lieferschein (mit und ohne Firmendaten), jeweils in der Reihenfolge Firmenname → Kundenname → Adresse.
+- In drei der vier PDF-Vorlagen existierte der Anzeigecode (`contact_person`) bereits vorbereitet, lief aber mangels Datenbankspalte ins Leere; die vierte Vorlage (Angebot mit Firmendaten) wurde dafür ergänzt.
+- Automatisierte Tests: `tests/Feature/CustomerContactPersonTest.php` (Anlegen, Bearbeiten/Leeren, PDF-Reihenfolge).
 
 ### Lieferanten
 

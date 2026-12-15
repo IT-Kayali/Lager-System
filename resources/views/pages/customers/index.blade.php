@@ -84,6 +84,9 @@
                                 @else
                                     <strong>{{ $customer->company_name }}</strong>
                                 @endunless
+                                @if ($customer->contact_person)
+                                    <div class="premium-muted">{{ $customer->contact_person }}</div>
+                                @endif
                                 @if ($customer->notes)
                                     <div class="premium-muted">{{ \Illuminate\Support\Str::limit($customer->notes, 60) }}</div>
                                 @endif

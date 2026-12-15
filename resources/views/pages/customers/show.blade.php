@@ -48,6 +48,9 @@
         <section class="premium-card">
             <div class="premium-muted" data-csp-style="s-fc61b41d">Kunde</div>
             <h2 data-csp-style="s-3bea0fae">{{ $customer->company_name }}</h2>
+            @if ($customer->contact_person)
+                <div class="premium-muted">{{ $customer->contact_person }}</div>
+            @endif
 
             <div data-csp-style="s-5311b8aa">
                 <div>

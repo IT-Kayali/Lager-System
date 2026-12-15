@@ -257,6 +257,7 @@ class CustomerController extends Controller
                     }
                 },
             ],
+            'contact_person' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone_country_code' => ['required', 'string', 'max:10'],
             'phone' => ['nullable', 'string', 'max:255'],
