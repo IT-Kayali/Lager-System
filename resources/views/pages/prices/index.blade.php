@@ -20,9 +20,9 @@
         <form method="GET" class="premium-toolbar erp-list-filter-form">
             <label for="price-excel-group">Preisgruppe</label>
             <select id="price-excel-group" name="customer_group_id" class="premium-select erp-list-select">
-                <option value="all">Alle Kundengruppen</option>
+                <option value="all" @selected($allGroups)>Alle Kundengruppen</option>
                 @foreach ($groups as $group)
-                    <option value="{{ $group->id }}" @selected($selectedGroup?->id === $group->id)>{{ $group->name }}</option>
+                    <option value="{{ $group->id }}" @selected(! $allGroups && $selectedGroup?->id === $group->id)>{{ $group->name }}</option>
                 @endforeach
             </select>
             <label for="price-excel-format">Excel-Format</label>
@@ -56,8 +56,11 @@
             </select>
 
             <select name="customer_group_id" class="premium-select erp-list-select" data-auto-submit>
+                @if ($groups->count() > 1)
+                    <option value="all" @selected($allGroups)>Alle Kundengruppen</option>
+                @endif
                 @foreach ($groups as $group)
-                    <option value="{{ $group->id }}" @selected($selectedGroup?->id === $group->id)>
+                    <option value="{{ $group->id }}" @selected(! $allGroups && $selectedGroup?->id === $group->id)>
                         {{ $group->name }}
                     </option>
                 @endforeach
@@ -90,12 +93,36 @@
                 <span class="premium-badge {{ $usesPriceTiers ? 'ok' : '' }}">{{ $selectedProduct->unitLabel('de') }}</span>
             </div>
 
-            <form method="POST" action="{{ route('prices.update') }}" id="pricing-form">
+            @if ($allGroups)
+                <div class="pricing-apply-all">
+                    <i class="bi bi-people"></i>
+                    <span>
+                        <strong>Alle Kundengruppen ({{ $groups->pluck('name')->implode(', ') }})</strong>
+                        <small>
+                            {{ $usesPriceTiers ? 'Die Staffelpreise' : 'Die Mengenregeln' }} werden beim Speichern für alle {{ $groups->count() }} Kundengruppen übernommen.
+                            Die bisherigen Preise aller Gruppen für {{ $selectedProduct->name }} werden ersetzt.
+                            @if ($groupsDiffer)
+                                Achtung: Die Gruppen haben aktuell unterschiedliche Preise. Angezeigt werden die Werte von {{ $selectedGroup->name }}.
+                            @endif
+                        </small>
+                    </span>
+                </div>
+            @endif
+
+            <form
+                method="POST"
+                action="{{ route('prices.update') }}"
+                id="pricing-form"
+                @if ($allGroups) data-apply-all-groups data-group-count="{{ $groups->count() }}" @endif
+            >
                 @csrf
                 @method('PUT')
 
                 <input type="hidden" name="product_id" value="{{ $selectedProduct->id }}">
                 <input type="hidden" name="customer_group_id" value="{{ $selectedGroup->id }}">
+                @if ($allGroups)
+                    <input type="hidden" name="apply_to_all_groups" value="1">
+                @endif
 
                 @if ($usesPriceTiers)
                     <div class="premium-table-wrap">
@@ -116,7 +143,13 @@
                                             <strong>{{ $selectedProduct->name }}</strong>
                                             <div class="premium-muted">{{ $selectedProduct->product_code }}</div>
                                         </td>
-                                        <td><x-customer-group-badge :group="$selectedGroup" /></td>
+                                        <td>
+                                            @if ($allGroups)
+                                                <span class="premium-badge">Alle Kundengruppen</span>
+                                            @else
+                                                <x-customer-group-badge :group="$selectedGroup" />
+                                            @endif
+                                        </td>
                                         <td>
                                             {{ $tier->max_grams === null
                                                 ? 'ab ' . \App\Support\GermanNumber::format($tier->min_grams) . ' ' . $selectedProduct->unitLabel('de')
@@ -213,10 +246,11 @@
                 @endif
 
                 @if (auth()->user()?->hasRole([\App\Models\User::ROLE_MANAGER, \App\Models\User::ROLE_SALES]))
+
                     <div data-csp-style="s-f8051712">
                         <button class="premium-btn gold" type="submit">
                             <i class="bi bi-save"></i>
-                            {{ $usesPriceTiers ? 'Alle Preise speichern' : 'Preisregeln speichern' }}
+                            {{ $usesPriceTiers ? 'Alle Preise speichern' : 'Preisregeln speichern' }}{{ $allGroups ? ' (alle Kundengruppen)' : '' }}
                         </button>
                     </div>
                 @else
@@ -228,6 +262,10 @@
 
     @if ($selectedProduct && $selectedGroup && ! $usesPriceTiers)
         <script src="{{ asset('js/manual-price-rules-runtime.js') }}" defer></script>
+    @endif
+
+    @if ($selectedProduct && $selectedGroup && $allGroups)
+        <script src="{{ asset('js/price-apply-all-runtime.js') }}?v=erp02-2" defer></script>
     @endif
 
 

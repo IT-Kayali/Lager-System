@@ -242,6 +242,16 @@ Das System unterstützt zwei Preisarten je Produkt/Kategorie:
 
 Zusätzlich kann der Gesamtpreis einer einzelnen Angebotsposition manuell angepasst werden.
 
+#### Preise für alle Kundengruppen (ERP-Änderung 02)
+
+- Auf der Seite **Preise** enthält das Kundengruppen-Dropdown die Option **„Alle Kundengruppen“** (z. B. für Parfümflaschen mit einheitlichem Preis).
+- Bei dieser Auswahl werden die eingetragenen Staffelpreise bzw. manuellen Mengenregeln des Produkts beim Speichern für **jede** Kundengruppe übernommen. Die bisherigen Preise aller Gruppen für dieses Produkt werden ersetzt; andere Produkte bleiben unverändert. Leere Staffelfelder bedeuten auch hier „nicht verkaufbar“.
+- Als Startwerte werden die Preise der ersten Gruppe (Reihenfolge Gold, Silber, Diamond, …) angezeigt. Unterscheiden sich die Gruppen aktuell, weist ein Hinweis darauf hin. Vor dem Speichern erscheint eine Sicherheitsabfrage (CSP-konform über `public/js/price-apply-all-runtime.js`).
+- Speichern erfolgt in einer Transaktion für alle Gruppen; bei Validierungsfehlern (z. B. überlappende Mengenbereiche) wird keine Gruppe verändert. Pro Gruppe entsteht ein Eintrag im Aktivitätsprotokoll mit `copied_from_group`.
+- Berechtigung unverändert: Admin, Manager und Verkauf (serverseitig über die Route geprüft). Die Einzelgruppen-Bearbeitung funktioniert wie bisher.
+- Keine Migration. Bereits gespeicherte Angebots- und Rechnungspositionen werden nicht umgerechnet.
+- Tests: `tests/Feature/PriceApplyAllGroupsTest.php` (11 Tests). Browser-Abnahme am 15.12.2026 bestätigt.
+
 ### Kunden
 
 - Kundennummer
