@@ -31,6 +31,7 @@ class StatisticsController extends Controller
             'filters' => $filters,
             'dashboard' => $dashboard,
             'periods' => $statisticsService->periods(),
+            'priceBases' => $statisticsService->priceBases(),
             'statusLabels' => Offer::STATUS_LABELS,
             'branchStatusLabels' => BranchWithdrawal::statusLabels(),
             'movementTypes' => $statisticsService->movementTypes(),

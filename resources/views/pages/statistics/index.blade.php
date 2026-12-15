@@ -20,6 +20,15 @@
     $allAmountsMissing = (bool) $coverage['all_amounts_missing'];
 
     $recentSales = $sales['recent'] ?? collect();
+    $recentValues = $sales['recent_values'] ?? null;
+
+    $priceBasis = $summary['price_basis'] ?? [
+        'key' => 'agreed',
+        'label' => 'Vereinbarte Preise',
+        'missing_items' => 0,
+        'missing_offers_count' => 0,
+        'missing_offers' => [],
+    ];
 
     $advancedKeys = [
         'customer_group_id',
@@ -159,6 +168,27 @@
                                 <option
                                     value="{{ $value }}"
                                     @selected($filters['status'] === $value)
+                                >
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="premium-form-field">
+                        <label for="statistics-price-basis">
+                            Preisbasis
+                        </label>
+
+                        <select
+                            id="statistics-price-basis"
+                            name="price_basis"
+                            class="premium-select"
+                        >
+                            @foreach ($priceBases as $value => $label)
+                                <option
+                                    value="{{ $value }}"
+                                    @selected($filters['price_basis'] === $value)
                                 >
                                     {{ $label }}
                                 </option>
@@ -439,6 +469,40 @@
                     @endif
                 @endforeach
             </div>
+
+            <div class="statistics-price-basis-note">
+                <i class="bi bi-info-circle"></i>
+
+                @if ($priceBasis['key'] === 'current')
+                    <span>
+                        Umsätze werden mit den <strong>heutigen Verkaufspreisen</strong>
+                        (aktuelle Kundengruppe und Preisregel) neu bewertet.
+                        Gespeicherte Angebote, Rechnungen und Kundenguthaben bleiben unverändert.
+                    </span>
+                @else
+                    <span>
+                        Umsätze zeigen die <strong>vereinbarten Preise</strong>,
+                        die in den Angeboten gespeichert sind.
+                    </span>
+                @endif
+            </div>
+
+            @if ($priceBasis['key'] === 'current' && $priceBasis['missing_items'] > 0)
+                <div class="statistics-price-basis-note is-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+
+                    <span>
+                        {{ $priceBasis['missing_items'] }}
+                        {{ $priceBasis['missing_items'] === 1 ? 'Position' : 'Positionen' }}
+                        in {{ $priceBasis['missing_offers_count'] }}
+                        {{ $priceBasis['missing_offers_count'] === 1 ? 'Verkauf hat' : 'Verkäufen haben' }}
+                        heute keinen gültigen Verkaufspreis und
+                        {{ $priceBasis['missing_items'] === 1 ? 'ist' : 'sind' }}
+                        nicht im Umsatz enthalten:
+                        {{ implode(', ', $priceBasis['missing_offers']) }}@if ($priceBasis['missing_offers_count'] > count($priceBasis['missing_offers'])), …@endif
+                    </span>
+                </div>
+            @endif
         </section>
 
         <section class="statistics-kpi-grid">
@@ -849,14 +913,20 @@
                                         {{ $offer->user?->name ?? '—' }}
                                     </td>
 
+                                    @php
+                                        $recentValue = $recentValues !== null
+                                            ? (float) ($recentValues[$offer->id] ?? 0)
+                                            : (float) $offer->total;
+                                    @endphp
+
                                     <td>
-                                        @if ((float) $offer->total <= 0)
+                                        @if ($recentValue <= 0)
                                             <span class="statistics-money-missing">
                                                 Nicht erfasst
                                             </span>
                                         @else
                                             {{ number_format(
-                                                (float) $offer->total,
+                                                $recentValue,
                                                 2,
                                                 ',',
                                                 '.'
