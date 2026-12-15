@@ -10,6 +10,7 @@ use App\Models\ProductPriceTier;
 use App\Support\GermanNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -29,10 +30,16 @@ class PriceController extends Controller
             ->get();
 
         $selectedProduct = $products->firstWhere('id', (int) $request->query('product_id')) ?? $products->first();
-        $selectedGroup = $groups->firstWhere('id', (int) $request->query('customer_group_id')) ?? $groups->first();
+        // ERP 02: "Alle Kundengruppen" zeigt die Werte der ersten Gruppe als Vorlage
+        // und speichert sie anschliessend fuer jede Kundengruppe.
+        $allGroups = $request->query('customer_group_id') === 'all' && $groups->isNotEmpty();
+        $selectedGroup = $allGroups
+            ? $groups->first()
+            : ($groups->firstWhere('id', (int) $request->query('customer_group_id')) ?? $groups->first());
         $usesPriceTiers = $selectedProduct?->usesPriceTiers() ?? true;
         $tiers = collect();
         $manualRules = collect();
+        $groupsDiffer = false;
 
         if ($selectedProduct && $selectedGroup) {
             if ($usesPriceTiers) {
@@ -45,6 +52,17 @@ class PriceController extends Controller
                     ->orderBy('max_grams')
                     ->orderBy('id')
                     ->get();
+
+                if ($allGroups) {
+                    $groupsDiffer = ProductPriceTier::query()
+                        ->where('product_id', $selectedProduct->id)
+                        ->get(['customer_group_id', 'tier_key', 'price'])
+                        ->groupBy('tier_key')
+                        ->contains(fn (Collection $rows) => $rows
+                            ->map(fn (ProductPriceTier $row) => $row->price === null ? null : (string) $row->price)
+                            ->unique()
+                            ->count() > 1);
+                }
             } else {
                 $manualRules = ManualPriceRule::query()
                     ->where('product_id', $selectedProduct->id)
@@ -54,6 +72,20 @@ class PriceController extends Controller
                     ->orderBy('max_quantity')
                     ->orderBy('id')
                     ->get();
+
+                if ($allGroups) {
+                    $groupsDiffer = ManualPriceRule::query()
+                        ->where('product_id', $selectedProduct->id)
+                        ->orderBy('min_quantity')
+                        ->get(['customer_group_id', 'min_quantity', 'max_quantity', 'price', 'label'])
+                        ->groupBy('customer_group_id')
+                        ->map(fn (Collection $rules) => $rules
+                            ->map(fn (ManualPriceRule $rule) => implode('|', [$rule->min_quantity, $rule->max_quantity, $rule->price, $rule->label]))
+                            ->implode(';'))
+                        ->pipe(fn (Collection $signatures) => $signatures->count() !== $groups->count()
+                            ? $signatures->isNotEmpty()
+                            : $signatures->unique()->count() > 1);
+                }
             }
         }
 
@@ -62,6 +94,8 @@ class PriceController extends Controller
             'groups' => $groups,
             'selectedProduct' => $selectedProduct,
             'selectedGroup' => $selectedGroup,
+            'allGroups' => $allGroups,
+            'groupsDiffer' => $groupsDiffer,
             'usesPriceTiers' => $usesPriceTiers,
             'tiers' => $tiers,
             'manualRules' => $manualRules,
@@ -73,19 +107,33 @@ class PriceController extends Controller
         $selection = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'customer_group_id' => ['required', 'integer', 'exists:customer_groups,id'],
+            'apply_to_all_groups' => ['sometimes', 'boolean'],
         ]);
 
         $product = Product::query()->active()->with('categories')->findOrFail($selection['product_id']);
         $group = CustomerGroup::findOrFail($selection['customer_group_id']);
 
+        // ERP 02: Dieselben Preise auf Wunsch fuer alle Kundengruppen speichern.
+        // Ohne Auswahl bleibt es beim bisherigen Verhalten (nur ausgewaehlte Gruppe).
+        $targetGroups = ! empty($selection['apply_to_all_groups'])
+            ? CustomerGroup::query()->ordered()->get()
+            : collect([$group]);
+
         if ($product->usesPriceTiers()) {
-            return $this->updateTierPrices($request, $product, $group);
+            return $this->updateTierPrices($request, $product, $group, $targetGroups);
         }
 
-        return $this->updateManualRules($request, $product, $group);
+        return $this->updateManualRules($request, $product, $group, $targetGroups);
     }
 
-    private function updateTierPrices(Request $request, Product $product, CustomerGroup $group): RedirectResponse
+    private function successMessage(string $subject, Collection $targetGroups): string
+    {
+        return $targetGroups->count() > 1
+            ? "{$subject} wurden für alle {$targetGroups->count()} Kundengruppen gespeichert."
+            : "{$subject} wurden erfolgreich gespeichert.";
+    }
+
+    private function updateTierPrices(Request $request, Product $product, CustomerGroup $group, Collection $targetGroups): RedirectResponse
     {
         // Textfelder zeigen die Preise immer mit deutschem Komma und exakt
         // fuenf Nachkommastellen. Die Validierung erhaelt Dezimalpunkte.
@@ -106,6 +154,10 @@ class PriceController extends Controller
 
         ProductPriceTier::ensureForProduct($product);
 
+        // Die uebermittelten IDs muessen zur ausgewaehlten Gruppe gehoeren.
+        // Fuer weitere Gruppen wird ueber den technischen Staffel-Schluessel zugeordnet.
+        $pricesByTierKey = [];
+
         foreach ($data['prices'] as $tierId => $price) {
             $tier = ProductPriceTier::query()
                 ->where('id', $tierId)
@@ -113,34 +165,52 @@ class PriceController extends Controller
                 ->where('customer_group_id', $group->id)
                 ->firstOrFail();
 
-            $oldPrice = $tier->price === null ? null : (float) $tier->price;
-            $newPrice = $price === null || $price === '' ? null : round((float) $price, 5);
-
-            if ($oldPrice !== $newPrice) {
-                $tier->update([
-                    'price' => $newPrice,
-                ]);
-
-                ActivityLog::record('price.updated', $tier, [
-                    'product_code' => $product->product_code,
-                    'product_name' => $product->name,
-                    'customer_group' => $group->name,
-                    'tier' => $tier->tier_label,
-                    'old_price' => $oldPrice,
-                    'new_price' => $newPrice,
-                ]);
-            }
+            $pricesByTierKey[$tier->tier_key] = $price === null || $price === '' ? null : round((float) $price, 5);
         }
+
+        DB::transaction(function () use ($product, $targetGroups, $pricesByTierKey, $group): void {
+            foreach ($targetGroups as $targetGroup) {
+                $tiers = ProductPriceTier::query()
+                    ->where('product_id', $product->id)
+                    ->where('customer_group_id', $targetGroup->id)
+                    ->whereIn('tier_key', array_keys($pricesByTierKey))
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($tiers as $tier) {
+                    $oldPrice = $tier->price === null ? null : (float) $tier->price;
+                    $newPrice = $pricesByTierKey[$tier->tier_key];
+
+                    if ($oldPrice === $newPrice) {
+                        continue;
+                    }
+
+                    $tier->update([
+                        'price' => $newPrice,
+                    ]);
+
+                    ActivityLog::record('price.updated', $tier, [
+                        'product_code' => $product->product_code,
+                        'product_name' => $product->name,
+                        'customer_group' => $targetGroup->name,
+                        'tier' => $tier->tier_label,
+                        'old_price' => $oldPrice,
+                        'new_price' => $newPrice,
+                        'copied_from_group' => $targetGroup->is($group) ? null : $group->name,
+                    ]);
+                }
+            }
+        });
 
         return redirect()
             ->route('prices.index', [
                 'product_id' => $product->id,
-                'customer_group_id' => $group->id,
+                'customer_group_id' => $targetGroups->count() > 1 ? 'all' : $group->id,
             ])
-            ->with('success', 'Preisstaffeln wurden erfolgreich gespeichert.');
+            ->with('success', $this->successMessage('Preisstaffeln', $targetGroups));
     }
 
-    private function updateManualRules(Request $request, Product $product, CustomerGroup $group): RedirectResponse
+    private function updateManualRules(Request $request, Product $product, CustomerGroup $group, Collection $targetGroups): RedirectResponse
     {
         $rules = collect($request->input('rules', []))
             ->filter(fn ($rule) => is_array($rule))
@@ -201,33 +271,36 @@ class PriceController extends Controller
             $previousWasOpenEnded = $rule['max_quantity'] === null;
         }
 
-        DB::transaction(function () use ($product, $group, $normalizedRules): void {
-            ManualPriceRule::query()
-                ->where('product_id', $product->id)
-                ->where('customer_group_id', $group->id)
-                ->delete();
+        DB::transaction(function () use ($product, $group, $targetGroups, $normalizedRules): void {
+            foreach ($targetGroups as $targetGroup) {
+                ManualPriceRule::query()
+                    ->where('product_id', $product->id)
+                    ->where('customer_group_id', $targetGroup->id)
+                    ->delete();
 
-            foreach ($normalizedRules as $rule) {
-                ManualPriceRule::query()->create([
-                    'product_id' => $product->id,
-                    'customer_group_id' => $group->id,
-                    ...$rule,
+                foreach ($normalizedRules as $rule) {
+                    ManualPriceRule::query()->create([
+                        'product_id' => $product->id,
+                        'customer_group_id' => $targetGroup->id,
+                        ...$rule,
+                    ]);
+                }
+
+                ActivityLog::record('manual_prices.updated', $product, [
+                    'product_code' => $product->product_code,
+                    'product_name' => $product->name,
+                    'customer_group' => $targetGroup->name,
+                    'rules_count' => $normalizedRules->count(),
+                    'copied_from_group' => $targetGroup->is($group) ? null : $group->name,
                 ]);
             }
-
-            ActivityLog::record('manual_prices.updated', $product, [
-                'product_code' => $product->product_code,
-                'product_name' => $product->name,
-                'customer_group' => $group->name,
-                'rules_count' => $normalizedRules->count(),
-            ]);
         });
 
         return redirect()
             ->route('prices.index', [
                 'product_id' => $product->id,
-                'customer_group_id' => $group->id,
+                'customer_group_id' => $targetGroups->count() > 1 ? 'all' : $group->id,
             ])
-            ->with('success', 'Manuelle Preisregeln wurden erfolgreich gespeichert.');
+            ->with('success', $this->successMessage('Manuelle Preisregeln', $targetGroups));
     }
 }
