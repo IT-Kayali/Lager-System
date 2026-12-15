@@ -11,6 +11,7 @@ class Customer extends Model
         'customer_number',
         'customer_group_id',
         'company_name',
+        'contact_person',
         'email',
         'phone_country_code',
         'phone',

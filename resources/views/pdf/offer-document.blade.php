@@ -666,6 +666,9 @@
 
                     <div class="recipient">
                         <strong>{{ $offer->customer?->company_name }}</strong><br>
+                        @if ($offer->customer?->contact_person)
+                            {{ $offer->customer->contact_person }}<br>
+                        @endif
                         @foreach ($customerAddressLines as $line)
                             {{ $line }}<br>
                         @endforeach

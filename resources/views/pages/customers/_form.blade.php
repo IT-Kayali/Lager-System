@@ -24,9 +24,15 @@
 
 <div class="premium-form-grid">
     <div class="premium-form-field">
-        <label for="company_name">Firmenname / Kundenname *</label>
+        <label for="company_name">Firmenname *</label>
         <input id="company_name" name="company_name" class="premium-input" value="{{ old('company_name', $customer->company_name) }}" required>
         @error('company_name') <div class="premium-error">{{ $message }}</div> @enderror
+    </div>
+
+    <div class="premium-form-field">
+        <label for="contact_person">Kundenname</label>
+        <input id="contact_person" name="contact_person" class="premium-input" value="{{ old('contact_person', $customer->contact_person) }}" placeholder="Ansprechpartner, z. B. bei abweichender Kundenanrede">
+        @error('contact_person') <div class="premium-error">{{ $message }}</div> @enderror
     </div>
 
     <div class="premium-form-field">
