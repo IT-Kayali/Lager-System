@@ -10,6 +10,7 @@ use App\Models\StockMovement;
 use App\Services\WarehouseNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -191,9 +192,12 @@ class BranchWithdrawalController extends Controller
             ],
         ]);
 
+        $products = $this->products();
+
         return view('pages.branch-withdrawals.create', [
             'withdrawal' => $withdrawal,
-            'products' => $this->products(),
+            'products' => $products,
+            'availableStock' => $this->availableStockMap($products),
             'formItems' => $formItems,
         ]);
     }
@@ -267,9 +271,12 @@ class BranchWithdrawalController extends Controller
         $this->authorizeEditAction($branchWithdrawal);
         $branchWithdrawal->load('items.product');
 
+        $products = $this->products();
+
         return view('pages.branch-withdrawals.edit', [
             'withdrawal' => $branchWithdrawal,
-            'products' => $this->products(),
+            'products' => $products,
+            'availableStock' => $this->availableStockMap($products),
             'formItems' => $branchWithdrawal->items->map(fn (BranchWithdrawalItem $item) => [
                 'product_id' => $item->product_id,
                 'quantity' => $item->quantity,
@@ -732,6 +739,58 @@ class BranchWithdrawalController extends Controller
             ->active()
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * ERP 06: Verfügbarer Bestand aller Produkte für die Produktauswahl mit
+     * drei gruppierten Abfragen statt einzelner Abfragen pro Produkt und
+     * Positionszeile. Gleiche Berechnung wie Product::available_stock:
+     * Chargenbestand minus reservierende Angebote und Filialausgänge.
+     *
+     * @return array<int, float>
+     */
+    private function availableStockMap(Collection $products): array
+    {
+        $ids = $products->pluck('id')->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $totals = DB::table('product_batches')
+            ->whereIn('product_id', $ids)
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity) AS amount')
+            ->pluck('amount', 'product_id');
+
+        $offerReserved = DB::table('offer_items')
+            ->join('offers', 'offers.id', '=', 'offer_items.offer_id')
+            ->whereIn('offer_items.product_id', $ids)
+            ->whereIn('offers.status', \App\Models\Offer::RESERVING_STATUSES)
+            ->groupBy('offer_items.product_id')
+            ->selectRaw('offer_items.product_id AS product_id, SUM(offer_items.quantity) AS amount')
+            ->pluck('amount', 'product_id');
+
+        $branchReserved = DB::table('branch_withdrawal_items')
+            ->join('branch_withdrawals', 'branch_withdrawals.id', '=', 'branch_withdrawal_items.branch_withdrawal_id')
+            ->whereIn('branch_withdrawal_items.product_id', $ids)
+            ->whereIn('branch_withdrawals.status', BranchWithdrawal::RESERVING_STATUSES)
+            ->groupBy('branch_withdrawal_items.product_id')
+            ->selectRaw('branch_withdrawal_items.product_id AS product_id, SUM(branch_withdrawal_items.quantity) AS amount')
+            ->pluck('amount', 'product_id');
+
+        $available = [];
+
+        foreach ($ids as $id) {
+            $available[$id] = max(
+                0,
+                (float) ($totals[$id] ?? 0)
+                    - (float) ($offerReserved[$id] ?? 0)
+                    - (float) ($branchReserved[$id] ?? 0)
+            );
+        }
+
+        return $available;
     }
 
     private function nextNumber(): string
