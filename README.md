@@ -19,6 +19,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Dynamische Ausblendung vollständig leerer Preisspalten | [#163](https://github.com/IT-Kayali/Lager-System/pull/163) · `1585f8b` | Installiert; Kompaktexport und vollständige Importvorlage praktisch bestätigt |
 | Eigene Passwortänderung unter strenger CSP | [#164](https://github.com/IT-Kayali/Lager-System/pull/164) · `d4d6ef1` | Installiert; erfolgreiche Passwortänderung vom Betreiber bestätigt |
 | Preisimport trotz leerer Excel-Randformatierungen | [#165](https://github.com/IT-Kayali/Lager-System/pull/165) · `95caf32` | Installiert; Einlesen der zuvor abgelehnten Datei vom Betreiber bestätigt |
+| ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | Branch `feature/statistik-heutige-preise` (PR ausstehend) | Browser-Abnahme am 15.12.2026 bestätigt; einmalige Preiskorrektur produktiv ausgeführt; Merge und GitHub-Actions-Prüfung stehen noch aus |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -326,6 +327,37 @@ Die bestehende Dokumentstruktur wird möglichst unverändert gelassen; zusätzli
 - Filter nach Warnstatus und „Exakter Wert“
 - Excel-Export der aktuell gefilterten Warnungen
 - Statusanzeigen für Lagerbestand
+
+### Statistik & Bestellungen – Heutige Preise rückwirkend (ERP07)
+
+**Anforderung:** Die heutigen Preise sollen rückwirkend auf Bestellungen und Statistiken angewendet werden, ohne vereinbarte Preise, Rechnungen oder Kundenguthaben unbemerkt zu verfälschen (Konflikt mit ERP12 beachtet).
+
+**Statistik (Standardverhalten, jederzeit umschaltbar):**
+
+- Neues Filterfeld **Preisbasis** auf der Statistikseite: „Heutige Preise“ (Standard) oder „Vereinbarte Preise“.
+- Mit „Heutige Preise“ werden Umsatz, Ø Auftragswert, Angebots-/Reservierungswert, Umsatzentwicklung, Top-Produkte, Top-Kunden, Mitarbeiterumsatz und die letzten Verkäufe mit den aktuell gültigen Preisregeln (Kundengruppe des Kunden, Preisstaffel bzw. manueller Mengenpreis) neu bewertet. Die Bewertungslogik entspricht exakt `OfferController::resolvePrice()` (neuer Dienst `App\Services\CurrentPriceValuationService`, keine Dopplung der Preisregeln).
+- Positionen ohne heute gültigen Preis werden **nicht** mit 0 € in den Umsatz gerechnet; ein Hinweis nennt Anzahl und betroffene Angebotsnummern.
+- Der Kundenguthaben-Bereich der Statistik zeigt weiterhin die tatsächlichen Buchungen und ist von der Preisbasis nicht betroffen.
+- Keine Migration, keine Datenänderung durch die Statistikansicht selbst.
+
+**Einmalige Bestellkorrektur (produktiv ausgeführt am 15.12.2026):**
+
+- Neuer Befehl `php artisan offers:reprice-current-prices` (Standard: nur Vorschau, `--apply` für die Übernahme, `--until=YYYY-MM-DD` und `--offer=` zur Eingrenzung, `--csv=` für eine Vorschaudatei außerhalb des Repositorys).
+- Überträgt die heutigen Preise auf **finale** Bestellungen (erledigt, storniert, Reservierung abgelaufen). Offene Bestellungen bleiben unverändert, damit automatische Guthabenbuchungen nicht mit geänderten Beträgen entstehen.
+- Je Position werden Einzelpreis, Preisstufe und Positionsbetrag neu berechnet (gleiche Rundung wie bei der Angebotserstellung); der Bestellbetrag ergibt sich aus der Summe der Positionen. Positionen ohne heute gültigen Preis bleiben unverändert. Mengen, Produktnamen, Chargen und Lagerbewegungen werden nicht angefasst.
+- Nach Freigabe wurden **84 finale Bestellungen** umgestellt: Warensumme gesamt 3.724.743,53 € → 70.945,41 €. Vorab wurde ein geprüftes Datenbank-Backup erstellt (`lager-manual-20261215-213811-03364718.sql.gz`), zusätzlich außerhalb des Repositorys gesichert.
+- Jede Änderung ist je Bestellung im Aktivitätsprotokoll (`offer.repriced_current_prices`) mit altem und neuem Wert nachvollziehbar dokumentiert. Der Befehl ist wiederholbar ohne Doppelbuchung (ein zweiter Lauf findet keine Änderungen mehr).
+- **Kundenguthaben-Korrektur:** Beim ersten Lauf hat der bestehende `OfferWalletObserver` bei 54 zuvor auf 0 € stehenden Bestellungen automatische Guthabenbelastungen über −41.207,92 € erzeugt, weil das Speichern der Bestellung Model-Events auslöst. **Ursache behoben:** Der Dienst speichert Bestellung und Positionen jetzt über `saveQuietly()` ohne Model-Events. Die 54 fehlerhaften Buchungen wurden nach Freigabe entfernt; alle Kundensalden stimmen nachweislich wieder mit dem Stand vor der Umstellung überein (Abgleich gegen das Backup: 0 Kunden mit Abweichung).
+- Die **bestehenden automatischen Guthabenbuchungen zu den umgestellten Bestellungen** (Belastung/Gutschrift/Storno) zeigen weiterhin die ursprünglichen, teils stark überhöhten Beträge (z. B. −1.293.300 € zu AL00176). Deren Korrektur ist ausdrücklich Teil von ERP12 und nicht Bestandteil dieser Änderung.
+
+**Technische Umsetzung:**
+
+- Neu: `app/Services/CurrentPriceValuationService.php` (gemeinsame Preisermittlung), `app/Services/OfferRepricingService.php` (Planung/Anwendung je Bestellung), `app/Console/Commands/RepriceOffersWithCurrentPrices.php`.
+- Geändert: `app/Services/StatisticsService.php`, `app/Http/Controllers/StatisticsController.php`, `resources/views/pages/statistics/index.blade.php`, `public/css/statistics-dashboard.css`.
+- Keine Datenbankmigration erforderlich.
+- Tests: `tests/Feature/StatisticsCurrentPricesTest.php`, `tests/Feature/OfferRepricingCurrentPricesTest.php` (Preisbasis-Filter, Gleichheit mit der Angebotspreislogik, Vorschau ohne Datenänderung, finale vs. offene Bestellungen, Ausschluss von Positionen ohne gültigen Preis, Schutz der Kundenguthaben-Buchungen inkl. des 0-€-Falls, Wiederholbarkeit, Zugriffsschutz).
+
+**Prüfstatus:** Technisch getestet (Syntax, Diff, Routen, Logs, lesende Serverprüfungen, Prüfsummenvergleich vor/nach der Korrektur) und am 15.12.2026 vom Betreiber im Browser bestätigt. Automatisierte Pest-Tests laufen erst nach dem Merge in GitHub Actions. PR und Merge stehen noch aus; das Produktivdeployment (Branch main) folgt nach erfolgreicher GitHub-Prüfung.
 
 ### Einstellungen
 

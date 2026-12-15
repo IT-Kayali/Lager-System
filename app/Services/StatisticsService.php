@@ -23,8 +23,36 @@ use Illuminate\Support\Facades\DB;
 
 class StatisticsService
 {
+    public const PRICE_BASIS_CURRENT = 'current';
+
+    public const PRICE_BASIS_AGREED = 'agreed';
+
+    /** @var array<int, array<int, array<string, mixed>>> */
+    private array $currentRowCache = [];
+
+    /** @var array<int, array<string, mixed>> */
+    private array $offerMeta = [];
+
+    public function __construct(
+        private readonly CurrentPriceValuationService $valuation,
+    ) {
+    }
+
+    public function priceBases(): array
+    {
+        return [
+            self::PRICE_BASIS_CURRENT => 'Heutige Preise',
+            self::PRICE_BASIS_AGREED => 'Vereinbarte Preise',
+        ];
+    }
+
     public function filters(Request $request): array
     {
+        $priceBasis = (string) $request->query('price_basis', self::PRICE_BASIS_CURRENT);
+        if (! array_key_exists($priceBasis, $this->priceBases())) {
+            $priceBasis = self::PRICE_BASIS_CURRENT;
+        }
+
         $period = (string) $request->query('period', 'year');
         if (! array_key_exists($period, $this->periods())) {
             $period = 'year';
@@ -70,6 +98,7 @@ class StatisticsService
             'branch' => $branch,
             'branch_status' => $branchStatus,
             'movement_type' => $movementType,
+            'price_basis' => $priceBasis,
         ];
     }
 
@@ -184,7 +213,7 @@ class StatisticsService
     private function context(array $filters, array $sections): array
     {
         $chips = $this->filterChips($filters);
-        $objectChips = collect($chips)->reject(fn (array $chip) => $chip['key'] === 'period')->values();
+        $objectChips = collect($chips)->reject(fn (array $chip) => in_array($chip['key'], ['period', 'price_basis'], true))->values();
 
         if ($objectChips->isEmpty()) {
             $title = 'ERP Gesamtübersicht';
@@ -214,6 +243,10 @@ class StatisticsService
 
         if (($filters['period'] ?? 'year') !== 'year') {
             $chips[] = ['key' => 'period', 'label' => 'Zeitraum: ' . $this->periodLabel($filters)];
+        }
+
+        if (! $this->usesCurrentPrices($filters)) {
+            $chips[] = ['key' => 'price_basis', 'label' => 'Preisbasis: ' . $this->priceBases()[self::PRICE_BASIS_AGREED]];
         }
 
         if ($filters['status']) {
@@ -267,7 +300,9 @@ class StatisticsService
     {
         $offerQuery = $this->offerQuery($filters);
         $offersCount = (clone $offerQuery)->count();
-        $offersValue = (float) (clone $offerQuery)->sum('total');
+        $offersValue = $this->usesCurrentPrices($filters)
+            ? (float) $this->currentOfferValues((clone $offerQuery)->pluck('id'))->sum()
+            : (float) (clone $offerQuery)->sum('total');
 
         $statusCounts = (clone $offerQuery)
             ->select('status', DB::raw('COUNT(*) as total'))
@@ -281,9 +316,13 @@ class StatisticsService
             ? $completedRevenue / $revenueCoverage['orders_with_amount']
             : null;
 
-        $reservedValue = (float) (clone $offerQuery)
-            ->whereIn('status', Offer::RESERVING_STATUSES)
-            ->sum('total');
+        $reservedValue = $this->usesCurrentPrices($filters)
+            ? (float) $this->currentOfferValues(
+                (clone $offerQuery)->whereIn('status', Offer::RESERVING_STATUSES)->pluck('id')
+            )->sum()
+            : (float) (clone $offerQuery)
+                ->whereIn('status', Offer::RESERVING_STATUSES)
+                ->sum('total');
 
         $cancelled = (int) ($statusCounts[Offer::STATUS_CANCELLED] ?? 0);
         $expired = (int) ($statusCounts[Offer::STATUS_RESERVATION_EXPIRED] ?? 0);
@@ -308,6 +347,7 @@ class StatisticsService
             'cancel_rate' => $cancelRate,
             'previous_revenue' => $previousRevenue,
             'revenue_change_percent' => $changePercent,
+            'price_basis' => $this->priceBasisInfo($filters),
             'status_counts' => collect($statusLabels)->mapWithKeys(fn (string $label, string $status) => [$status => (int) ($statusCounts[$status] ?? 0)]),
             'status_chart' => [
                 'labels' => array_values($statusLabels),
@@ -354,6 +394,9 @@ class StatisticsService
                 'data' => [$deliveryCount, $pickupCount],
             ],
             'recent' => $recent,
+            'recent_values' => $this->usesCurrentPrices($filters)
+                ? $this->currentOfferValues($recent->pluck('id'))->all()
+                : null,
             'completed_revenue' => $summary['completed_revenue'],
             'completed_orders' => $summary['completed_orders'],
         ];
@@ -361,7 +404,9 @@ class StatisticsService
 
     private function products(array $filters): array
     {
-        $items = $this->completedItemQuery($filters)
+        $items = $this->usesCurrentPrices($filters)
+            ? $this->currentProductRows($filters)
+            : $this->completedItemQuery($filters)
             ->select([
                 'product_id',
                 'product_code',
@@ -689,7 +734,11 @@ class StatisticsService
 
         $completed = $this->completedOfferQuery($filters)
             ->whereNotNull('completed_at')
-            ->get(['user_id', 'total', 'created_at', 'completed_at']);
+            ->get(['id', 'user_id', 'total', 'created_at', 'completed_at']);
+
+        $currentValues = $this->usesCurrentPrices($filters)
+            ? $this->currentOfferValues($completed->pluck('id'))
+            : null;
 
         $averageHours = $completed->isNotEmpty()
             ? (float) $completed->avg(fn (Offer $offer) => $offer->created_at->diffInMinutes($offer->completed_at) / 60)
@@ -697,13 +746,15 @@ class StatisticsService
 
         $employeeRows = $completed
             ->groupBy('user_id')
-            ->map(function (Collection $offers, $userId) {
+            ->map(function (Collection $offers, $userId) use ($currentValues) {
                 $user = $userId ? User::find($userId) : null;
 
                 return [
                     'name' => $user?->name ?? 'Unbekannt',
                     'orders' => $offers->count(),
-                    'revenue' => (float) $offers->sum(fn (Offer $offer) => (float) $offer->total),
+                    'revenue' => (float) $offers->sum(fn (Offer $offer) => $currentValues !== null
+                        ? (float) ($currentValues[$offer->id] ?? 0)
+                        : (float) $offer->total),
                 ];
             })
             ->sortByDesc('revenue')
@@ -921,6 +972,10 @@ class StatisticsService
 
     private function topCustomers(array $filters): Collection
     {
+        if ($this->usesCurrentPrices($filters)) {
+            return $this->currentTopCustomers($filters);
+        }
+
         if ($this->hasProductScope($filters)) {
             $items = $this->completedItemQuery($filters)
                 ->with(['offer.customer:id,company_name,customer_number'])
@@ -973,7 +1028,14 @@ class StatisticsService
 
     private function revenueCoverage(array $filters): array
     {
-        if ($this->hasProductScope($filters)) {
+        if ($this->usesCurrentPrices($filters)) {
+            [$offerIds, $rows] = $this->currentCompletedRows($filters);
+            $byOffer = $rows->groupBy('offer_id');
+            $amounts = $offerIds->map(fn (int $id) => round(
+                (float) ($byOffer->get($id)?->sum(fn (array $row) => (float) ($row['value'] ?? 0)) ?? 0),
+                2
+            ));
+        } elseif ($this->hasProductScope($filters)) {
             $amounts = $this->completedItemQuery($filters)
                 ->select('offer_id', DB::raw('SUM(line_total) as revenue'))
                 ->groupBy('offer_id')
@@ -1008,6 +1070,12 @@ class StatisticsService
 
     private function completedRevenue(array $filters, ?array $rangeOverride = null): float
     {
+        if ($this->usesCurrentPrices($filters)) {
+            [, $rows] = $this->currentCompletedRows($filters, $rangeOverride);
+
+            return round((float) $rows->sum(fn (array $row) => (float) ($row['value'] ?? 0)), 2);
+        }
+
         if ($this->hasProductScope($filters)) {
             return (float) $this->completedItemQuery($filters, $rangeOverride)->sum('line_total');
         }
@@ -1048,7 +1116,21 @@ class StatisticsService
         $granularity = $this->trendGranularity($filters);
         $buckets = [];
 
-        if ($this->hasProductScope($filters)) {
+        if ($this->usesCurrentPrices($filters)) {
+            [$offerIds, $rows] = $this->currentCompletedRows($filters);
+            $byOffer = $rows->groupBy('offer_id');
+
+            foreach ($offerIds as $offerId) {
+                $date = $this->offerMeta[$offerId]['date'] ?? null;
+                if (! $date) {
+                    continue;
+                }
+                $key = $date->format($granularity === 'day' ? 'Y-m-d' : 'Y-m');
+                $buckets[$key]['revenue'] = ($buckets[$key]['revenue'] ?? 0)
+                    + (float) ($byOffer->get($offerId)?->sum(fn (array $row) => (float) ($row['value'] ?? 0)) ?? 0);
+                $buckets[$key]['orders'][$offerId] = true;
+            }
+        } elseif ($this->hasProductScope($filters)) {
             $rows = $this->completedItemQuery($filters)
                 ->with('offer:id,completed_at,created_at')
                 ->get(['offer_id', 'line_total']);
@@ -1126,6 +1208,203 @@ class StatisticsService
         }
 
         return 'month';
+    }
+
+    private function usesCurrentPrices(array $filters): bool
+    {
+        return ($filters['price_basis'] ?? self::PRICE_BASIS_CURRENT) === self::PRICE_BASIS_CURRENT;
+    }
+
+    /**
+     * Heutiger Warenwert je Angebot (Summe der Positionen mit gültigem heutigen Preis).
+     *
+     * @return Collection<int, float>
+     */
+    private function currentOfferValues(Collection $offerIds): Collection
+    {
+        $ids = $offerIds->map(fn ($id) => (int) $id)->unique()->values();
+        $byOffer = $this->currentRowsForOffers($ids)->groupBy('offer_id');
+
+        return $ids->mapWithKeys(fn (int $id) => [
+            $id => round((float) ($byOffer->get($id)?->sum(fn (array $row) => (float) ($row['value'] ?? 0)) ?? 0), 2),
+        ]);
+    }
+
+    /**
+     * Lädt alle Positionen der Angebote einmalig und bewertet sie mit heutigen Preisen.
+     * Rein lesend; es wird nichts gespeichert.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function currentRowsForOffers(Collection $offerIds): Collection
+    {
+        $ids = $offerIds->map(fn ($id) => (int) $id)->unique()->values();
+        $missing = $ids->reject(fn (int $id) => array_key_exists($id, $this->currentRowCache))->values();
+
+        foreach ($missing->chunk(500) as $chunk) {
+            $offers = Offer::query()
+                ->whereIn('id', $chunk->all())
+                ->with([
+                    'customer:id,customer_group_id',
+                    'items:id,offer_id,product_id,product_code,product_name,unit,quantity',
+                ])
+                ->get(['id', 'offer_number', 'customer_id', 'user_id', 'completed_at', 'created_at']);
+
+            $this->valuation->preloadProducts(
+                $offers->flatMap(fn (Offer $offer) => $offer->items->pluck('product_id'))->filter()->unique()->values()->all()
+            );
+
+            foreach ($offers as $offer) {
+                $groupId = $offer->customer?->customer_group_id ? (int) $offer->customer->customer_group_id : null;
+
+                $this->offerMeta[$offer->id] = [
+                    'offer_number' => $offer->offer_number,
+                    'customer_id' => $offer->customer_id ? (int) $offer->customer_id : null,
+                    'date' => $offer->completed_at ?: $offer->created_at,
+                ];
+
+                $this->currentRowCache[$offer->id] = $offer->items->map(fn (OfferItem $item) => [
+                    'id' => (int) $item->id,
+                    'offer_id' => (int) $offer->id,
+                    'product_id' => $item->product_id ? (int) $item->product_id : null,
+                    'product_code' => $item->product_code,
+                    'product_name' => $item->product_name,
+                    'unit' => $item->unit,
+                    'quantity' => (float) $item->quantity,
+                    'value' => $this->valuation->lineTotal(
+                        $item->product_id ? (int) $item->product_id : null,
+                        $groupId,
+                        (float) $item->quantity,
+                    ),
+                ])->all();
+            }
+
+            foreach ($chunk as $id) {
+                $this->currentRowCache[$id] ??= [];
+            }
+        }
+
+        return $ids->flatMap(fn (int $id) => $this->currentRowCache[$id] ?? [])->values();
+    }
+
+    /**
+     * Abgeschlossene Verkäufe im Filterbereich mit heutigen Positionswerten.
+     * Bei Produkt-/Kategorie-/Lieferantenfilter nur die passenden Positionen.
+     *
+     * @return array{0: Collection<int, int>, 1: Collection<int, array<string, mixed>>}
+     */
+    private function currentCompletedRows(array $filters, ?array $rangeOverride = null): array
+    {
+        if ($this->hasProductScope($filters)) {
+            $itemQuery = $this->completedItemQuery($filters, $rangeOverride);
+            $itemIds = (clone $itemQuery)->pluck('id')->map(fn ($id) => (int) $id)->flip();
+            $offerIds = (clone $itemQuery)->distinct()->pluck('offer_id')->map(fn ($id) => (int) $id)->values();
+            $rows = $this->currentRowsForOffers($offerIds)
+                ->filter(fn (array $row) => $itemIds->has($row['id']))
+                ->values();
+
+            return [$offerIds, $rows];
+        }
+
+        $offerIds = $this->completedOfferQuery($filters, $rangeOverride)->pluck('id')->map(fn ($id) => (int) $id)->values();
+
+        return [$offerIds, $this->currentRowsForOffers($offerIds)];
+    }
+
+    private function currentProductRows(array $filters): Collection
+    {
+        [, $rows] = $this->currentCompletedRows($filters);
+
+        return $rows
+            ->groupBy(fn (array $row) => implode('|', [$row['product_id'], $row['product_code'], $row['product_name'], $row['unit']]))
+            ->map(function (Collection $group) {
+                $first = $group->first();
+
+                return (object) [
+                    'product_id' => $first['product_id'],
+                    'product_code' => $first['product_code'],
+                    'product_name' => $first['product_name'],
+                    'unit' => $first['unit'],
+                    'sold_quantity' => (float) $group->sum('quantity'),
+                    'revenue' => round((float) $group->sum(fn (array $row) => (float) ($row['value'] ?? 0)), 2),
+                    'orders_count' => $group->pluck('offer_id')->unique()->count(),
+                ];
+            })
+            ->sortBy([
+                ['revenue', 'desc'],
+                ['sold_quantity', 'desc'],
+            ])
+            ->values();
+    }
+
+    private function currentTopCustomers(array $filters): Collection
+    {
+        [$offerIds, $rows] = $this->currentCompletedRows($filters);
+        $byOffer = $rows->groupBy('offer_id');
+
+        $grouped = $offerIds
+            ->filter(fn (int $id) => ($this->offerMeta[$id]['customer_id'] ?? null) !== null)
+            ->groupBy(fn (int $id) => $this->offerMeta[$id]['customer_id'])
+            ->map(fn (Collection $ids, $customerId) => [
+                'customer_id' => (int) $customerId,
+                'orders_count' => $ids->count(),
+                'revenue' => round((float) $ids->sum(
+                    fn (int $id) => (float) ($byOffer->get($id)?->sum(fn (array $row) => (float) ($row['value'] ?? 0)) ?? 0)
+                ), 2),
+            ])
+            ->sortBy([
+                ['revenue', 'desc'],
+                ['orders_count', 'desc'],
+            ])
+            ->take(10)
+            ->values();
+
+        $customers = Customer::query()
+            ->whereIn('id', $grouped->pluck('customer_id'))
+            ->get(['id', 'customer_number', 'company_name'])
+            ->keyBy('id');
+
+        return $grouped->map(function (array $row) use ($customers) {
+            $customer = $customers[$row['customer_id']] ?? null;
+
+            return [
+                'customer_number' => $customer?->customer_number ?? '—',
+                'company_name' => $customer?->company_name ?? 'Unbekannt',
+                'orders_count' => $row['orders_count'],
+                'revenue' => $row['revenue'],
+            ];
+        })->values();
+    }
+
+    private function priceBasisInfo(array $filters): array
+    {
+        $current = $this->usesCurrentPrices($filters);
+        $info = [
+            'key' => $current ? self::PRICE_BASIS_CURRENT : self::PRICE_BASIS_AGREED,
+            'label' => $this->priceBases()[$current ? self::PRICE_BASIS_CURRENT : self::PRICE_BASIS_AGREED],
+            'missing_items' => 0,
+            'missing_offers_count' => 0,
+            'missing_offers' => [],
+        ];
+
+        if (! $current) {
+            return $info;
+        }
+
+        [, $rows] = $this->currentCompletedRows($filters);
+        $missing = $rows->filter(fn (array $row) => $row['value'] === null);
+        $offerNumbers = $missing
+            ->pluck('offer_id')
+            ->unique()
+            ->map(fn (int $id) => $this->offerMeta[$id]['offer_number'] ?? ('#' . $id))
+            ->sort(SORT_NATURAL)
+            ->values();
+
+        $info['missing_items'] = $missing->count();
+        $info['missing_offers_count'] = $offerNumbers->count();
+        $info['missing_offers'] = $offerNumbers->take(15)->all();
+
+        return $info;
     }
 
     private function hasProductScope(array $filters): bool
