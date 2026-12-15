@@ -88,7 +88,7 @@ Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sow
 - Bestandsreduzierungen unter den bereits für Angebote oder Filialausgänge reservierten Gesamtbestand werden verhindert.
 - Aus dem Export entfernte Zeilen werden **nicht** gelöscht oder archiviert. Stale Exportdaten und Änderungen seit der Vorschau werden zurückgewiesen; bestehende Reservierungen, Preise und historische Vorgänge werden nicht importiert.
 - Excel-Spalten: `batch_number`, `product`, `quantity`, `expires_at`, `received_at`. Verborgene IDs und Exportmetadaten dienen der sicheren Zuordnung. Neue Chargen setzen ein vorhandenes aktives Produkt voraus, leeres Ablaufdatum wird für neue Chargen aus der Standardfrist ermittelt.
-- Automatische Batchnummern
+- Automatische Batchnummern (ERP-Änderung 03): Bleibt die Chargennummer leer, wird eine Nummer mit maximal 10 Zeichen im Format `OW` + `JJMMTT` + laufende Tagesnummer erzeugt (z. B. `OW26121501`). Vergebene Nummern werden übersprungen; ab der 100. automatischen Charge eines Tages wird `OW` + 8 zufällige, eindeutige Ziffern verwendet. Bestehende Chargennummern (auch das frühere Format `BATCH-JJJJMMTT-HHMMSS-NNN`) und manuell eingegebene Nummern bleiben unverändert. Keine Migration; Tests: `tests/Feature/BatchNumberFormatTest.php`. Browser-Abnahme am 15.12.2026 bestätigt.
 - Konfigurierbares Standard-Ablaufdatum für neue Chargen
 - FIFO-Warenausgang nach ältester Charge
 - Mengenanpassungen mit Bestandsbewegungen
