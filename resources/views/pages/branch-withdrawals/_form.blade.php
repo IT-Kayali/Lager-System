@@ -119,7 +119,7 @@
                                                 @if ($product->product_code)
                                                     — {{ $product->product_code }}
                                                 @endif
-                                                | {{ number_format((float) $product->available_stock, 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
+                                                | {{ number_format((float) ($availableStock[$product->id] ?? $product->available_stock), 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
                                             </option>
                                         @endforeach
                                     </select>
@@ -199,7 +199,7 @@
                         @if ($product->product_code)
                             — {{ $product->product_code }}
                         @endif
-                        | {{ number_format((float) $product->available_stock, 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
+                        | {{ number_format((float) ($availableStock[$product->id] ?? $product->available_stock), 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
                     </option>
                 @endforeach
             </select>

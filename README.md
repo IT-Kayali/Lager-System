@@ -132,6 +132,7 @@ Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sow
   - Lager sieht Vorgänge erst ab **In Bearbeitung**
   - Lager kann Status vorwärts und rückwärts ändern
   - Rückgabe auf **Offen** gibt den Vorgang wieder an Verkauf zurück
+- **Korrektur 504 bei vielen Positionen (ERP-Änderung 06, 15.12.2026):** Die Produktauswahl im Formular „Filialausgang erstellen/bearbeiten“ berechnete den verfügbaren Bestand jedes Produkts in jeder Positionszeile einzeln (bei 28 Positionen ca. 127.000 Datenbankabfragen, ca. 62 s → Nginx-Timeout 504). Der verfügbare Bestand wird jetzt einmal pro Seitenaufruf mit drei gruppierten Abfragen berechnet (gleiche Formel wie `Product::available_stock`: Chargenbestand minus reservierende Angebote und Filialausgänge). Messung am größten Produktiv-Filialausgang: 0,23 s und 12 Abfragen. Bestandsprüfung beim Speichern, FIFO-Abbuchung, Sperren, Transaktionen und Rollenrechte sind unverändert. Keine Migration. Tests: `tests/Feature/BranchWithdrawalFormPerformanceTest.php`. Browser-Abnahme am 15.12.2026 bestätigt.
 
 ### Angebote & Rechnungen
 
