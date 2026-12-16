@@ -428,6 +428,11 @@
         $customerAddressLines = explode("\n", $offer->customer->billing_address);
     }
 
+    // ERP17: Adresszusatz (c/o, Apartment …) steht vor der Straße.
+    if (trim((string) ($offer->customer?->billing_address_addition ?? '')) !== '') {
+        array_unshift($customerAddressLines, trim((string) $offer->customer->billing_address_addition));
+    }
+
     $validUntil = $offer->reserved_until ?? $offer->valid_until ?? $offer->expires_at ?? null;
 
     try {
@@ -581,6 +586,7 @@
         $billingPostalCode = trim((string) ($customer->billing_postal_code ?? ''));
         $billingCity = trim((string) ($customer->billing_city ?? ''));
         $billingCountry = trim((string) ($customer->billing_country ?? ''));
+        $billingAddition = trim((string) ($customer->billing_address_addition ?? ''));
 
         $streetLine = trim($billingStreet . ' ' . $billingHouseNumber);
         if ($streetLine !== '') {
@@ -601,6 +607,10 @@
                 preg_split('/\r\n|\r|\n/', trim((string) $customer->billing_address)),
                 fn ($line) => trim((string) $line) !== ''
             ));
+        }
+
+        if ($billingAddition !== '') {
+            array_unshift($billingAddressLines, $billingAddition);
         }
 
         if (! empty($billingAddressLines)) {

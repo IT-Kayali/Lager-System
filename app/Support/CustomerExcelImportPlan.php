@@ -43,11 +43,13 @@ final class CustomerExcelImportPlan
         'USt-Nummer' => 'vat_number',
         'Rechnung Straße' => 'billing_street',
         'Rechnung Hausnummer' => 'billing_house_number',
+        'Rechnung Adresszusatz' => 'billing_address_addition',
         'Rechnung PLZ' => 'billing_postal_code',
         'Rechnung Stadt' => 'billing_city',
         'Rechnung Land' => 'billing_country',
         'Lieferung Straße' => 'delivery_street',
         'Lieferung Hausnummer' => 'delivery_house_number',
+        'Lieferung Adresszusatz' => 'delivery_address_addition',
         'Lieferung PLZ' => 'delivery_postal_code',
         'Lieferung Stadt' => 'delivery_city',
         'Lieferung Land' => 'delivery_country',
@@ -55,7 +57,7 @@ final class CustomerExcelImportPlan
         'Notiz' => 'notes',
     ];
 
-    private const ADDRESS_PARTS = ['street', 'house_number', 'postal_code', 'city', 'country'];
+    private const ADDRESS_PARTS = ['street', 'house_number', 'address_addition', 'postal_code', 'city', 'country'];
 
     private const LABELS = [
         'company_name' => 'Firmenname',
@@ -67,11 +69,13 @@ final class CustomerExcelImportPlan
         'vat_number' => 'USt-Nummer',
         'billing_street' => 'Rechnung Straße',
         'billing_house_number' => 'Rechnung Hausnummer',
+        'billing_address_addition' => 'Rechnung Adresszusatz',
         'billing_postal_code' => 'Rechnung PLZ',
         'billing_city' => 'Rechnung Stadt',
         'billing_country' => 'Rechnung Land',
         'delivery_street' => 'Lieferung Straße',
         'delivery_house_number' => 'Lieferung Hausnummer',
+        'delivery_address_addition' => 'Lieferung Adresszusatz',
         'delivery_postal_code' => 'Lieferung PLZ',
         'delivery_city' => 'Lieferung Stadt',
         'delivery_country' => 'Lieferung Land',
@@ -365,11 +369,13 @@ final class CustomerExcelImportPlan
             'vat_number' => ['nullable', 'string', 'max:255'],
             'billing_street' => ['nullable', 'string', 'max:255'],
             'billing_house_number' => ['nullable', 'string', 'max:50'],
+            'billing_address_addition' => ['nullable', 'string', 'max:255'],
             'billing_postal_code' => ['nullable', 'string', 'max:50'],
             'billing_city' => ['nullable', 'string', 'max:255'],
             'billing_country' => ['nullable', 'string', 'max:255'],
             'delivery_street' => ['nullable', 'string', 'max:255'],
             'delivery_house_number' => ['nullable', 'string', 'max:50'],
+            'delivery_address_addition' => ['nullable', 'string', 'max:255'],
             'delivery_postal_code' => ['nullable', 'string', 'max:50'],
             'delivery_city' => ['nullable', 'string', 'max:255'],
             'delivery_country' => ['nullable', 'string', 'max:255'],

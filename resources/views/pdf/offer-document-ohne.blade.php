@@ -181,12 +181,18 @@
         $streetLine = trim((string) (($offer->customer->billing_street ?? '') . ' ' . ($offer->customer->billing_house_number ?? '')));
         $cityLine = trim((string) (($offer->customer->billing_postal_code ?? '') . ' ' . ($offer->customer->billing_city ?? '')));
 
+        $additionLine = trim((string) ($offer->customer->billing_address_addition ?? ''));
+
         if ($streetLine !== '') $customerAddressLines[] = $streetLine;
         if ($cityLine !== '') $customerAddressLines[] = $cityLine;
         if (! empty($offer->customer->billing_country)) $customerAddressLines[] = $offer->customer->billing_country;
 
         if (count(array_filter($customerAddressLines)) <= 1 && ! empty($offer->customer->billing_address)) {
             $customerAddressLines = preg_split('/\R/u', trim((string) $offer->customer->billing_address));
+            if ($additionLine !== '') array_unshift($customerAddressLines, $additionLine);
+        } elseif ($additionLine !== '') {
+            // ERP17: Adresszusatz nach Firmen-/Kundenname, vor der Straße.
+            array_splice($customerAddressLines, 2, 0, [$additionLine]);
         }
     }
 

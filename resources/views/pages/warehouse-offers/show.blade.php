@@ -6,6 +6,7 @@
         $customer = $offer->customer;
         $street = $customer?->delivery_street ?: $customer?->billing_street;
         $houseNumber = $customer?->delivery_house_number ?: $customer?->billing_house_number;
+        $addressAddition = $customer?->delivery_street ? $customer?->delivery_address_addition : ($customer?->delivery_address_addition ?: $customer?->billing_address_addition);
         $postalCode = $customer?->delivery_postal_code ?: $customer?->billing_postal_code;
         $city = $customer?->delivery_city ?: $customer?->billing_city ?: $customer?->city;
         $country = $customer?->delivery_country ?: $customer?->billing_country;
@@ -45,7 +46,7 @@
             </section>
 
             <div data-csp-style="s-98995f06">
-                <section class="premium-card"><h3 data-csp-style="s-dae52bca">Empfänger</h3><div data-csp-style="s-af97d8bb"><strong>{{ $customer?->company_name ?: '—' }}</strong><span>{{ $customer?->customer_number ?: '—' }}</span>@if ($street || $houseNumber)<span>{{ trim(($street ?? '') . ' ' . ($houseNumber ?? '')) }}</span>@endif @if ($postalCode || $city)<span>{{ trim(($postalCode ?? '') . ' ' . ($city ?? '')) }}</span>@endif @if ($country)<span>{{ $country }}</span>@endif</div></section>
+                <section class="premium-card"><h3 data-csp-style="s-dae52bca">Empfänger</h3><div data-csp-style="s-af97d8bb"><strong>{{ $customer?->company_name ?: '—' }}</strong><span>{{ $customer?->customer_number ?: '—' }}</span>@if ($addressAddition)<span>{{ $addressAddition }}</span>@endif @if ($street || $houseNumber)<span>{{ trim(($street ?? '') . ' ' . ($houseNumber ?? '')) }}</span>@endif @if ($postalCode || $city)<span>{{ trim(($postalCode ?? '') . ' ' . ($city ?? '')) }}</span>@endif @if ($country)<span>{{ $country }}</span>@endif</div></section>
                 <section class="premium-card"><h3 data-csp-style="s-dae52bca">Versand</h3><div data-csp-style="s-af97d8bb"><div><strong>Versandart:</strong> {{ $offer->shipping_method ?: '—' }}</div>@if ($offer->shipping_method === 'Lieferung')<div><strong>Anzahl Kartons:</strong> {{ $offer->carton_count ?: '—' }}</div>@endif</div></section>
                 @if ($offer->notes)<section class="premium-card"><h3 data-csp-style="s-dae52bca">Hinweis</h3><div data-csp-style="s-25aefbb2">{{ $offer->notes }}</div></section>@endif
             </div>

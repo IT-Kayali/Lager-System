@@ -266,6 +266,7 @@ class CustomerController extends Controller
             'phone' => ['nullable', 'string', 'max:255'],
             'billing_street' => ['nullable', 'string', 'max:255'],
             'billing_house_number' => ['nullable', 'string', 'max:50'],
+            'billing_address_addition' => ['nullable', 'string', 'max:255'],
             'billing_postal_code' => ['nullable', 'string', 'max:50'],
             'billing_city' => ['nullable', 'string', 'max:255'],
             'billing_country' => ['nullable', 'string', 'max:255'],
@@ -273,6 +274,7 @@ class CustomerController extends Controller
             'delivery_address_different' => ['nullable', 'boolean'],
             'delivery_street' => ['nullable', 'string', 'max:255'],
             'delivery_house_number' => ['nullable', 'string', 'max:50'],
+            'delivery_address_addition' => ['nullable', 'string', 'max:255'],
             'delivery_postal_code' => ['nullable', 'string', 'max:50'],
             'delivery_city' => ['nullable', 'string', 'max:255'],
             'delivery_country' => ['nullable', 'string', 'max:255'],
@@ -285,6 +287,7 @@ class CustomerController extends Controller
         if (! $request->boolean('delivery_address_different')) {
             $data['delivery_street'] = $data['billing_street'] ?? null;
             $data['delivery_house_number'] = $data['billing_house_number'] ?? null;
+            $data['delivery_address_addition'] = $data['billing_address_addition'] ?? null;
             $data['delivery_postal_code'] = $data['billing_postal_code'] ?? null;
             $data['delivery_city'] = $data['billing_city'] ?? null;
             $data['delivery_country'] = $data['billing_country'] ?? null;
