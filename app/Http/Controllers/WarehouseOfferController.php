@@ -135,6 +135,12 @@ class WarehouseOfferController extends Controller
         return app(OfferPdfController::class)->stream($offer, 'delivery-note');
     }
 
+    public function customerDeliveryNote(Offer $offer): Response
+    {
+        $this->authorizeWarehouseOffer($offer);
+        return app(OfferPdfController::class)->stream($offer, 'customer-delivery-note');
+    }
+
     private function authorizeWarehouseOffer(Offer $offer): void
     {
         abort_unless(in_array($offer->status, self::VISIBLE_STATUSES, true), 403, 'Dieses Angebot ist für Lager nicht freigegeben.');

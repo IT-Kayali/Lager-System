@@ -25,8 +25,13 @@ class OfferPdfController extends Controller
 
     public function stream(Offer $offer, string $type): Response
     {
-        $documentLabels = ['offer' => 'Angebot', 'invoice' => 'Rechnung', 'delivery-note' => 'Lieferschein'];
+        $documentLabels = ['offer' => 'Angebot', 'invoice' => 'Rechnung', 'delivery-note' => 'Lieferschein', 'customer-delivery-note' => 'Kundenlieferschein'];
         if (! array_key_exists($type, $documentLabels)) throw new InvalidArgumentException('Ungültiger Dokumenttyp.');
+
+        // ERP D: Kundenlieferschein = Lagerlieferschein ohne interne Angaben
+        // (Anzahl Kartons, Lieferhinweis des Kunden, Bestellnotiz).
+        $customerCopy = $type === 'customer-delivery-note';
+        if ($customerCopy) $type = 'delivery-note';
 
         $offer->load(['customer.group', 'items.product.categories']);
         $offer->setRelation('items', app(DocumentItemSorter::class)->sort($offer->items, $type === 'delivery-note'));
@@ -42,21 +47,24 @@ class OfferPdfController extends Controller
             $logoDataUri = $this->publicStorageDataUri($template->logo_path); $backgroundDataUri = $this->publicStorageDataUri($template->background_image_path);
         }
         $activityEvents = ['offer' => 'offer.pdf.generated', 'invoice' => 'invoice.pdf.generated', 'delivery-note' => 'delivery_note.pdf.generated'];
-        ActivityLog::record($activityEvents[$type], $offer, ['offer_number' => $offer->offer_number, 'template' => $template->name]);
-        $viewData = compact('offer', 'template', 'title', 'logoDataUri', 'backgroundDataUri') + ['documentType' => $type];
+        ActivityLog::record($customerCopy ? 'customer_delivery_note.pdf.generated' : $activityEvents[$type], $offer, ['offer_number' => $offer->offer_number, 'template' => $template->name]);
+        $title = $customerCopy ? $documentLabels['customer-delivery-note'] : $title;
+        $viewData = compact('offer', 'template', 'title', 'logoDataUri', 'backgroundDataUri', 'customerCopy') + ['documentType' => $type];
         if ($type === 'delivery-note') {
             $batchData = DeliveryNoteBatchNumber::forDocument($offer);
             $viewData['batchNumbers'] = $batchData['numbers'];
             $viewData['batchProvisional'] = $batchData['provisional'];
             $html = view($pdfView, $viewData)->render();
-            $html = $this->injectCartonCountIntoDeliveryNote($html, $offer, $isNoLogoPdfTemplate);
-            $html = $this->injectCustomerDeliveryInstructionIntoDeliveryNote($html, $offer, $isNoLogoPdfTemplate);
+            if (! $customerCopy) {
+                $html = $this->injectCartonCountIntoDeliveryNote($html, $offer, $isNoLogoPdfTemplate);
+                $html = $this->injectCustomerDeliveryInstructionIntoDeliveryNote($html, $offer, $isNoLogoPdfTemplate);
+            }
             $pdf = Pdf::loadHTML($html)->setPaper('a4');
         } else {
             $html = view($pdfView, $viewData)->render(); $html = $this->injectProductUnitColumnIntoOfferDocument($html, $offer, $isNoLogoPdfTemplate); $pdf = Pdf::loadHTML($html)->setPaper('a4');
         }
         $filenamePrefixes = ['offer' => 'angebot-', 'invoice' => 'rechnung-', 'delivery-note' => 'lieferschein-'];
-        return $pdf->stream($filenamePrefixes[$type] . $offer->offer_number . '.pdf');
+        return $pdf->stream(($customerCopy ? 'kundenlieferschein-' : $filenamePrefixes[$type]) . $offer->offer_number . '.pdf');
     }
 
     private function injectCartonCountIntoDeliveryNote(string $html, Offer $offer, bool $isNoLogoPdfTemplate): string

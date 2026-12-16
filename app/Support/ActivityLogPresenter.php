@@ -28,6 +28,7 @@ final class ActivityLogPresenter
         'offer.pdf.generated' => 'Angebots-PDF erstellt',
         'invoice.pdf.generated' => 'Rechnungs-PDF erstellt',
         'delivery_note.pdf.generated' => 'Lieferschein-PDF erstellt',
+        'customer_delivery_note.pdf.generated' => 'Kundenlieferschein-PDF erstellt',
         'offer.repriced_current_prices' => 'Bestellung auf heutige Preise umgestellt',
         'price.updated' => 'Preis geändert',
         'price.excel_updated' => 'Preis per Excel geändert',

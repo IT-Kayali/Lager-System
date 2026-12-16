@@ -10,6 +10,7 @@
                     <a href="{{ route('offers.pdf', [$offer, 'offer']) }}" target="_blank" class="premium-btn gold"><i class="bi bi-file-earmark-pdf"></i> Angebot PDF</a>
                     <a href="{{ route('offers.pdf', [$offer, 'invoice']) }}" target="_blank" class="premium-btn"><i class="bi bi-receipt"></i> Rechnung PDF</a>
                     <a href="{{ route('offers.pdf', [$offer, 'delivery-note']) }}" target="_blank" class="premium-btn"><i class="bi bi-truck"></i> Lieferschein PDF</a>
+                    <a href="{{ route('offers.pdf', [$offer, 'customer-delivery-note']) }}" target="_blank" class="premium-btn" title="Ohne interne Angaben"><i class="bi bi-file-earmark-person"></i> Kundenlieferschein PDF</a>
                     @php
                         $canEditOffer = ! $offer->isFinal()
                             && (auth()->user()?->isManager() || (auth()->user()?->isSales() && $offer->status === \App\Models\Offer::STATUS_OFFER));

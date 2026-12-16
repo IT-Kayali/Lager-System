@@ -30,7 +30,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP17: Adresszusatz im Kundenprofil, bei der Kundenanlage und in PDFs | [#179](https://github.com/IT-Kayali/Lager-System/pull/179) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_210000_add_address_addition_to_customers_table` |
 | ERP18/19 + E (Teil): „Netto“, Zahlen linksbündig, einheitliche Spaltenabstände, Versandkosten-Zeile in PDFs | [#180](https://github.com/IT-Kayali/Lager-System/pull/180) · gemergt | Installiert am 16.12.2026; keine Migration |
 | ERP A: „Bearbeitet“ (letzte Änderung) in den Angebotslisten | [#181](https://github.com/IT-Kayali/Lager-System/pull/181) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_220000_add_in_progress_at_to_offers_table` |
-| ERP C: festes Lieferschein- und Rechnungsdatum (Übergabe an das Lager) | Branch `fix/lagerlieferschein-festes-datum` | Browser-Abnahme am 16.12.2026 bestanden; Datenkorrektur-Migration `2026_12_16_230000_correct_in_progress_at_to_sales_handoff` |
+| ERP C: festes Lieferschein- und Rechnungsdatum (Übergabe an das Lager) | [#182](https://github.com/IT-Kayali/Lager-System/pull/182) · gemergt | Installiert am 16.12.2026; Datenkorrektur-Migration `2026_12_16_230000_correct_in_progress_at_to_sales_handoff` |
+| ERP D (Teil): Kundenlieferschein ohne interne Angaben | Branch `feature/kundenlieferschein` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration. HelloCash-Rechnungsnummer offen |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -289,6 +290,14 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Kundenlieferschein ohne interne Angaben (ERP D, Teil 1, 16.12.2026)
+
+- Zusätzliches PDF „Kundenlieferschein“ (Dateiname `kundenlieferschein-<Nr>.pdf`), identisch zum Lagerlieferschein (Vorlage mit/ohne Logo automatisch, festes Datum, Adresse, Positionen, Chargen, Fußzeile), aber **ohne** „Anzahl Kartons“/„Number of Cartons“, ohne Lieferhinweis des Kunden („Hinweis“/„Note“ im Kopf) und ohne Bestellnotiz („Hinweis“/„Note“ unter den Positionen).
+- Umsetzung: Dokumenttyp `customer-delivery-note` in `OfferPdfController::stream` (gleiche Views mit `customerCopy`, keine Karton-/Hinweis-Injektion); Lagerroute `warehouse.offers.customer-delivery-note` (`/lager/angebote/{offer}/kundenlieferschein`, gleiche Freigabeprüfung wie der Lagerlieferschein).
+- Buttons: Angebotsliste und -detail (Manager, Verkauf), Lagerliste und -detail (Lager). Aktivitätsprotokoll „Kundenlieferschein-PDF erstellt“ (`customer_delivery_note.pdf.generated`).
+- Offen (ERP D, Teil 2): HelloCash-Rechnungsnummer bei der Angebotserstellung.
+- Tests: `tests/Feature/CustomerDeliveryNoteTest.php`. Keine Migration.
 
 ### Lagerlieferschein und Rechnung – festes Datum (ERP C, 16.12.2026)
 

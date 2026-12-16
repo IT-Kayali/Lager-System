@@ -24,7 +24,8 @@
     $unitLabels=['gram'=>'Gramm','liter'=>'Liter','piece'=>'Stück'];
     $batchNumbers=$batchNumbers??[];$batchProvisional=$batchProvisional??false;
     $items=$offer->items->values()->map(function($item,$index)use($formatQty,$unitLabels,$batchNumbers,$batchProvisional){$unit=trim((string)($item->product?->unit??''));$quantity=$formatQty($item->quantity);$product=$item->product_name??$item->description??($item->product?->name??'');return(object)['position'=>$index+1,'batch_number'=>$batchNumbers[$item->id]??null,'batch_label'=>$batchProvisional?'Batch (voraussichtlich): ':'Batch: ','product'=>$product,'unit'=>$unit!==''?($unitLabels[$unit]??$unit):'—','quantity'=>$quantity];});
-    $pages=\App\Support\DeliveryNoteLayout::paginate($items, (string)($offer->notes??''), trim((string)($customer?->delivery_note_instruction??''))!=='', true);$pageCount=$pages->count();
+    $customerCopy=!empty($customerCopy);/* ERP D: Kundenlieferschein ohne Bestellnotiz und Lieferhinweis */
+$pages=\App\Support\DeliveryNoteLayout::paginate($items, $customerCopy ? '' : (string)($offer->notes??''), ! $customerCopy && trim((string)($customer?->delivery_note_instruction??''))!=='', true);$pageCount=$pages->count();
 @endphp
 @foreach($pages as $pageIndex=>$page)
 <div class="page">@if(!empty($backgroundDataUri))<img class="background" src="{{ $backgroundDataUri }}" alt="">@endif<div class="content">

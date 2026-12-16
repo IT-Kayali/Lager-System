@@ -33,7 +33,7 @@
                         <h2 data-csp-style="s-988eff47">{{ $offer->offer_number }}</h2>
                         <div class="premium-muted" data-csp-style="s-63ba6056"><span>{{ $customer?->company_name ?: '—' }}</span><span>·</span><span class="warehouse-status-badge {{ $statusClass }} {{ $unifiedStatusClass }}">{{ $offer->statusLabel() }}</span></div>
                     </div>
-                    <div data-csp-style="s-09adedd2"><a href="{{ route('warehouse.offers.delivery-note', $offer) }}" target="_blank" class="premium-btn gold"><i class="bi bi-truck"></i> Lieferschein PDF</a><a href="{{ route('warehouse.offers.index') }}" class="premium-btn"><i class="bi bi-arrow-left"></i> Zurück</a></div>
+                    <div data-csp-style="s-09adedd2"><a href="{{ route('warehouse.offers.delivery-note', $offer) }}" target="_blank" class="premium-btn gold"><i class="bi bi-truck"></i> Lieferschein PDF</a><a href="{{ route('warehouse.offers.customer-delivery-note', $offer) }}" target="_blank" class="premium-btn" title="Ohne interne Angaben"><i class="bi bi-file-earmark-person"></i> Kundenlieferschein PDF</a><a href="{{ route('warehouse.offers.index') }}" class="premium-btn"><i class="bi bi-arrow-left"></i> Zurück</a></div>
                 </div>
 
                 @if ($nextStatuses)
