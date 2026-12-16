@@ -17,11 +17,11 @@ use App\Models\User;
 beforeEach(function () {
     $this->manager = User::factory()->create(['role' => User::ROLE_MANAGER, 'is_active' => true]);
 
-    $group = CustomerGroup::query()->create(['name' => 'HelloCash Gruppe', 'slug' => 'hellocash-gruppe', 'color' => '#D4AD16']);
-    $this->customer = Customer::query()->create(['customer_group_id' => $group->id, 'company_name' => 'HelloCash Kunde']);
+    $group = CustomerGroup::query()->create(['name' => 'Kassen Gruppe', 'slug' => 'kassen-gruppe', 'color' => '#D4AD16']);
+    $this->customer = Customer::query()->create(['customer_group_id' => $group->id, 'company_name' => 'Kassen Kunde']);
 
-    $this->product = Product::query()->create(['name' => 'HelloCash Duft', 'unit' => 'gram', 'minimum_stock' => 0]);
-    $category = ProductCategory::query()->create(['name' => 'HelloCash Kategorie', 'price_tiers_enabled' => false]);
+    $this->product = Product::query()->create(['name' => 'Kassen Duft', 'unit' => 'gram', 'minimum_stock' => 0]);
+    $category = ProductCategory::query()->create(['name' => 'Kassen Kategorie', 'price_tiers_enabled' => false]);
     $this->product->categories()->attach($category->id);
 
     ManualPriceRule::query()->create([
