@@ -129,8 +129,8 @@ class OfferRepricingService
                 'total' => $plan['new_total'],
             ]);
             $offer->timestamps = false;
-            // Ohne Model-Events speichern: Der OfferWalletObserver würde sonst bei
-            // bisher 0-€-Bestellungen nachträglich automatische Guthabenbelastungen erzeugen.
+            // Ohne Model-Events speichern (historisch wegen des bis ERP12 aktiven
+            // OfferWalletObserver; Preisumstellung darf keine Nebeneffekte auslösen).
             $offer->saveQuietly();
 
             ActivityLog::record('offer.repriced_current_prices', $offer, [

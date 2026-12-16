@@ -84,12 +84,20 @@ it('previews without changing any order data', function () {
 
 it('applies todays prices to final orders and keeps wallet bookings unchanged', function () {
     $product = repriceProduct($this->category, $this->group->id, 'Umstellung Produkt', '0.50000');
-    // repriceOffer() legt das Angebot über Offer::create() an. Der produktive
-    // OfferWalletObserver bucht dabei automatisch die reguläre Belastung über
-    // -1000 € (Status "completed", total 1000). Diese bereits bestehende
-    // Buchung darf die Preisumstellung nicht verändern oder verdoppeln.
+    // Eine bereits bestehende (historische) Guthabenbuchung zur Bestellung
+    // darf die Preisumstellung nicht verändern oder verdoppeln. Seit ERP12
+    // entstehen keine automatischen Buchungen mehr; die Buchung wird daher
+    // ausdrücklich angelegt.
     $offer = repriceOffer($this->customer, $this->user, Offer::STATUS_COMPLETED, [[$product, 100, 1000]]);
     $offer->forceFill(['updated_at' => Carbon::parse('2026-11-21 09:00:00')])->saveQuietly();
+    CustomerWalletTransaction::query()->create([
+        'customer_id' => $this->customer->id,
+        'offer_id' => $offer->id,
+        'type' => CustomerWalletTransaction::TYPE_OFFER_DEBIT,
+        'amount' => -1000,
+        'balance_after' => -1000,
+        'note' => 'Historische Belastung',
+    ]);
 
     expect((float) CustomerWalletTransaction::query()->where('offer_id', $offer->id)->sum('amount'))->toBe(-1000.0);
 

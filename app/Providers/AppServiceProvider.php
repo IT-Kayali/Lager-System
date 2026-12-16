@@ -3,8 +3,6 @@
 namespace App\Providers;
 
 use App\Console\LockedSchemaCommand;
-use App\Models\Offer;
-use App\Observers\OfferWalletObserver;
 use App\Services\SystemBackupService;
 use App\Services\SystemWriteLock;
 use App\Support\SortableTables;
@@ -52,7 +50,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Offer::observe(OfferWalletObserver::class);
         SortableTables::boot();
         $this->configureDefaults();
     }
