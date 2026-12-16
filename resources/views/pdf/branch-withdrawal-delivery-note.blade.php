@@ -266,7 +266,7 @@
 
     $senderLine = trim($companyName . ' – ' . $companyStreet . ' – ' . $companyCity);
 
-    $formatQty = fn ($value): string => \App\Support\GermanNumber::format($value);
+    $formatQty = fn ($value): string => \App\Support\GermanNumber::quantity($value);
 
     $items = $branchWithdrawal->items->values()->map(function ($item, $index) use ($formatQty) {
         $unit = trim((string) ($item->product?->unit ?? ''));

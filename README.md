@@ -35,7 +35,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP D (Teil 2): HelloCash-Rechnungsnummer im Angebotsformular (nur intern) | [#184](https://github.com/IT-Kayali/Lager-System/pull/184) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_240000_add_hellocash_invoice_number_to_offers_table` |
 | ERP G: Produktübersicht nach Kategorie filtern inkl. „Ohne Kategorie“ | [#185](https://github.com/IT-Kayali/Lager-System/pull/185) · gemergt | Installiert am 16.12.2026; keine Migration |
 | ERP H: Verfügbare Lagermenge im Excel-Produktexport (nur Anzeige), neue Spaltenreihenfolge und einheitliches Design | [#186](https://github.com/IT-Kayali/Lager-System/pull/186) · gemergt | Installiert am 16.12.2026; keine Migration |
-| ERP I: Mengen in den Angebotspositionen ohne Nachkommastellen | Branch `feature/angebot-menge-ohne-nachkommastellen` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration; Vite-Build erforderlich |
+| ERP I: Mengen in den Angebotspositionen ohne Nachkommastellen | [#187](https://github.com/IT-Kayali/Lager-System/pull/187) · gemergt | Installiert am 16.12.2026; keine Migration |
+| ERP E (Teil): Mengen in allen PDFs ohne Nachkommastellen („1.000“) | Branch `feature/pdf-menge-ohne-nachkommastellen` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -294,6 +295,11 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Mengen in PDFs ohne Nachkommastellen (ERP E, Mengenformat, 16.12.2026)
+
+- Angebot/Rechnung (mit/ohne Logo), Lager- und Kundenlieferschein (mit/ohne Logo) und Filialausgang-Lieferschein zeigen Mengen über `GermanNumber::quantity()`: Tausenderpunkt bleibt, keine überflüssigen Nachkommastellen („1.000“ statt „1.000,00“, „2,5“ bleibt „2,5“). Keine Rundung, Daten unverändert.
+- Tests: `tests/Feature/PdfQuantityFormatTest.php`. Keine Migration.
 
 ### Mengen bei der Angebotserstellung ohne Nachkommastellen (ERP I, 16.12.2026)
 

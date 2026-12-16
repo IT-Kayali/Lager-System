@@ -718,7 +718,7 @@
                             @foreach ($pageItems as $item)
                                 <tr>
                                     <td>{{ $item->product_name }}</td>
-                                    <td>{{ number_format((float) $item->quantity, 2, ',', '.') }}</td>
+                                    <td>{{ \App\Support\GermanNumber::quantity($item->quantity) }}</td>
                                     <td>{{ number_format((float) $item->unit_price, 2, ',', '.') }}€</td>
                                     <td>{{ number_format((float) $item->line_total, 2, ',', '.') }}€</td>
                                 </tr>
@@ -822,7 +822,7 @@
                             @foreach ($pageItems as $item)
                                 <tr>
                                     <td>{{ $item->product_name }}</td>
-                                    <td>{{ number_format((float) $item->quantity, 2, ',', '.') }}</td>
+                                    <td>{{ \App\Support\GermanNumber::quantity($item->quantity) }}</td>
                                     <td>{{ number_format((float) $item->unit_price, 2, ',', '.') }}€</td>
                                     <td>{{ number_format((float) $item->line_total, 2, ',', '.') }}€</td>
                                 </tr>
