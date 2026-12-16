@@ -22,7 +22,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | [#170](https://github.com/IT-Kayali/Lager-System/pull/170) · gemergt | Installiert am 15.12.2026; einmalige Preiskorrektur produktiv ausgeführt, fehlerhafte automatische Guthabenbuchungen bereinigt |
 | ERP09: Firmenname und Kundenname trennen | [#171](https://github.com/IT-Kayali/Lager-System/pull/171), [#172](https://github.com/IT-Kayali/Lager-System/pull/172) · gemergt | Installiert am 15./16.12.2026; Kundensuche über Kundenname, Feld „Stadt allgemein“ entfernt |
 | ERP10: Kunden-Excel-Export und -Import | [#173](https://github.com/IT-Kayali/Lager-System/pull/173) · gemergt | Installiert am 16.12.2026; keine Migration |
-| ERP11: Kundenauszug aus dem Kundenprofil (PDF/Excel) | Branch `feature/kunden-profil-export` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration; Lieferscheine folgen mit Kundenlieferschein (Punkt D) |
+| ERP11: Kundenauszug aus dem Kundenprofil (PDF/Excel) | [#174](https://github.com/IT-Kayali/Lager-System/pull/174) · gemergt | Installiert am 16.12.2026; keine Migration; Lieferscheine folgen mit Kundenlieferschein (Punkt D) |
+| ERP12: Rückerstattungen nach Preisänderungen, Guthaben nur noch manuell | Branch `fix/kundenguthaben-nur-manuell` | Browser-Abnahme am 16.12.2026 bestanden; 124 automatische Buchungen nach Freigabe gelöscht; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -282,6 +283,19 @@ Kunde braucht Karton ohne Logo
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
 
+### Kundenguthaben – nur noch manuelle Buchungen (ERP12)
+
+**Fehler:** `CustomerWalletService::syncOffer()` (über den `OfferWalletObserver` bei jedem Speichern eines Angebots) buchte beim Anlegen eine Belastung und bei „In Bearbeitung“ bzw. „Storniert“ eine Gutschrift – die Gutschriften aber mit dem **aktuellen** statt dem ursprünglich belasteten Angebotsbetrag. Nach Preis- oder Mengenänderungen entstand dadurch falsches Guthaben (z. B. KD-10049 Ahmad Alissa, AL00200: −6.400 € belastet, +30.031,35 € gutgeschrieben → +23.631,35 €; AL00201: −324 € belastet, +354,86 € Storno). Zusätzlich wurden Belastungen abgelaufener Reservierungen nie zurückgebucht (5 Bestellungen, −71.880,26 €).
+
+**Fachliche Entscheidung (16.12.2026):** Kundenguthaben entstehen künftig **nur noch manuell** („Guthaben manuell buchen“ im Kundenprofil). Alle automatisch erzeugten Buchungen werden gelöscht, manuelle bleiben erhalten.
+
+- `OfferWalletObserver` entfernt, `CustomerWalletService::syncOffer()` und die automatischen Buchungsmethoden entfernt. Anlegen, Bearbeiten, Statuswechsel, Storno und Reservierungsablauf erzeugen keine Guthabenbuchungen mehr. Manuelle Gutschrift/Abzug (`recordManualCredit/Debit`) unverändert.
+- Die Buchungstypen `offer_debit`, `offer_payment_credit`, `offer_cancel_adjustment` bleiben als Konstanten/Labels für historische Anzeigen bestehen.
+- Neuer Befehl `php artisan customers:wallet-remove-automatic` (Standard: Vorschau je Kunde; `--csv=` Export außerhalb des Repositorys; `--apply` löscht in einer Transaktion mit Sperren und Abgleich gegen die Vorschau, berechnet „Saldo danach“ verbleibender manueller Buchungen neu und protokolliert alle gelöschten Buchungen vollständig als `customers.wallet_automatic_removed`). Wiederholbar ohne Wirkung.
+- **Produktiv ausgeführt am 16.12.2026 nach Freigabe:** 124 automatische Buchungen (Summe −99.796,61 €) bei 37 Kunden gelöscht; es gab 0 manuelle Buchungen; alle Kundensalden danach 0,00 €. Vorher geprüftes Backup `lager-manual-20261216-193201-de19d70c.sql.gz`; gelöschte Buchungen zusätzlich als CSV unter `/home/lager/lager-backups/erp12-20261216/` (nicht im Repository).
+- **Hinweis:** Waren frühere negative Salden echte offene Forderungen, müssen sie manuell neu gebucht werden.
+- Keine Migration. Tests: `tests/Feature/CustomerWalletManualOnlyTest.php`; `tests/Feature/OfferRepricingCurrentPricesTest.php` angepasst (historische Buchung wird ausdrücklich angelegt statt vom Observer).
+
 ### Kunden – Kundenauszug aus dem Kundenprofil (ERP11)
 
 Im Kundenprofil öffnet **„Exportieren“** die Seite *Kundenauszug exportieren* (`/customers/{kunde}/export`).
@@ -292,7 +306,7 @@ Im Kundenprofil öffnet **„Exportieren“** die Seite *Kundenauszug exportiere
 - **Vorschau** vor dem Download: Anzahl je Status im Zeitraum, ausgewählte Bestellungen, Summen Netto/MwSt./Gesamt, Guthaben (Saldo zu Beginn, Gutschriften, Belastungen, Saldo zum Ende, aktueller Saldo).
 - **PDF:** ein A4-Dokument „Kundenauszug“ – jede Bestellung als getrennter Block (Nummer, Datum, Status, Erledigt-/Storniert-Datum, Lieferart) mit Positionstabelle (Pos., Produkt, Menge, Einheit, Einzelpreis, Gesamt), Versandkosten, Netto/MwSt./Gesamt; danach Zusammenfassung und Guthaben-Historie. Tabellenköpfe wiederholen sich bei Seitenumbrüchen, Seitenzahlen im Fuß.
 - **Excel:** Blätter *Kundendaten*, *Bestellungen*, *Positionen*, *Guthaben* (nur gewählte Inhalte); Beträge als Zahlen, Texte als Text.
-- **Beträge:** ausschließlich gespeicherte Werte (`Offer::documentAmounts()`, `offer_items.line_total`, gespeicherte Guthabenbuchungen) – keine Neuberechnung mit aktuellen Preisen. Überhöhte automatische Guthabenbuchungen aus der Zeit vor der ERP07-Korrektur erscheinen so, wie sie gespeichert sind (Korrektur ist Teil von ERP12).
+- **Beträge:** ausschließlich gespeicherte Werte (`Offer::documentAmounts()`, `offer_items.line_total`, gespeicherte Guthabenbuchungen) – keine Neuberechnung mit aktuellen Preisen. Seit ERP12 gibt es nur noch manuelle Guthabenbuchungen.
 - **Nicht exportiert:** Kundennotiz, interne Angebotsnotizen, Angebotsbemerkungen, Chargennummern, Mitarbeiternamen.
 - **Lieferscheine** sind bewusst noch nicht enthalten; sie folgen zusammen mit dem Kundenlieferschein ohne interne Informationen (Änderung D).
 - **Rechte:** Admin, Manager, Verkauf (`role:manager,sales`), serverseitig geprüft; CRM und Lager erhalten 403. Jeder Download wird als `customers.profile_export` protokolliert.
@@ -394,7 +408,7 @@ Die bestehende Dokumentstruktur wird möglichst unverändert gelassen; zusätzli
 - Nach Freigabe wurden **84 finale Bestellungen** umgestellt: Warensumme gesamt 3.724.743,53 € → 70.945,41 €. Vorab wurde ein geprüftes Datenbank-Backup erstellt (`lager-manual-20261215-213811-03364718.sql.gz`), zusätzlich außerhalb des Repositorys gesichert.
 - Jede Änderung ist je Bestellung im Aktivitätsprotokoll (`offer.repriced_current_prices`) mit altem und neuem Wert nachvollziehbar dokumentiert. Der Befehl ist wiederholbar ohne Doppelbuchung (ein zweiter Lauf findet keine Änderungen mehr).
 - **Kundenguthaben-Korrektur:** Beim ersten Lauf hat der bestehende `OfferWalletObserver` bei 54 zuvor auf 0 € stehenden Bestellungen automatische Guthabenbelastungen über −41.207,92 € erzeugt, weil das Speichern der Bestellung Model-Events auslöst. **Ursache behoben:** Der Dienst speichert Bestellung und Positionen jetzt über `saveQuietly()` ohne Model-Events. Die 54 fehlerhaften Buchungen wurden nach Freigabe entfernt; alle Kundensalden stimmen nachweislich wieder mit dem Stand vor der Umstellung überein (Abgleich gegen das Backup: 0 Kunden mit Abweichung).
-- Die **bestehenden automatischen Guthabenbuchungen zu den umgestellten Bestellungen** (Belastung/Gutschrift/Storno) zeigen weiterhin die ursprünglichen, teils stark überhöhten Beträge (z. B. −1.293.300 € zu AL00176). Deren Korrektur ist ausdrücklich Teil von ERP12 und nicht Bestandteil dieser Änderung.
+- Die **bestehenden automatischen Guthabenbuchungen zu den umgestellten Bestellungen** (Belastung/Gutschrift/Storno) zeigen weiterhin die ursprünglichen, teils stark überhöhten Beträge (z. B. −1.293.300 € zu AL00176). Deren Korrektur ist ausdrücklich Teil von ERP12 und nicht Bestandteil dieser Änderung. **Nachtrag 16.12.2026:** Mit ERP12 wurden alle automatischen Guthabenbuchungen entfernt (siehe Abschnitt ERP12).
 
 **Technische Umsetzung:**
 
