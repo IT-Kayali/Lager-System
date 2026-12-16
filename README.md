@@ -25,7 +25,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP11: Kundenauszug aus dem Kundenprofil (PDF/Excel) | [#174](https://github.com/IT-Kayali/Lager-System/pull/174) · gemergt | Installiert am 16.12.2026; keine Migration; Lieferscheine folgen mit Kundenlieferschein (Punkt D) |
 | ERP12: Rückerstattungen nach Preisänderungen, Guthaben nur noch manuell | [#175](https://github.com/IT-Kayali/Lager-System/pull/175) · gemergt | Installiert am 16.12.2026; 124 automatische Buchungen nach Freigabe gelöscht; keine Migration |
 | ERP13: Lesbare „Letzte Aktivitäten“ im Dashboard | [#176](https://github.com/IT-Kayali/Lager-System/pull/176) · gemergt | Installiert am 16.12.2026; keine Migration |
-| ERP14: Anzahl meist-/wenigstverkaufter Artikel frei wählbar | Branch `feature/dashboard-ranking-anzahl` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
+| ERP14: Anzahl meist-/wenigstverkaufter Artikel frei wählbar | [#177](https://github.com/IT-Kayali/Lager-System/pull/177) · gemergt | Installiert am 16.12.2026; keine Migration |
+| Dashboard-Ladezeit: Lagerstatus gebündelt berechnen (Nebenbefund ERP14) | Branch `fix/dashboard-lagerstatus-performance` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -284,6 +285,14 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Dashboard – Ladezeit des Lagerstatus (Nebenbefund zu ERP14, 16.12.2026)
+
+- **Ursache:** Die Kacheln „Kritisch“/„Niedrig“ berechneten `Product::stock_status` je Produkt einzeln (Chargensumme, Angebots- und Filialreservierungen, Tabellenprüfungen, Warnschwelle) und für jede Kachel erneut – bei 626 Produkten ca. 5.000 Abfragen und rund 5 s Ladezeit.
+- **Korrektur:** Neue Methode `Product::preloadStock($products)` lädt Chargenbestand, reservierende Angebote, reservierende Filialausgänge und die Warnschwelle mit wenigen gruppierten Abfragen; `total_stock`, `reserved_stock`, `available_stock`, `low_stock_warning_threshold` und `stock_status` verwenden diese Werte, die Berechnungsformel ist unverändert. Das Dashboard berechnet den Status je Produkt nur noch einmal.
+- **Messung Produktion:** Lagerstatus 9 statt ca. 5.000 Abfragen (0,03 s statt 2,5 s), Dashboard gesamt ca. 0,08 s und 27 Abfragen; Vergleich aller 626 Produkte vor/nach der Änderung: 0 Abweichungen (ok 514, niedrig 97, kritisch 15).
+- Die vorgeladenen Werte gelten nur für die jeweilige Anfrage und werden nie gespeichert. Andere Seiten nutzen weiterhin die bisherige Einzelberechnung.
+- Geändert: `app/Models/Product.php`, `app/Http/Controllers/DashboardController.php`. Keine Migration. Tests: `tests/Feature/DashboardStockStatusPerformanceTest.php`.
 
 ### Dashboard – Anzahl meist- und wenigstverkaufter Artikel wählbar (ERP14)
 
