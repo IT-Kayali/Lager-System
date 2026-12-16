@@ -130,7 +130,7 @@ class OfferController extends Controller
             $products->load(['categories', 'priceTiers', 'manualPriceRules']);
             $prepared = $this->prepareItems($customer, $cleanItems, $products);
             $total = collect($prepared)->sum('line_total');
-            $offer = Offer::create(['customer_id' => $customer->id, 'user_id' => auth()->id(), 'status' => Offer::STATUS_OFFER, 'vat_rate' => ! empty($data['vat_enabled']) ? 19 : 0, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'document_type' => 'offer', 'subtotal' => $total, 'total' => $total, 'reserved_until' => now()->addHours(ApplicationSetting::reservationHours()), 'notes' => $data['notes'] ?? null]);
+            $offer = Offer::create(['customer_id' => $customer->id, 'user_id' => auth()->id(), 'status' => Offer::STATUS_OFFER, 'vat_rate' => ! empty($data['vat_enabled']) ? 19 : 0, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'document_type' => 'offer', 'subtotal' => $total, 'total' => $total, 'reserved_until' => now()->addHours(ApplicationSetting::reservationHours()), 'notes' => $data['notes'] ?? null, 'hellocash_invoice_number' => $data['hellocash_invoice_number'] ?? null]);
             $this->syncOfferItems($offer, $prepared);
             ActivityLog::record('offer.created', $offer, ['offer_number' => $offer->offer_number, 'customer' => $customer->company_name, 'total' => $total]);
 
@@ -204,7 +204,7 @@ class OfferController extends Controller
             $products->load(['categories', 'priceTiers', 'manualPriceRules']);
             $prepared = $this->prepareItems($customer, $cleanItems, $products);
             $total = collect($prepared)->sum('line_total');
-            $offer->update(['vat_rate' => array_key_exists('vat_enabled', $data) ? (! empty($data['vat_enabled']) ? 19 : 0) : $offer->vat_rate, 'customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null]);
+            $offer->update(['vat_rate' => array_key_exists('vat_enabled', $data) ? (! empty($data['vat_enabled']) ? 19 : 0) : $offer->vat_rate, 'customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null, 'hellocash_invoice_number' => $data['hellocash_invoice_number'] ?? null]);
             $offer->items()->delete();
             $this->syncOfferItems($offer, $prepared);
             // ERP A: „Bearbeitet“-Zeitpunkt auch bei reinen Positionsänderungen aktualisieren.
@@ -267,7 +267,7 @@ class OfferController extends Controller
 
     private function validatedData(Request $request): array
     {
-        return $request->validate(['customer_id' => ['required', 'exists:customers,id'], 'template_type' => ['required', 'in:with_company,without_company'], 'vat_enabled' => ['sometimes', 'required', 'boolean'], 'shipping_method' => ['nullable', 'string', 'max:255'], 'shipping_price_gross' => ['nullable', 'numeric', 'min:0'], 'carton_count' => ['nullable', 'required_if:shipping_method,Lieferung', 'integer', 'min:1', 'max:9999'], 'notes' => ['nullable', 'string'], 'items' => ['required', 'array'], 'items.*.product_id' => ['nullable', 'exists:products,id'], 'items.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:999999999.999', 'decimal:0,3'], 'items.*.line_total' => ['nullable', 'numeric', 'min:0', 'max:999999999.99']]);
+        return $request->validate(['customer_id' => ['required', 'exists:customers,id'], 'template_type' => ['required', 'in:with_company,without_company'], 'vat_enabled' => ['sometimes', 'required', 'boolean'], 'shipping_method' => ['nullable', 'string', 'max:255'], 'shipping_price_gross' => ['nullable', 'numeric', 'min:0'], 'carton_count' => ['nullable', 'required_if:shipping_method,Lieferung', 'integer', 'min:1', 'max:9999'], 'notes' => ['nullable', 'string'], 'hellocash_invoice_number' => ['nullable', 'string', 'max:100'], 'items' => ['required', 'array'], 'items.*.product_id' => ['nullable', 'exists:products,id'], 'items.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:999999999.999', 'decimal:0,3'], 'items.*.line_total' => ['nullable', 'numeric', 'min:0', 'max:999999999.99']]);
     }
 
     private function cleanItems(array $items): Collection { return collect($items)->filter(fn ($item) => ! empty($item['product_id']) && (float) ($item['quantity'] ?? 0) > 0)->values(); }

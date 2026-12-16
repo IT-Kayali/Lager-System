@@ -53,6 +53,13 @@
     </div>
 
     <div class="premium-form-field full">
+        <label for="hellocash_invoice_number">HelloCash-Rechnungsnummer optional</label>
+        <input id="hellocash_invoice_number" name="hellocash_invoice_number" type="text" maxlength="100" autocomplete="off" class="premium-input" value="{{ old('hellocash_invoice_number', $offer->hellocash_invoice_number) }}">
+        <div class="premium-muted offer-line-total-hint"><i class="bi bi-info-circle"></i> Nur intern – wird nicht auf PDFs angezeigt.</div>
+        @error('hellocash_invoice_number') <div class="premium-error">{{ $message }}</div> @enderror
+    </div>
+
+    <div class="premium-form-field full">
         <label for="notes">Notizen optional</label>
         <textarea id="notes" name="notes" rows="3" class="premium-textarea">{{ old('notes', $offer->notes) }}</textarea>
         @error('notes') <div class="premium-error">{{ $message }}</div> @enderror
