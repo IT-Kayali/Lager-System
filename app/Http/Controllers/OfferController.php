@@ -207,6 +207,8 @@ class OfferController extends Controller
             $offer->update(['vat_rate' => array_key_exists('vat_enabled', $data) ? (! empty($data['vat_enabled']) ? 19 : 0) : $offer->vat_rate, 'customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null]);
             $offer->items()->delete();
             $this->syncOfferItems($offer, $prepared);
+            // ERP A: „Bearbeitet“-Zeitpunkt auch bei reinen Positionsänderungen aktualisieren.
+            $offer->touch();
             ActivityLog::record('offer.updated', $offer, ['offer_number' => $offer->offer_number, 'total' => $total]);
         }, 5);
 

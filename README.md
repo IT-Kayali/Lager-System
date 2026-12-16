@@ -28,7 +28,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP14: Anzahl meist-/wenigstverkaufter Artikel frei wählbar | [#177](https://github.com/IT-Kayali/Lager-System/pull/177) · gemergt | Installiert am 16.12.2026; keine Migration |
 | Dashboard-Ladezeit: Lagerstatus gebündelt berechnen (Nebenbefund ERP14) | [#178](https://github.com/IT-Kayali/Lager-System/pull/178) · gemergt | Installiert am 16.12.2026; keine Migration |
 | ERP17: Adresszusatz im Kundenprofil, bei der Kundenanlage und in PDFs | [#179](https://github.com/IT-Kayali/Lager-System/pull/179) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_210000_add_address_addition_to_customers_table` |
-| ERP18/19 + E (Teil): „Netto“, Zahlen linksbündig, einheitliche Spaltenabstände, Versandkosten-Zeile in PDFs | Branch `feature/pdf-netto-linksbuendig` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
+| ERP18/19 + E (Teil): „Netto“, Zahlen linksbündig, einheitliche Spaltenabstände, Versandkosten-Zeile in PDFs | [#180](https://github.com/IT-Kayali/Lager-System/pull/180) · gemergt | Installiert am 16.12.2026; keine Migration |
+| ERP A: „Bearbeitet“ (letzte Änderung) in den Angebotslisten | Branch `feature/angebot-bearbeitungsdatum` | Browser-Abnahme am 16.12.2026 bestanden; Migration `2026_12_16_220000_add_in_progress_at_to_offers_table` |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -288,13 +289,20 @@ Kunde braucht Karton ohne Logo
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
 
+### Angebote – „Bearbeitet“ und Übergabedatum an das Lager (ERP A, 16.12.2026)
+
+- Angebotsliste („Angebote & Rechnungen“) und Lagerliste zeigen unter dem Erstelldatum **„Bearbeitet: TT.MM.JJJJ HH:MM“** – Zeitpunkt der letzten Änderung am Angebot (`updated_at`: Bearbeiten, Statuswechsel durch Verkauf/Manager/Lager). Nur sichtbar, wenn das Angebot nach dem Erstellen geändert wurde. Interne Notizen zählen nicht als Änderung. Fachentscheidung: statt „in Bearbeitung seit“ das Datum der letzten Änderung.
+- `OfferController@update` ruft nach dem Neuaufbau der Positionen `touch()` auf, damit auch reine Positionsänderungen (gleiche Summe) den Zeitpunkt aktualisieren.
+- Neue Spalte `offers.in_progress_at` (Migration `2026_12_16_220000_add_in_progress_at_to_offers_table`): wird bei jeder Übergabe an das Lager (Status „In Bearbeitung“) gesetzt und bei Rückgabe an den Verkauf geleert (`Offer::saving`). Bestehende Angebote im Lagerablauf (104) wurden aus dem Aktivitätsprotokoll (letzte Übergabe) befüllt. Derzeit nicht angezeigt; Grundlage für ERP C (festes Lieferscheindatum).
+- Backup vor der Migration: `lager-manual-20261216-211905-d8b8fea1.sql.gz`. Tests: `tests/Feature/OfferInProgressDateTest.php`.
+
 ### PDF – „Netto“, linksbündige Zahlen, Spaltenabstände, Versandkosten (ERP18, ERP19, ERP E teilweise, 16.12.2026)
 
 - **ERP18:** Angebots-/Rechnungs-PDF mit Logo: Summenzeile „Netto“ statt „Zwischensumme“ (Vorlage ohne Logo zeigt bereits „NET:“). Berechnung unverändert.
 - **ERP19 / Spaltenabstände:** Positionstabellen aller PDFs (Angebot/Rechnung mit und ohne Logo, Lieferschein mit und ohne Logo, Filialausgang) einheitlich linksbündig. Angebot/Rechnung: Spaltenbreiten Pos. 8 %, Produkt 32 %, Menge/Einheit/Preis/Summe je 15 % (`OfferPdfController::UNIT_TABLE_WIDTHS`/`UNIT_TABLE_ALIGNMENTS`), 2 mm Abstand rechts je Zelle. Lieferscheine: Menge und Einheit gleich breit. Summenblock (Netto/MwSt./Total) bleibt rechtsbündig.
 - **Versandkosten (ERP E, Teil):** nicht mehr als Positionszeile „Versand“, sondern nach den Produkten: zwei Leerzeilen, Linie, fette Zeile „Versandkosten“ („Shipping costs“ ohne Logo) mit dem bisherigen Nettobetrag. Netto, MwSt. und Total unverändert (Vergleich alt/neu: 160 Dokumente, 0 Abweichungen). Die Seitenaufteilung reserviert den Platz wie bisher (kein Seitenüberlauf, 1–38 Positionen geprüft).
 - Bewusst nicht umgesetzt (Fachentscheidung): Trennlinie an der Pos.-Spalte und zentrierte Produktspalte.
-- Geändert: `OfferPdfController`, `pdf/offer-document`, `pdf/offer-document-ohne`, `pdf/delivery-note`, `pdf/delivery-note-ohne`, `pdf/branch-withdrawal-delivery-note`. Tests: `tests/Feature/OfferPdfNetLabelAlignmentTest.php`; angepasst: `DeliveryNoteProductUnitQuantityTest`, `InvoiceProductUnitColumnTest`. Keine Migration.
+- Geändert: `OfferPdfController`, `pdf/offer-document`, `pdf/offer-document-ohne`, `pdf/delivery-note`, `pdf/delivery-note-ohne`, `pdf/branch-withdrawal-delivery-note`. Tests: `tests/Feature/OfferPdfNetLabelAlignmentTest.php`; angepasst: `DeliveryNoteProductUnitQuantityTest`, `InvoiceProductUnitColumnTest`, `DeliveryNoteBatchNumberTest`, `BranchWithdrawalDeliveryNoteNotesTest` (linksbündige Pos.-Überschrift). Keine Migration.
 
 ### Kunden – Adresszusatz (ERP17, 16.12.2026)
 

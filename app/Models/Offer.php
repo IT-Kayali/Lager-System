@@ -27,7 +27,7 @@ class Offer extends Model
 
     protected function casts(): array
     {
-        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime'];
+        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime', 'in_progress_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -38,6 +38,16 @@ class Offer extends Model
                     ?? $offer->freshTimestamp();
             } elseif ($offer->isDirty('status')) {
                 $offer->status_changed_at = $offer->freshTimestamp();
+            }
+
+            // ERP A: Bearbeitungsdatum bei jeder Übergabe an das Lager setzen;
+            // bei Rückgabe an den Verkauf (Status „Angebot“) wieder leeren.
+            if (! $offer->exists || $offer->isDirty('status')) {
+                if ($offer->status === self::STATUS_IN_PROGRESS) {
+                    $offer->in_progress_at = $offer->freshTimestamp();
+                } elseif ($offer->status === self::STATUS_OFFER) {
+                    $offer->in_progress_at = null;
+                }
             }
         });
 
