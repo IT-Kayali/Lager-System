@@ -24,9 +24,19 @@ beforeEach(function () {
     $this->uncategorized = Product::query()->create(['name' => 'Filterprodukt Ohne', 'unit' => 'piece', 'minimum_stock' => 0]);
 });
 
-function productNamesOnPage(\Illuminate\Testing\TestResponse $response): array
+/**
+ * Prüft anhand der ausgegebenen Liste, welche Testprodukte angezeigt werden.
+ * (Die Antwort wird von der CSP-Middleware umgewandelt; View-Daten stehen
+ * im Test daher nicht zur Verfügung.)
+ */
+function assertProductsShown(\Illuminate\Testing\TestResponse $response, array $shown, array $hidden): void
 {
-    return $response->viewData('products')->getCollection()->pluck('name')->sort()->values()->all();
+    foreach ($shown as $name) {
+        $response->assertSee($name);
+    }
+    foreach ($hidden as $name) {
+        $response->assertDontSee($name);
+    }
 }
 
 it('zeigt die Kategorieauswahl mit „Ohne Kategorie“ und Anzahl', function () {
@@ -42,22 +52,23 @@ it('zeigt die Kategorieauswahl mit „Ohne Kategorie“ und Anzahl', function ()
 it('findet nur Produkte ohne Kategorie', function () {
     $response = $this->actingAs($this->manager)->get(route('products.index', ['category' => 'none']))->assertOk();
 
-    expect(productNamesOnPage($response))->toBe(['Filterprodukt Ohne']);
+    assertProductsShown($response, ['Filterprodukt Ohne'], ['Filterprodukt Öl', 'Filterprodukt Flakon']);
     $response->assertSee('products-reset-btn', false);
 });
 
 it('filtert nach einer bestimmten Kategorie und kombiniert mit der Suche', function () {
     $response = $this->actingAs($this->manager)->get(route('products.index', ['category' => $this->oil->id]))->assertOk();
-    expect(productNamesOnPage($response))->toBe(['Filterprodukt Öl']);
+    assertProductsShown($response, ['Filterprodukt Öl'], ['Filterprodukt Ohne', 'Filterprodukt Flakon']);
 
-    $response = $this->get(route('products.index', ['category' => 'none', 'search' => 'Öl']))->assertOk();
-    expect(productNamesOnPage($response))->toBe([]);
+    $response = $this->get(route('products.index', ['category' => 'none', 'search' => 'Flakon']))->assertOk();
+    assertProductsShown($response, [], ['Filterprodukt Öl', 'Filterprodukt Ohne', 'Filterprodukt Flakon']);
 });
 
 it('ignoriert ungültige Kategoriewerte', function () {
     $response = $this->actingAs($this->manager)->get(route('products.index', ['category' => 'abc']))->assertOk();
 
-    expect(productNamesOnPage($response))->toBe(['Filterprodukt Flakon', 'Filterprodukt Ohne', 'Filterprodukt Öl']);
+    assertProductsShown($response, ['Filterprodukt Flakon', 'Filterprodukt Ohne', 'Filterprodukt Öl'], []);
+    $response->assertDontSee('products-reset-btn', false);
 });
 
 it('bietet den Filter auch in der Produktübersicht des Verkaufs an', function () {
@@ -65,16 +76,21 @@ it('bietet den Filter auch in der Produktübersicht des Verkaufs an', function (
         ->assertOk()
         ->assertSee('Ohne Kategorie (1)');
 
-    expect(productNamesOnPage($response))->toBe(['Filterprodukt Ohne']);
+    assertProductsShown($response, ['Filterprodukt Ohne'], ['Filterprodukt Öl', 'Filterprodukt Flakon']);
 });
 
 it('behält den Kategoriefilter beim Blättern', function () {
     foreach (range(1, 16) as $number) {
-        Product::query()->create(['name' => 'Ohne Kategorie '.str_pad((string) $number, 2, '0', STR_PAD_LEFT), 'unit' => 'piece', 'minimum_stock' => 0]);
+        Product::query()->create(['name' => 'Seite Ohne '.str_pad((string) $number, 2, '0', STR_PAD_LEFT), 'unit' => 'piece', 'minimum_stock' => 0]);
     }
 
-    $response = $this->actingAs($this->manager)->get(route('products.index', ['category' => 'none']))->assertOk();
+    $this->actingAs($this->manager)->get(route('products.index', ['category' => 'none']))
+        ->assertOk()
+        ->assertSee('Ohne Kategorie (17)')
+        ->assertSee('category=none&amp;page=2', false);
 
-    expect($response->viewData('products')->total())->toBe(17)
-        ->and($response->viewData('products')->nextPageUrl())->toContain('category=none');
+    $this->get(route('products.index', ['category' => 'none', 'page' => 2]))
+        ->assertOk()
+        ->assertDontSee('Filterprodukt Öl')
+        ->assertDontSee('Filterprodukt Flakon');
 });
