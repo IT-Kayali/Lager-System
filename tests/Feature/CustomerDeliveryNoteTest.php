@@ -52,7 +52,7 @@ function captureDeliveryNoteHtml(User $user, string $url, bool $withLogo): array
     );
 
     $captured = '';
-    $pdf = Mockery::mock();
+    $pdf = Mockery::mock(\Barryvdh\DomPDF\PDF::class);
     $pdf->shouldReceive('setPaper')->andReturnSelf();
     $pdf->shouldReceive('stream')->andReturnUsing(
         fn (string $filename) => response('PDF', 200, ['Content-Disposition' => 'inline; filename="'.$filename.'"'])
