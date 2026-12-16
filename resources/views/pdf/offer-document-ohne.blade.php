@@ -108,19 +108,28 @@
         table.items th:nth-child(2),
         table.items td:nth-child(2) {
             width: 30mm;
-            text-align: right;
+            text-align: left;
         }
 
         table.items th:nth-child(3),
         table.items td:nth-child(3) {
             width: 34mm;
-            text-align: right;
+            text-align: left;
         }
 
         table.items th:nth-child(4),
         table.items td:nth-child(4) {
             width: 36mm;
-            text-align: right;
+            text-align: left;
+        }
+
+        table.items tr.empty-product-row td {
+            border-bottom: 0;
+        }
+
+        table.items tr.shipping-row td {
+            border-top: 1.3px solid #555;
+            font-weight: 700;
         }
 
         .summary {
@@ -219,18 +228,14 @@
         ? $documentAmounts['shipping_net']
         : $shippingGross;
 
-    if ($shippingGross > 0) {
-        $items->push((object) [
-            'description' => 'Versand',
-            'quantity' => 1,
-            'unit_price' => round($shippingNet, 2),
-            'line_total' => round($shippingNet, 2),
-        ]);
-    }
+    // ERP E: Versandkosten als eigene fette Zeile mit Linie nach den Produkten.
+    $hasShipping = $shippingGross > 0;
+    $shippingAmount = round((float) $shippingNet, 2);
+    $itemsTotal = round((float) $items->sum('line_total') + ($hasShipping ? $shippingAmount : 0.0), 2);
 
     $subtotal = $explicitVat
         ? $documentAmounts['net']
-        : round((float) $items->sum('line_total'), 2);
+        : $itemsTotal;
 
     $taxAmount = $explicitVat
         ? $documentAmounts['vat']
@@ -238,7 +243,11 @@
 
     $grandTotal = $explicitVat
         ? $documentAmounts['total']
-        : round((float) $items->sum('line_total'), 2);
+        : $itemsTotal;
+
+    // Platz für zwei Leerzeilen + Versandzeile auf der letzten Seite reservieren.
+    $pageItemsSource = $items;
+    $items = $items->concat(collect($hasShipping ? array_fill(0, 3, (object) ['layout_reserve' => true]) : []))->values();
 
     $firstPageLimit = 12;
     $normalPageLimit = 17;
@@ -259,8 +268,11 @@
         $chunks->push($remaining->values());
     }
 
+    $chunks = $chunks->map(fn ($chunk) => $chunk->reject(fn ($item) => isset($item->layout_reserve))->values());
+    $items = $pageItemsSource;
+
     // Zusätzlichen Platz für Netto- und MwSt.-Zeilen vorsehen.
-    if ($explicitVat && $taxRate > 0 && $chunks->last()->count() > 10) {
+    if ($explicitVat && $taxRate > 0 && $chunks->last()->count() + ($hasShipping ? 3 : 0) > 10) {
         $chunks->push(collect());
     }
 
@@ -312,6 +324,16 @@
                             <td>{{ number_format((float) $item->line_total, 2, ',', '.') }}€</td>
                         </tr>
                     @endforeach
+
+                    @if ($loop->last && $hasShipping)
+                        @foreach (range(1, 2) as $emptyRow)
+                            <tr class="empty-product-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                        @endforeach
+                        <tr class="shipping-row">
+                            <td class="shipping-label" colspan="3">Shipping costs</td>
+                            <td class="shipping-amount">{{ number_format($shippingAmount, 2, ',', '.') }}€</td>
+                        </tr>
+                    @endif
                 </tbody>
             </table>
 

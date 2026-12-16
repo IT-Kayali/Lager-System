@@ -157,7 +157,7 @@
         table.items th:nth-child(1),
         table.items td:nth-child(1) {
             width: 14mm;
-            text-align: center;
+            text-align: left;
         }
 
         table.items th:nth-child(2),
@@ -169,7 +169,7 @@
         table.items th:nth-child(3),
         table.items td:nth-child(3) {
             width: 58mm;
-            text-align: center;
+            text-align: left;
         }
 
         .batch-number {
@@ -337,9 +337,9 @@
                 <table class="items">
                     <thead>
                         <tr>
-                            <th style="width:8%;text-align:center">Pos.</th>
+                            <th style="width:8%;text-align:left">Pos.</th>
                             <th style="width:67%;text-align:left">Bezeichnung</th>
-                            <th style="width:25%;text-align:center">Menge</th>
+                            <th style="width:25%;text-align:left">Menge</th>
                         </tr>
                     </thead>
                     <tbody>
