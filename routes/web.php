@@ -4,6 +4,7 @@ use App\Http\Controllers\BatchController;
 use App\Http\Controllers\BatchExcelController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerExcelController;
+use App\Http\Controllers\CustomerProfileExportController;
 use App\Http\Controllers\CustomerGroupController;
 use App\Http\Controllers\CustomerWalletTransactionController;
 use App\Http\Controllers\DashboardController;
@@ -112,6 +113,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/customers', [CustomerController::class, 'store'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES . ',' . User::ROLE_CRM)->name('customers.store');
     Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES . ',' . User::ROLE_CRM)->name('customers.edit');
     Route::match(['put', 'patch'], '/customers/{customer}', [CustomerController::class, 'update'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES . ',' . User::ROLE_CRM)->name('customers.update');
+    Route::get('/customers/{customer}/export', [CustomerProfileExportController::class, 'show'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.export');
+    Route::get('/customers/{customer}/export/download', [CustomerProfileExportController::class, 'download'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.export.download');
     Route::get('/customers/{customer}', [CustomerController::class, 'show'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.show');
     Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.destroy');
     Route::get('/prices/excel/export', [PriceExcelController::class, 'export'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('prices.excel.export');

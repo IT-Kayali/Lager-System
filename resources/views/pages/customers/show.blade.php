@@ -42,6 +42,11 @@
             <i class="bi bi-plus-lg"></i>
             Neues Angebot
         </a>
+
+        <a href="{{ route('customers.export', $customer) }}" class="premium-btn">
+            <i class="bi bi-download"></i>
+            Exportieren
+        </a>
     </div>
 
     <div class="premium-grid customer-profile-grid">
