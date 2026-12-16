@@ -7,6 +7,7 @@ use App\Models\Offer;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\ReservationReleaseService;
+use App\Support\ActivityLogPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -54,6 +55,7 @@ class DashboardController extends Controller
         $latestActivities = Schema::hasTable('activity_logs')
             ? ActivityLog::query()->with('user')->latest()->limit(20)->get()
             : collect();
+        $latestActivities = app(ActivityLogPresenter::class)->present($latestActivities);
 
         $salesRanking = collect();
 
