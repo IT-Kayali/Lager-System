@@ -21,7 +21,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Preisimport trotz leerer Excel-Randformatierungen | [#165](https://github.com/IT-Kayali/Lager-System/pull/165) · `95caf32` | Installiert; Einlesen der zuvor abgelehnten Datei vom Betreiber bestätigt |
 | ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | [#170](https://github.com/IT-Kayali/Lager-System/pull/170) · gemergt | Installiert am 15.12.2026; einmalige Preiskorrektur produktiv ausgeführt, fehlerhafte automatische Guthabenbuchungen bereinigt |
 | ERP09: Firmenname und Kundenname trennen | [#171](https://github.com/IT-Kayali/Lager-System/pull/171), [#172](https://github.com/IT-Kayali/Lager-System/pull/172) · gemergt | Installiert am 15./16.12.2026; Kundensuche über Kundenname, Feld „Stadt allgemein“ entfernt |
-| ERP10: Kunden-Excel-Export und -Import | Branch `feature/kunden-excel-import-export` | Browser-Abnahme bestanden; GitHub-Prüfung läuft; keine Migration |
+| ERP10: Kunden-Excel-Export und -Import | [#173](https://github.com/IT-Kayali/Lager-System/pull/173) · gemergt | Installiert am 16.12.2026; keine Migration |
+| ERP11: Kundenauszug aus dem Kundenprofil (PDF/Excel) | Branch `feature/kunden-profil-export` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration; Lieferscheine folgen mit Kundenlieferschein (Punkt D) |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -280,6 +281,23 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Kunden – Kundenauszug aus dem Kundenprofil (ERP11)
+
+Im Kundenprofil öffnet **„Exportieren“** die Seite *Kundenauszug exportieren* (`/customers/{kunde}/export`).
+
+- **Inhalte (Mehrfachauswahl):** Kundendaten, Kundenguthaben (Saldo und Buchungen), Bestellverlauf mit Positionen.
+- **Bestellstatus (Mehrfachauswahl):** Angebot, In Bearbeitung, Abholbereit, Erledigt, Storniert, Reservierung abgelaufen.
+- **Zeitraum von/bis (optional):** gilt für Bestellungen (Bestelldatum) und Guthabenbuchungen; leer = gesamter Zeitraum.
+- **Vorschau** vor dem Download: Anzahl je Status im Zeitraum, ausgewählte Bestellungen, Summen Netto/MwSt./Gesamt, Guthaben (Saldo zu Beginn, Gutschriften, Belastungen, Saldo zum Ende, aktueller Saldo).
+- **PDF:** ein A4-Dokument „Kundenauszug“ – jede Bestellung als getrennter Block (Nummer, Datum, Status, Erledigt-/Storniert-Datum, Lieferart) mit Positionstabelle (Pos., Produkt, Menge, Einheit, Einzelpreis, Gesamt), Versandkosten, Netto/MwSt./Gesamt; danach Zusammenfassung und Guthaben-Historie. Tabellenköpfe wiederholen sich bei Seitenumbrüchen, Seitenzahlen im Fuß.
+- **Excel:** Blätter *Kundendaten*, *Bestellungen*, *Positionen*, *Guthaben* (nur gewählte Inhalte); Beträge als Zahlen, Texte als Text.
+- **Beträge:** ausschließlich gespeicherte Werte (`Offer::documentAmounts()`, `offer_items.line_total`, gespeicherte Guthabenbuchungen) – keine Neuberechnung mit aktuellen Preisen. Überhöhte automatische Guthabenbuchungen aus der Zeit vor der ERP07-Korrektur erscheinen so, wie sie gespeichert sind (Korrektur ist Teil von ERP12).
+- **Nicht exportiert:** Kundennotiz, interne Angebotsnotizen, Angebotsbemerkungen, Chargennummern, Mitarbeiternamen.
+- **Lieferscheine** sind bewusst noch nicht enthalten; sie folgen zusammen mit dem Kundenlieferschein ohne interne Informationen (Änderung D).
+- **Rechte:** Admin, Manager, Verkauf (`role:manager,sales`), serverseitig geprüft; CRM und Lager erhalten 403. Jeder Download wird als `customers.profile_export` protokolliert.
+- **Technik:** `App\Support\CustomerProfileExport`, `CustomerProfileExportController`, Views `pages/customers/export.blade.php` und `pdf/customer-export.blade.php`. Keine Migration. Nach dem Deployment `php artisan route:cache` ausführen.
+- **Tests:** `tests/Feature/CustomerProfileExportTest.php`.
 
 ### Kunden – Excel-Export und -Import (ERP10)
 
