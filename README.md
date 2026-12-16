@@ -33,7 +33,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP C: festes Lieferschein- und Rechnungsdatum (Übergabe an das Lager) | [#182](https://github.com/IT-Kayali/Lager-System/pull/182) · gemergt | Installiert am 16.12.2026; Datenkorrektur-Migration `2026_12_16_230000_correct_in_progress_at_to_sales_handoff` |
 | ERP D (Teil 1): Kundenlieferschein ohne interne Angaben | [#183](https://github.com/IT-Kayali/Lager-System/pull/183) · gemergt | Installiert am 16.12.2026; keine Migration |
 | ERP D (Teil 2): HelloCash-Rechnungsnummer im Angebotsformular (nur intern) | [#184](https://github.com/IT-Kayali/Lager-System/pull/184) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_240000_add_hellocash_invoice_number_to_offers_table` |
-| ERP G: Produktübersicht nach Kategorie filtern inkl. „Ohne Kategorie“ | Branch `feature/produkte-ohne-kategorie-filter` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
+| ERP G: Produktübersicht nach Kategorie filtern inkl. „Ohne Kategorie“ | [#185](https://github.com/IT-Kayali/Lager-System/pull/185) · gemergt | Installiert am 16.12.2026; keine Migration |
+| ERP H: Verfügbare Lagermenge im Excel-Produktexport (nur Anzeige), neue Spaltenreihenfolge und einheitliches Design | Branch `feature/excel-export-lagermenge` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -292,6 +293,14 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Excel-Produktexport mit verfügbarer Menge (ERP H, 16.12.2026)
+
+- Neue Spalte **„Verfügbare Menge (nur Anzeige)“** = Lagerbestand abzüglich Reservierungen (Angebote, Filialausgänge), identisch zur Produktliste (`Product::preloadStock`, gruppierte Abfragen). Fachentscheidung: kein Gesamtbestand im Export.
+- Nur Anzeige: Der Import liest die Spalte nicht – Lagermengen lassen sich über Excel weder erhöhen noch verringern (Hinweis auf der Import-Seite und als Zellkommentar).
+- Spaltenreihenfolge: name | manufacturer_designation | serial_number | Verfügbare Menge | unit | minimum_stock | supplier | description | _internal_id (ausgeblendet). Der Import arbeitet mit Spaltenüberschriften; ältere Exportdateien bleiben importierbar.
+- Einheitliches Design: gleiche Spaltenbreite, alles linksbündig, Texte als Text gespeichert (z. B. Namen „1“, führende Nullen), fette graue Kopfzeile, fixierte Kopfzeile, Filter inkl. ausgeblendeter ID (sortieren in Excel hält die Zuordnung).
+- Tests: `tests/Feature/ProductExcelStockColumnsTest.php`; angepasst: `ProductExcelSupplierExportTest`, `ProductExcelSynchronizationTest` (neue Spaltenpositionen). Keine Migration.
 
 ### Produkte ohne Kategorie finden (ERP G, 16.12.2026)
 

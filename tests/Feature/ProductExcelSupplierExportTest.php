@@ -83,23 +83,25 @@ it('exportiert Lieferanten aus den Stammdaten ohne product_code im Produktblatt'
         $productsSheet = $spreadsheet->getSheetByName('Produkte');
 
         expect($productsSheet)->not->toBeNull();
-        expect($productsSheet->rangeToArray('A1:G1')[0])->toBe([
+        // ERP H: Verfügbare Menge direkt vor der Einheit.
+        expect($productsSheet->rangeToArray('A1:H1')[0])->toBe([
             'name',
             'manufacturer_designation',
             'serial_number',
+            'Verfügbare Menge (nur Anzeige)',
             'unit',
-            'supplier',
             'minimum_stock',
+            'supplier',
             'description',
         ]);
 
-        expect($productsSheet->getCell('E2')->getValue())->toBe('Hauptlieferant GmbH')
-            ->and($productsSheet->getCell('E3')->getValue())->toBe('Freitextlieferant');
+        expect($productsSheet->getCell('G2')->getValue())->toBe('Hauptlieferant GmbH')
+            ->and($productsSheet->getCell('G3')->getValue())->toBe('Freitextlieferant');
 
         expect($spreadsheet->getSheetByName('Preisstaffeln'))->toBeNull();
-        expect($productsSheet->getCell('H1')->getValue())->toBe('_internal_id');
-        expect($productsSheet->getColumnDimension('H')->getVisible())->toBeFalse();
-        expect($productsSheet->getCell('H2')->getValue())->toBe($linkedProduct->id);
+        expect($productsSheet->getCell('I1')->getValue())->toBe('_internal_id');
+        expect($productsSheet->getColumnDimension('I')->getVisible())->toBeFalse();
+        expect($productsSheet->getCell('I2')->getValue())->toBe($linkedProduct->id);
         expect($spreadsheet->getSheetByName('__product_sync'))->not->toBeNull();
     } finally {
         $spreadsheet->disconnectWorksheets();

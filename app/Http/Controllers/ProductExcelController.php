@@ -9,13 +9,24 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProductExcelController extends Controller
 {
+    /**
+     * ERP H: Verfügbare Lagermenge im Export – nur zur Anzeige. Der Import liest
+     * diese Spalte nicht; Bestände ändern sich ausschließlich über Lagerbewegungen.
+     */
+    public const AVAILABLE_STOCK_HEADER = 'Verfügbare Menge (nur Anzeige)';
+
     public function export(): BinaryFileResponse
     {
         $products = Product::query()
@@ -24,53 +35,98 @@ class ProductExcelController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Bestände mit wenigen gruppierten Abfragen laden (gleiche Berechnung wie Produktliste).
+        Product::preloadStock($products);
+
         $spreadsheet = new Spreadsheet();
 
         $productsSheet = $spreadsheet->getActiveSheet();
         $productsSheet->setTitle('Produkte');
-        $productsSheet->fromArray([
-            [
-                'name',
-                'manufacturer_designation',
-                'serial_number',
-                'unit',
-                'supplier',
-                'minimum_stock',
-                'description',
-                '_internal_id',
-            ],
-        ]);
+        // ERP H: Spaltenreihenfolge – Menge direkt vor der Einheit. Der Import
+        // liest die Spalten anhand der Überschrift, die Reihenfolge ist frei.
+        $columns = [
+            'name' => fn (Product $product) => $product->name,
+            'manufacturer_designation' => fn (Product $product) => $product->manufacturer_designation,
+            'serial_number' => fn (Product $product) => $product->serial_number,
+            self::AVAILABLE_STOCK_HEADER => fn (Product $product) => (float) $product->available_stock,
+            'unit' => fn (Product $product) => $product->unit,
+            'minimum_stock' => fn (Product $product) => (float) $product->minimum_stock,
+            'supplier' => fn (Product $product) => $product->supplierRecord?->company_name ?: $product->supplier,
+            'description' => fn (Product $product) => $product->description,
+            '_internal_id' => fn (Product $product) => $product->id,
+        ];
+        $letters = [];
+        foreach (array_keys($columns) as $index => $header) {
+            $letters[$header] = Coordinate::stringFromColumnIndex($index + 1);
+        }
+
+        $productsSheet->fromArray([array_keys($columns)]);
 
         $row = 2;
 
         foreach ($products as $product) {
-            $productsSheet->fromArray([
-                [
-                    $product->name,
-                    $product->manufacturer_designation,
-                    $product->serial_number,
-                    $product->unit,
-                    $product->supplierRecord?->company_name ?: $product->supplier,
-                    (float) $product->minimum_stock,
-                    $product->description,
-                    $product->id,
-                ],
-            ], null, 'A' . $row);
+            foreach ($columns as $header => $value) {
+                $cellValue = $value($product);
+                $cell = $letters[$header] . $row;
+
+                // Texte immer als Text speichern (z. B. Namen „1“ oder Seriennummern
+                // mit führenden Nullen) – einheitlich linksbündig, nichts geht verloren.
+                if (is_string($cellValue)) {
+                    $productsSheet->setCellValueExplicit($cell, $cellValue, DataType::TYPE_STRING);
+                } else {
+                    $productsSheet->setCellValue($cell, $cellValue);
+                }
+            }
 
             $row++;
         }
 
+        $stockColumn = $letters[self::AVAILABLE_STOCK_HEADER];
+
         if ($row > 2) {
-            $productsSheet
-                ->getStyle('F2:F' . ($row - 1))
-                ->getNumberFormat()
-                ->setFormatCode('#,##0.00');
+            foreach ([$letters['minimum_stock'], $stockColumn] as $column) {
+                $productsSheet
+                    ->getStyle($column . '2:' . $column . ($row - 1))
+                    ->getNumberFormat()
+                    ->setFormatCode('#,##0.00');
+            }
         }
 
-        foreach (range('A', 'G') as $column) {
-            $productsSheet->getColumnDimension($column)->setAutoSize(true);
+        // ERP H: einheitliches Spaltendesign – gleiche Breite, linksbündig,
+        // fette Kopfzeile, fixierte Überschrift und Filter.
+        $lastRow = max(1, $row - 1);
+        $lastColumn = $letters['description'];
+        $usedRange = 'A1:' . $lastColumn . $lastRow;
+
+        $productsSheet->getStyle($usedRange)->getAlignment()
+            ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+            ->setVertical(Alignment::VERTICAL_CENTER);
+
+        $header = $productsSheet->getStyle('A1:' . $lastColumn . '1');
+        $header->getFont()->setBold(true);
+        $header->getAlignment()->setWrapText(true);
+        $header->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9D9D9');
+        $header->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN);
+
+        if ($lastRow > 1) {
+            $productsSheet->getStyle($stockColumn . '2:' . $stockColumn . $lastRow)
+                ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F2F2F2');
         }
-        $productsSheet->getColumnDimension('H')->setVisible(false);
+        $productsSheet->getComment($stockColumn . '1')->getText()->createText('Nur Anzeige: Lagerbestand abzüglich reservierter Mengen (wie in der Produktliste). Änderungen werden beim Import ignoriert; Bestände ändern sich nur über Lagerbewegungen.');
+
+        $productsSheet->getRowDimension(1)->setRowHeight(32);
+        $productsSheet->freezePane('A2');
+        // Filter/Sortierung schließt die ausgeblendete interne ID ein, damit sie
+        // beim Sortieren in Excel immer mit ihrer Zeile mitwandert.
+        $productsSheet->setAutoFilter('A1:' . $letters['_internal_id'] . $lastRow);
+
+        foreach ($letters as $header => $column) {
+            if ($header === '_internal_id') {
+                $productsSheet->getColumnDimension($column)->setVisible(false);
+            } else {
+                $productsSheet->getColumnDimension($column)->setWidth(24);
+            }
+        }
 
         // Der ausgeblendete Metadatenbereich enthält die ursprüngliche vollständige
         // Exportmenge. Nur so lassen sich bewusst entfernte Zeilen archivieren,

@@ -77,7 +77,7 @@ it('erkennt Umbenennung über die ausgeblendete interne ID und überschreibt lee
     $product->update(['description' => 'Vorhanden', 'minimum_stock' => 8]);
     $spreadsheet = erp03ExportWorkbook($this->actingAs(erp03Manager()));
     $spreadsheet->getSheetByName('Produkte')->setCellValue('A2', 'Neuname');
-    $spreadsheet->getSheetByName('Produkte')->setCellValue('G2', null);
+    $spreadsheet->getSheetByName('Produkte')->setCellValue('H2', null); // description (ERP H: neue Spaltenreihenfolge)
     $spreadsheet->getSheetByName('Produkte')->setCellValue('F2', 0);
     $upload = erp03WorkbookUpload($spreadsheet);
 

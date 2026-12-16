@@ -76,15 +76,16 @@
         </p>
 
         <h3>Blatt Produkte</h3>
-        <pre data-csp-style="s-25aefbb2">name | manufacturer_designation | serial_number | unit | supplier | minimum_stock | description</pre>
+        <pre data-csp-style="s-25aefbb2">name | manufacturer_designation | serial_number | Verfügbare Menge (nur Anzeige) | unit | minimum_stock | supplier | description</pre>
 
         <p class="premium-muted">
-            Erlaubte Werte für <strong>unit</strong>: gram, liter, piece.
+            Erlaubte Werte für <strong>unit</strong>: gram, liter, piece. Die Reihenfolge der Spalten ist beliebig, maßgeblich ist die Überschrift.
             Eine ausgeblendete interne ID ermöglicht das Umbenennen vorhandener Produkte.
             Ohne ID erfolgt die Zuordnung anhand des eindeutigen Produktnamens.
             Leere Zellen überschreiben bestehende Werte nicht; Mindestbestand 0 wird übernommen.
             Ältere Dateien mit product_code werden beim Aktualisieren weiterhin unterstützt.
             Ein zusätzliches Blatt Preisstaffeln wird ignoriert. Preise und Lagerbewegungen werden nicht importiert oder gelöscht.
+            Die Export-Spalte <strong>Verfügbare Menge</strong> dient nur zur Anzeige und wird beim Import ignoriert – Lagermengen lassen sich über Excel nicht ändern.
         </p>
     </section>
 
