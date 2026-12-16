@@ -56,6 +56,10 @@
         </div>
 
         <div class="erp-list-actions">
+            @if (auth()->user()?->hasRole([\App\Models\User::ROLE_MANAGER, \App\Models\User::ROLE_SALES]))
+                <a href="{{ route('customers.excel.export') }}" class="premium-btn"><i class="bi bi-download"></i> Excel exportieren</a>
+                <a href="{{ route('customers.excel.import.form') }}" class="premium-btn"><i class="bi bi-upload"></i> Excel importieren</a>
+            @endif
             <a href="{{ route('customers.create') }}" class="premium-btn gold"><i class="bi bi-plus-lg"></i> Kunde hinzufügen</a>
         </div>
     </section>
