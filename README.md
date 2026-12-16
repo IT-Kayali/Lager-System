@@ -29,7 +29,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Dashboard-Ladezeit: Lagerstatus gebündelt berechnen (Nebenbefund ERP14) | [#178](https://github.com/IT-Kayali/Lager-System/pull/178) · gemergt | Installiert am 16.12.2026; keine Migration |
 | ERP17: Adresszusatz im Kundenprofil, bei der Kundenanlage und in PDFs | [#179](https://github.com/IT-Kayali/Lager-System/pull/179) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_210000_add_address_addition_to_customers_table` |
 | ERP18/19 + E (Teil): „Netto“, Zahlen linksbündig, einheitliche Spaltenabstände, Versandkosten-Zeile in PDFs | [#180](https://github.com/IT-Kayali/Lager-System/pull/180) · gemergt | Installiert am 16.12.2026; keine Migration |
-| ERP A: „Bearbeitet“ (letzte Änderung) in den Angebotslisten | Branch `feature/angebot-bearbeitungsdatum` | Browser-Abnahme am 16.12.2026 bestanden; Migration `2026_12_16_220000_add_in_progress_at_to_offers_table` |
+| ERP A: „Bearbeitet“ (letzte Änderung) in den Angebotslisten | [#181](https://github.com/IT-Kayali/Lager-System/pull/181) · gemergt | Installiert am 16.12.2026; Migration `2026_12_16_220000_add_in_progress_at_to_offers_table` |
+| ERP C: festes Lieferschein- und Rechnungsdatum (Übergabe an das Lager) | Branch `fix/lagerlieferschein-festes-datum` | Browser-Abnahme am 16.12.2026 bestanden; Datenkorrektur-Migration `2026_12_16_230000_correct_in_progress_at_to_sales_handoff` |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -289,11 +290,19 @@ Kunde braucht Karton ohne Logo
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
 
+### Lagerlieferschein und Rechnung – festes Datum (ERP C, 16.12.2026)
+
+- **Fehler:** Lieferscheine (mit/ohne Logo) druckten `now()` – jeder Abruf, auch für alte erledigte Bestellungen, erhielt das Tagesdatum.
+- **Korrektur:** `Offer::deliveryNoteDate()` = Übergabe an das Lager (`in_progress_at`), ohne Übergabe das Erstellungsdatum. Verwendet im Lieferschein („Datum“/„Date“) und auf der **Rechnung** (mit Logo „Datum: TT.MM.JJJJ“, ohne Logo „Date: TT.MM.JJJJ“) statt „Gültig bis … Uhr“. Angebote zeigen weiterhin „Gültig bis“. Fachentscheidung: Rechnungsdatum = Lieferscheindatum.
+- `in_progress_at` wird nur bei der Übergabe aus dem Verkauf gesetzt (wenn leer); lagerinterne Rückschritte (Abholbereit → In Bearbeitung) ändern es nicht; Rückgabe an den Verkauf leert es, eine erneute Übergabe setzt das neue Datum. Das Erstellungsdatum wird nie verändert.
+- Datenkorrektur (Migration `2026_12_16_230000_correct_in_progress_at_to_sales_handoff`): `in_progress_at` = letzte Übergabe „Angebot → In Bearbeitung“ laut Aktivitätsprotokoll; 5 von 104 Werten korrigiert (AL00126, AL00127, AL00158, AL00160, AL00184). Backup vorher `lager-manual-20261216-213117-8db18746.sql.gz`, Ursprungswerte zusätzlich in `/home/lager/lager-backups/erpC-20261216/in_progress_at-vorher.json`.
+- Tests: `tests/Feature/DeliveryNoteFixedDateTest.php`.
+
 ### Angebote – „Bearbeitet“ und Übergabedatum an das Lager (ERP A, 16.12.2026)
 
 - Angebotsliste („Angebote & Rechnungen“) und Lagerliste zeigen unter dem Erstelldatum **„Bearbeitet: TT.MM.JJJJ HH:MM“** – Zeitpunkt der letzten Änderung am Angebot (`updated_at`: Bearbeiten, Statuswechsel durch Verkauf/Manager/Lager). Nur sichtbar, wenn das Angebot nach dem Erstellen geändert wurde. Interne Notizen zählen nicht als Änderung. Fachentscheidung: statt „in Bearbeitung seit“ das Datum der letzten Änderung.
 - `OfferController@update` ruft nach dem Neuaufbau der Positionen `touch()` auf, damit auch reine Positionsänderungen (gleiche Summe) den Zeitpunkt aktualisieren.
-- Neue Spalte `offers.in_progress_at` (Migration `2026_12_16_220000_add_in_progress_at_to_offers_table`): wird bei jeder Übergabe an das Lager (Status „In Bearbeitung“) gesetzt und bei Rückgabe an den Verkauf geleert (`Offer::saving`). Bestehende Angebote im Lagerablauf (104) wurden aus dem Aktivitätsprotokoll (letzte Übergabe) befüllt. Derzeit nicht angezeigt; Grundlage für ERP C (festes Lieferscheindatum).
+- Neue Spalte `offers.in_progress_at` (Migration `2026_12_16_220000_add_in_progress_at_to_offers_table`): wird bei jeder Übergabe an das Lager (Status „In Bearbeitung“) gesetzt und bei Rückgabe an den Verkauf geleert (`Offer::saving`). Bestehende Angebote im Lagerablauf (104) wurden aus dem Aktivitätsprotokoll (letzte Übergabe) befüllt. Grundlage für ERP C (festes Lieferschein- und Rechnungsdatum).
 - Backup vor der Migration: `lager-manual-20261216-211905-d8b8fea1.sql.gz`. Tests: `tests/Feature/OfferInProgressDateTest.php`.
 
 ### PDF – „Netto“, linksbündige Zahlen, Spaltenabstände, Versandkosten (ERP18, ERP19, ERP E teilweise, 16.12.2026)
