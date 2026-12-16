@@ -1,6 +1,6 @@
 <x-layouts.premium title="Dashboard" subtitle="Übersicht über Lager, Reservierungen, Angebote und Verkauf.">
 <x-slot name="head">
-    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}?v={{ filemtime(public_path('css/dashboard.css')) }}">
 </x-slot>
 <section class="dashboard-kpi-grid">
 @foreach ([['products.index','bi-box-seam','Inventar',$stats['products'],'Produkte'],['offers.index','bi-calendar-check','Reserviert',$stats['reservations'],'Aktive Reservierungen'],['offers.index','bi-receipt-cutoff','Vertrieb',$stats['offers'],'Angebote gesamt']] as $kpi)
@@ -8,9 +8,13 @@
 @endforeach
 </section>
 <section class="dashboard-main-grid">
-<div class="dashboard-panel"><div class="dashboard-panel-header"><div><h2>Verkaufsstatistik</h2><p>Auswertung erledigter Verkäufe nach verkaufter Menge.</p></div></div><div class="dashboard-ranking-grid">
-@foreach ([['Top 10 meistverkauft',$topSellingProducts],['Top 10 am wenigsten verkauft',$leastSellingProducts]] as $ranking)
-<div class="dashboard-ranking-block"><h3>{{ $ranking[0] }}</h3><div class="dashboard-ranking-list">@forelse($ranking[1] as $index=>$product)<a href="{{ route('products.show',$product->name) }}" class="dashboard-ranking-row"><span class="dashboard-rank">{{ $index+1 }}</span><span class="dashboard-product-name">{{ $product->name }}</span><strong>{{ number_format((float)$product->sold_quantity,2,',','.') }}</strong></a>@empty<div class="dashboard-empty">Noch keine Produkte vorhanden.</div>@endforelse</div></div>
+@php($rankingPrefix = $rankingLimit === null ? 'Alle Artikel –' : 'Top '.$rankingLimit)
+<div class="dashboard-panel"><div class="dashboard-panel-header"><div><h2>Verkaufsstatistik</h2><p>Auswertung erledigter Verkäufe nach verkaufter Menge · {{ $topSellingProducts->count() }} von {{ $rankingTotal }} Artikeln je Liste.</p></div>
+</div>
+<div class="dashboard-ranking-toolbar"><div class="dashboard-ranking-presets" role="group" aria-label="Anzahl der Artikel"><span class="dashboard-ranking-caption">Anzeigen</span>@foreach ([10, 25, 50, 100] as $preset)<a href="{{ route('dashboard', ['anzahl' => $preset]) }}" class="dashboard-ranking-chip {{ $rankingLimit === $preset ? 'active' : '' }}" @if($rankingLimit === $preset) aria-current="true" @endif>{{ $preset }}</a>@endforeach<a href="{{ route('dashboard', ['anzahl' => 'alle']) }}" class="dashboard-ranking-chip {{ $rankingLimit === null ? 'active' : '' }}" @if($rankingLimit === null) aria-current="true" @endif>Alle</a></div>
+<form method="GET" action="{{ route('dashboard') }}" class="dashboard-ranking-form"><label for="ranking_limit">Eigene Anzahl</label><input id="ranking_limit" name="anzahl" type="number" min="1" max="{{ \App\Http\Controllers\DashboardController::RANKING_MAX }}" step="1" inputmode="numeric" value="{{ $rankingLimit }}" placeholder="z. B. 30" required><button type="submit" class="dashboard-ranking-button"><i class="bi bi-check2"></i> Übernehmen</button></form></div><div class="dashboard-ranking-grid">
+@foreach ([[$rankingPrefix.' meistverkauft',$topSellingProducts],[$rankingPrefix.' am wenigsten verkauft',$leastSellingProducts]] as $ranking)
+<div class="dashboard-ranking-block"><h3>{{ $ranking[0] }}</h3><div class="dashboard-ranking-list">@forelse($ranking[1] as $index=>$product)<a href="{{ route('products.show',$product->name) }}" class="dashboard-ranking-row"><span class="dashboard-rank">{{ $index+1 }}</span><span class="dashboard-product-name">{{ $product->name }}</span><strong>{{ \App\Support\GermanNumber::quantity($product->sold_quantity) }}</strong></a>@empty<div class="dashboard-empty">Noch keine Produkte vorhanden.</div>@endforelse</div></div>
 @endforeach
 </div></div>
 <div class="dashboard-side-column">
