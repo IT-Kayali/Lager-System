@@ -5,7 +5,7 @@
     <div class="offer-preview-layout">
         <section class="premium-card offer-preview-main">
             <div class="premium-toolbar">
-                <div><h2 data-csp-style="s-90f6599a">{{ $offer->offer_number }}</h2><div class="premium-muted" data-csp-style="s-c38d12ec"><span>{{ $offer->customer?->company_name }}</span><span>·</span><x-customer-group-badge :group="$offer->customer?->group" /><span>·</span><span>{{ $offer->templateLabel() }}</span></div></div>
+                <div><h2 data-csp-style="s-90f6599a">{{ $offer->offer_number }}</h2><div class="premium-muted" data-csp-style="s-c38d12ec"><span>{{ $offer->customer?->company_name }}</span><span>·</span><x-customer-group-badge :group="$offer->customer?->group" /><span>·</span><span>{{ $offer->templateLabel() }}</span>@if (filled($offer->hellocash_invoice_number))<span>·</span><span title="Nur intern – wird nicht auf PDFs angezeigt">HelloCash-Rechnungsnr.: <strong>{{ $offer->hellocash_invoice_number }}</strong></span>@endif</div></div>
                 <div data-csp-style="s-09adedd2">
                     <a href="{{ route('offers.pdf', [$offer, 'offer']) }}" target="_blank" class="premium-btn gold"><i class="bi bi-file-earmark-pdf"></i> Angebot PDF</a>
                     <a href="{{ route('offers.pdf', [$offer, 'invoice']) }}" target="_blank" class="premium-btn"><i class="bi bi-receipt"></i> Rechnung PDF</a>
