@@ -203,13 +203,81 @@ class Product extends Model
         return $labels[$this->unit] ?? ($this->unit ?: '—');
     }
 
+    /** Vorab gebündelt geladene Bestandswerte (nur Anzeige, nie gespeichert). */
+    protected ?float $preloadedTotalStock = null;
+
+    protected ?float $preloadedReservedStock = null;
+
+    protected ?float $preloadedWarningPercentage = null;
+
+    /**
+     * Lädt Chargenbestand, Reservierungen und Warnschwelle für viele Produkte
+     * mit wenigen gruppierten Abfragen statt einzelner Abfragen je Produkt.
+     * Die Berechnung von available_stock und stock_status bleibt unverändert.
+     *
+     * @param  \Illuminate\Support\Collection<int, Product>|\Illuminate\Database\Eloquent\Collection<int, Product>  $products
+     */
+    public static function preloadStock($products): void
+    {
+        $ids = $products->pluck('id')->filter()->unique()->values()->all();
+
+        if ($ids === []) {
+            return;
+        }
+
+        $totals = DB::table('product_batches')
+            ->whereIn('product_id', $ids)
+            ->groupBy('product_id')
+            ->selectRaw('product_id, SUM(quantity) AS amount')
+            ->pluck('amount', 'product_id');
+
+        $offerReserved = collect();
+        if (Schema::hasTable('offers') && Schema::hasTable('offer_items')) {
+            $offerReserved = DB::table('offer_items')
+                ->join('offers', 'offers.id', '=', 'offer_items.offer_id')
+                ->whereIn('offer_items.product_id', $ids)
+                ->whereIn('offers.status', Offer::RESERVING_STATUSES)
+                ->groupBy('offer_items.product_id')
+                ->selectRaw('offer_items.product_id AS product_id, SUM(offer_items.quantity) AS amount')
+                ->pluck('amount', 'product_id');
+        }
+
+        $branchReserved = collect();
+        if (Schema::hasTable('branch_withdrawals') && Schema::hasTable('branch_withdrawal_items')) {
+            $branchReserved = DB::table('branch_withdrawal_items')
+                ->join('branch_withdrawals', 'branch_withdrawals.id', '=', 'branch_withdrawal_items.branch_withdrawal_id')
+                ->whereIn('branch_withdrawal_items.product_id', $ids)
+                ->whereIn('branch_withdrawals.status', BranchWithdrawal::RESERVING_STATUSES)
+                ->groupBy('branch_withdrawal_items.product_id')
+                ->selectRaw('branch_withdrawal_items.product_id AS product_id, SUM(branch_withdrawal_items.quantity) AS amount')
+                ->pluck('amount', 'product_id');
+        }
+
+        $percentage = ApplicationSetting::lowStockWarningPercentage();
+
+        foreach ($products as $product) {
+            $product->preloadedTotalStock = (float) ($totals[$product->id] ?? 0);
+            $product->preloadedReservedStock = (float) ($offerReserved[$product->id] ?? 0)
+                + (float) ($branchReserved[$product->id] ?? 0);
+            $product->preloadedWarningPercentage = $percentage;
+        }
+    }
+
     public function getTotalStockAttribute(): float
     {
+        if ($this->preloadedTotalStock !== null) {
+            return $this->preloadedTotalStock;
+        }
+
         return (float) $this->batches()->sum('quantity');
     }
 
     public function getReservedStockAttribute(): float
     {
+        if ($this->preloadedReservedStock !== null) {
+            return $this->preloadedReservedStock;
+        }
+
         $reserved = 0.0;
 
         if (Schema::hasTable('offers') && Schema::hasTable('offer_items')) {
@@ -249,7 +317,7 @@ class Product extends Model
             return 0.0;
         }
 
-        $percentage = ApplicationSetting::lowStockWarningPercentage();
+        $percentage = $this->preloadedWarningPercentage ?? ApplicationSetting::lowStockWarningPercentage();
 
         return $minimum + ($minimum * ($percentage / 100));
     }

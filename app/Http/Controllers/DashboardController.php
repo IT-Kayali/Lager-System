@@ -46,8 +46,11 @@ class DashboardController extends Controller
         $reservationReleaseService->releaseExpired();
 
         $products = Schema::hasTable('products') ? Product::query()->active()->get() : collect();
-        $criticalProducts = $products->filter(fn (Product $product) => $product->stock_status === 'critical')->count();
-        $lowProducts = $products->filter(fn (Product $product) => $product->stock_status === 'low')->count();
+        // Bestände gebündelt laden und den Status je Produkt nur einmal berechnen.
+        Product::preloadStock($products);
+        $stockStatusCounts = $products->countBy(fn (Product $product) => $product->stock_status);
+        $criticalProducts = (int) ($stockStatusCounts['critical'] ?? 0);
+        $lowProducts = (int) ($stockStatusCounts['low'] ?? 0);
 
         $stats = [
             'products' => $products->count(),
