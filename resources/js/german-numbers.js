@@ -34,7 +34,7 @@ function parseGermanNumber(value) {
     return nativeParseFloat(normalizeGermanNumber(String(value ?? '')));
 }
 
-function formatGermanNumber(value, maximumFractionDigits = 2, minimumFractionDigits = 2) {
+function formatGermanNumber(value, maximumFractionDigits = 2, minimumFractionDigits = 2, useGrouping = true) {
     const parsed = parseGermanNumber(value);
 
     if (!Number.isFinite(parsed)) {
@@ -44,7 +44,7 @@ function formatGermanNumber(value, maximumFractionDigits = 2, minimumFractionDig
     return new Intl.NumberFormat('de-DE', {
         minimumFractionDigits,
         maximumFractionDigits,
-        useGrouping: true,
+        useGrouping,
     }).format(parsed);
 }
 
@@ -69,6 +69,18 @@ function isQuantityField(input) {
     return name === 'quantity'
         || name.endsWith('[quantity]')
         || input.dataset.name === 'quantity';
+}
+
+/**
+ * ERP I: Mengen in den Angebotspositionen ohne erzwungene Nachkommastellen
+ * („1000“ statt „1.000,00“). Echte Nachkommastellen (bis 3) bleiben erhalten,
+ * es wird nicht gerundet. Ohne Tausenderpunkt, weil „1.000“ ohne Komma
+ * als 1 gelesen würde.
+ */
+function isOfferItemQuantityField(input) {
+    return isQuantityField(input)
+        && typeof input.closest === 'function'
+        && input.closest('#offer-items') !== null;
 }
 
 function isPriceField(input) {
@@ -97,6 +109,11 @@ function enhanceDecimalField(input) {
         if (input.value.trim() !== '') {
             const isPrice = isPriceField(input);
             const maximumFractionDigits = isPrice ? 5 : (isQuantityField(input) ? 3 : 2);
+
+            if (isOfferItemQuantityField(input)) {
+                input.value = formatGermanNumber(input.value, 3, 0, false);
+                return;
+            }
 
             input.value = formatGermanNumber(
                 input.value,

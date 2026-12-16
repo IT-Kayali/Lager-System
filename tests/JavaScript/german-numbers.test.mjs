@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 class FakeInput {
-    constructor(name, value, type = 'text') {
+    constructor(name, value, type = 'text', container = null) {
         this.name = name;
         this.value = value;
         this.type = type;
+        this.container = container;
         this.dataset = {};
         this.listeners = new Map();
+    }
+
+    closest(selector) {
+        return this.container === selector ? {} : null;
     }
 
     getAttribute(attribute) {
@@ -30,7 +35,13 @@ const manualPrice = new FakeInput('rules[0][price]', '3,12345');
 const quantity = new FakeInput('quantity', '12,345');
 const amount = new FakeInput('amount', '12,34');
 const hidden = new FakeInput('prices[45]', '8,12345', 'hidden');
-const inputs = [tier, wholeTier, verySmallTier, manualPrice, quantity, amount, hidden];
+// ERP I: Mengen in den Angebotspositionen (#offer-items) ohne erzwungene Nachkommastellen.
+const offerQuantity = new FakeInput('items[0][quantity]', '1000.000', 'number', '#offer-items');
+const offerFraction = new FakeInput('items[1][quantity]', '12,5', 'number', '#offer-items');
+const offerTemplateQuantity = new FakeInput(null, '1.000,00', 'number', '#offer-items');
+offerTemplateQuantity.dataset.name = 'quantity';
+const branchQuantity = new FakeInput('items[0][quantity]', '1000', 'number', '#branch-items');
+const inputs = [tier, wholeTier, verySmallTier, manualPrice, quantity, amount, hidden, offerQuantity, offerFraction, offerTemplateQuantity, branchQuantity];
 const documentListeners = new Map();
 let selectedFields = '';
 
@@ -84,4 +95,27 @@ test('preserves five decimals after blur, change and repeated initialization', (
     documentListeners.get('livewire:navigated')?.();
     assert.equal(tier.value, '3,00009');
     assert.equal(tier.listeners.size, listeners);
+});
+
+test('formats offer item quantities without forced decimals and without thousands dot', () => {
+    assert.equal(offerQuantity.value, '1000');
+    assert.equal(offerFraction.value, '12,5');
+    assert.equal(offerTemplateQuantity.value, '1000');
+    assert.equal(offerQuantity.type, 'text');
+
+    offerQuantity.value = '2.530,25';
+    offerQuantity.dispatch('blur');
+    assert.equal(offerQuantity.value, '2530,25');
+
+    offerQuantity.value = '1500,000';
+    offerQuantity.dispatch('blur');
+    assert.equal(offerQuantity.value, '1500');
+
+    offerQuantity.value = '0,125';
+    offerQuantity.dispatch('blur');
+    assert.equal(offerQuantity.value, '0,125');
+});
+
+test('keeps the existing two-decimal quantity format outside offer items', () => {
+    assert.equal(branchQuantity.value, '1.000,00');
 });
