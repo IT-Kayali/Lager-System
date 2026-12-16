@@ -3,6 +3,7 @@
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\BatchExcelController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerExcelController;
 use App\Http\Controllers\CustomerGroupController;
 use App\Http\Controllers\CustomerWalletTransactionController;
 use App\Http\Controllers\DashboardController;
@@ -102,6 +103,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::resource('suppliers', SupplierController::class)->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_WAREHOUSE);
     Route::post('customers/{customer}/wallet-transactions', [CustomerWalletTransactionController::class, 'store'])->name('customers.wallet-transactions.store')->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES);
+    Route::get('/customers/excel/export', [CustomerExcelController::class, 'export'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.excel.export');
+    Route::get('/customers/excel/import', [CustomerExcelController::class, 'importForm'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.excel.import.form');
+    Route::post('/customers/excel/import', [CustomerExcelController::class, 'import'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.excel.import');
+    Route::post('/customers/excel/import/confirm', [CustomerExcelController::class, 'confirm'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES)->name('customers.excel.import.confirm');
     Route::get('/customers', [CustomerController::class, 'index'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES . ',' . User::ROLE_CRM)->name('customers.index');
     Route::get('/customers/create', [CustomerController::class, 'create'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES . ',' . User::ROLE_CRM)->name('customers.create');
     Route::post('/customers', [CustomerController::class, 'store'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_SALES . ',' . User::ROLE_CRM)->name('customers.store');

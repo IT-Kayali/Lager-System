@@ -20,7 +20,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Eigene Passwortänderung unter strenger CSP | [#164](https://github.com/IT-Kayali/Lager-System/pull/164) · `d4d6ef1` | Installiert; erfolgreiche Passwortänderung vom Betreiber bestätigt |
 | Preisimport trotz leerer Excel-Randformatierungen | [#165](https://github.com/IT-Kayali/Lager-System/pull/165) · `95caf32` | Installiert; Einlesen der zuvor abgelehnten Datei vom Betreiber bestätigt |
 | ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | [#170](https://github.com/IT-Kayali/Lager-System/pull/170) · gemergt | Installiert am 15.12.2026; einmalige Preiskorrektur produktiv ausgeführt, fehlerhafte automatische Guthabenbuchungen bereinigt |
-| ERP09: Firmenname und Kundenname trennen | Branch `feature/kunden-firmenname-kundenname-trennen` (PR ausstehend) | In Browser-Abnahme; Migration (additiv, bestehende Daten unverändert) am 15.12.2026 produktiv ausgeführt |
+| ERP09: Firmenname und Kundenname trennen | [#171](https://github.com/IT-Kayali/Lager-System/pull/171), [#172](https://github.com/IT-Kayali/Lager-System/pull/172) · gemergt | Installiert am 15./16.12.2026; Kundensuche über Kundenname, Feld „Stadt allgemein“ entfernt |
+| ERP10: Kunden-Excel-Export und -Import | Branch `feature/kunden-excel-import-export` | Browser-Abnahme bestanden; GitHub-Prüfung läuft; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -279,6 +280,22 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Kunden – Excel-Export und -Import (ERP10)
+
+- Kundenliste → **Excel exportieren**: alle Kunden mit Stammdaten im Blatt `Kunden` (Kundennummer, Firmenname, Kundenname, Kundengruppe, E-Mail, Ländervorwahl, Telefon, USt-Nummer, Rechnungs- und Lieferadresse, Lieferschein-Hinweis, Notiz). Alle Zellen werden als Text geschrieben; führende Nullen bei PLZ/Telefon bleiben erhalten und Zellinhalte werden nicht als Formeln ausgewertet. Guthaben, Umsätze und Bestellungen sind nicht enthalten.
+- Kundenliste → **Excel importieren**: Vorschau ohne Speichern mit Aktion und geänderten Feldern pro Zeile; erst nach Bestätigung werden die ausgewählten Zeilen in einer Transaktion übernommen.
+  - Zeile **mit Kundennummer** → vorhandenen Kunden aktualisieren; unbekannte Kundennummern werden abgelehnt.
+  - Zeile **ohne Kundennummer** → neuen Kunden anlegen (Firmenname und Kundengruppe Pflicht, Kundennummer wird automatisch vergeben, Ländervorwahl Standard `+49|DE`).
+  - Leere Zellen überschreiben keine vorhandenen Werte; Werte löschen nur über „Kunde bearbeiten“.
+  - Lieferadresse wie im Formular: ohne abweichende Lieferadresse folgt sie der Rechnungsadresse.
+  - Kundengruppe per Name (Groß-/Kleinschreibung egal); Ländervorwahl als `+49|DE`, `DE` oder eindeutige Vorwahl.
+  - Firmennamen müssen weiterhin einen eindeutigen Link ergeben (auch innerhalb der Datei).
+  - Schutz vor Überschreiben: Ein ausgeblendetes Metadatenblatt speichert den Exportstand. Kunden, die seit dem Export geändert wurden, werden abgelehnt; vor dem Speichern wird zusätzlich gegen Änderungen seit der Vorschau geprüft.
+  - Kunden werden nie gelöscht.
+- Berechtigung: Manager/Admin und Verkauf (serverseitig über Routen-Middleware). CRM und Lager haben keinen Zugriff.
+- Export und Import werden im Aktivitätsprotokoll erfasst (`customers.excel_export`, `customers.excel_import`).
+- Komponenten: `app/Support/CustomerExcelImportPlan.php`, `app/Http/Controllers/CustomerExcelController.php`, `resources/views/pages/customers/excel-import.blade.php`. Tests: `tests/Feature/CustomerExcelImportExportTest.php`.
 
 ### Kundenname getrennt vom Firmennamen (ERP09)
 
