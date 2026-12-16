@@ -28,6 +28,16 @@
                     </select>
                 </div>
 
+                <div class="products-search-filter">
+                    <select name="category" class="premium-input products-search-select erp-list-select" aria-label="Nach Kategorie filtern">
+                        <option value="" @selected(($category ?? '') === '')>Alle Kategorien</option>
+                        <option value="none" @selected(($category ?? '') === 'none')>Ohne Kategorie ({{ $uncategorizedCount ?? 0 }})</option>
+                        @foreach ($categories ?? [] as $categoryOption)
+                            <option value="{{ $categoryOption->id }}" @selected(($category ?? '') === $categoryOption->id)>{{ $categoryOption->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <label class="products-exact-search erp-list-exact">
                     <input type="checkbox" name="exact" value="1" @checked($exact ?? false)>
                     <span>Exakter Wert</span>
@@ -38,7 +48,7 @@
                     Suchen
                 </button>
 
-                @if (! empty($search) || ($searchField ?? 'all') !== 'all' || ($exact ?? false))
+                @if (! empty($search) || ($searchField ?? 'all') !== 'all' || ($exact ?? false) || ($category ?? '') !== '')
                     <a href="{{ route($productIndexRoute) }}" class="premium-btn products-reset-btn">
                         <i class="bi bi-x-lg"></i>
                         Zurücksetzen
