@@ -46,7 +46,12 @@ class ProductController extends Controller
             ->paginate(self::PAGE_SIZE)
             ->withQueryString();
 
-        return view('pages.products.index', compact('products', 'search', 'searchField', 'exact', 'productListQuery'));
+        // ERP G: Kategorie-Filter inkl. „Ohne Kategorie“, um nicht kategorisierte Produkte zu finden.
+        $category = $productListQuery['category'] ?? '';
+        $categories = ProductCategory::query()->orderByRaw('LOWER(name) ASC')->orderBy('id')->get(['id', 'name']);
+        $uncategorizedCount = Product::query()->active()->doesntHave('categories')->count();
+
+        return view('pages.products.index', compact('products', 'search', 'searchField', 'exact', 'productListQuery', 'category', 'categories', 'uncategorizedCount'));
     }
 
     /**
@@ -69,6 +74,14 @@ class ProductController extends Controller
         if (($query['sort'] ?? null) === 'name') {
             $context['sort'] = 'name';
         }
+        if (($query['category'] ?? null) === 'none') {
+            $context['category'] = 'none';
+        } elseif (isset($query['category']) && is_scalar($query['category'])) {
+            $categoryId = filter_var($query['category'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($categoryId !== false) {
+                $context['category'] = $categoryId;
+            }
+        }
         if (isset($query['direction']) && is_string($query['direction']) && in_array(strtolower($query['direction']), ['asc', 'desc'], true)) {
             $context['direction'] = strtolower($query['direction']);
         }
@@ -85,9 +98,12 @@ class ProductController extends Controller
         $search = $context['search'] ?? '';
         $searchField = $context['search_field'] ?? 'all';
         $exact = ($context['exact'] ?? 0) === 1;
+        $category = $context['category'] ?? null;
 
         return Product::query()
             ->active()
+            ->when($category === 'none', fn ($query) => $query->doesntHave('categories'))
+            ->when(is_int($category), fn ($query) => $query->whereHas('categories', fn ($categoryQuery) => $categoryQuery->where('product_categories.id', $category)))
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
