@@ -72,7 +72,7 @@ it('prints the newest consumed FIFO batch on both customer delivery templates an
         ])->render();
 
         expect($html)
-            ->toContain('<th style="width:8%;text-align:center">Pos.</th>')
+            ->toContain('<th style="width:8%;text-align:left">Pos.</th>')
             ->toContain('<td>1</td>')
             ->toContain('Batch: PDF-NEU')
             ->toContain('Versandhinweis bleibt erhalten.')
