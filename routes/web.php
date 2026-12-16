@@ -100,6 +100,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{offer}', [WarehouseOfferController::class, 'show'])->name('show');
         Route::put('/{offer}/status', [WarehouseOfferController::class, 'updateStatus'])->name('status');
         Route::get('/{offer}/lieferschein', [WarehouseOfferController::class, 'deliveryNote'])->name('delivery-note');
+        Route::get('/{offer}/kundenlieferschein', [WarehouseOfferController::class, 'customerDeliveryNote'])->name('customer-delivery-note');
     });
 
     Route::resource('suppliers', SupplierController::class)->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_WAREHOUSE);

@@ -122,6 +122,7 @@
                                 <div class="premium-actions">
                                     <a class="premium-icon-btn" href="{{ route('warehouse.offers.show', $offer) }}" title="Bestellung ansehen"><i class="bi bi-eye"></i></a>
                                     <a class="premium-icon-btn" href="{{ route('warehouse.offers.delivery-note', $offer) }}" target="_blank" title="Lieferschein öffnen"><i class="bi bi-truck"></i></a>
+                                    <a class="premium-icon-btn" href="{{ route('warehouse.offers.customer-delivery-note', $offer) }}" target="_blank" title="Kundenlieferschein öffnen (ohne interne Angaben)"><i class="bi bi-file-earmark-person"></i></a>
                                 </div>
                             </td>
                         </tr>

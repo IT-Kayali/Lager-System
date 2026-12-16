@@ -181,6 +181,10 @@
                                     <a class="premium-icon-btn" href="{{ route('offers.pdf', [$offer, 'delivery-note']) }}" target="_blank" title="Lieferschein PDF">
                                         <i class="bi bi-truck"></i>
                                     </a>
+
+                                    <a class="premium-icon-btn" href="{{ route('offers.pdf', [$offer, 'customer-delivery-note']) }}" target="_blank" title="Kundenlieferschein PDF (ohne interne Angaben)">
+                                        <i class="bi bi-file-earmark-person"></i>
+                                    </a>
                                 </div>
                             </td>
 
