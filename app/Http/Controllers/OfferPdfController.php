@@ -13,6 +13,16 @@ use InvalidArgumentException;
 
 class OfferPdfController extends Controller
 {
+    /**
+     * Spalten der Positionstabelle: Pos., Produkt, Menge, Einheit, Preis, Summe.
+     * ERP19: Zahlen (Menge, Einzelpreis, Summe) linksbündig.
+     * ERP E: einheitliche Abstände – alle Spalten linksbündig, Menge/Einheit/
+     * Preis/Summe gleich breit.
+     */
+    private const UNIT_TABLE_WIDTHS = [8, 32, 15, 15, 15, 15];
+
+    private const UNIT_TABLE_ALIGNMENTS = ['left', 'left', 'left', 'left', 'left', 'left'];
+
     public function stream(Offer $offer, string $type): Response
     {
         $documentLabels = ['offer' => 'Angebot', 'invoice' => 'Rechnung', 'delivery-note' => 'Lieferschein'];
@@ -181,10 +191,6 @@ class OfferPdfController extends Controller
     {
         $unitLocale = $isNoLogoPdfTemplate ? 'en' : 'de';
         $units = $offer->items->values()->map(fn ($item): string => $item->product?->unitLabel($unitLocale) ?? '—')->all();
-        $hasShippingRow = (($offer->shipping_method ?? null) === 'Lieferung' && (float) ($offer->shipping_price_gross ?? 0) > 0);
-        if ($hasShippingRow) {
-            $units[] = '—';
-        }
 
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $previousLibxmlState = libxml_use_internal_errors(true);
@@ -234,8 +240,8 @@ class OfferPdfController extends Controller
 
             // DomPDF's fixed-layout table uses the first row's widths.
             // Explicit header widths avoid reliance on positional selectors.
-            $widths = [8, 32, 14, 14, 16, 16];
-            $alignments = ['center', 'left', 'center', 'center', 'right', 'right'];
+            $widths = self::UNIT_TABLE_WIDTHS;
+            $alignments = self::UNIT_TABLE_ALIGNMENTS;
             $columns = [$positionHeader, $headerNodes[0], $headerNodes[1], $unitHeader, $headerNodes[2], $headerNodes[3]];
             foreach ($columns as $index => $column) {
                 $column->setAttribute('style', 'width: '.$widths[$index].'%; text-align: '.$alignments[$index].';');
@@ -247,21 +253,27 @@ class OfferPdfController extends Controller
             }
 
             foreach ($rows as $row) {
+                $rowClasses = ' ' . preg_replace('/\s+/', ' ', trim($row->getAttribute('class'))) . ' ';
+
+                // ERP E: Versandzeile (Bezeichnung über Pos. bis Preis, Betrag in Summe).
+                if (str_contains($rowClasses, ' shipping-row ')) {
+                    $labelCell = $xpath->query('./td[1]', $row)?->item(0);
+                    if ($labelCell instanceof \DOMElement) {
+                        $labelCell->setAttribute('colspan', '5');
+                    }
+                    continue;
+                }
+
                 $cells = $xpath->query('./td', $row);
                 if ($cells === false || $cells->length !== 4) {
                     continue;
                 }
                 $cells = iterator_to_array($cells);
 
-                $rowClasses = ' ' . preg_replace('/\s+/', ' ', trim($row->getAttribute('class'))) . ' ';
                 $isEmptyRow = str_contains($rowClasses, ' empty-product-row ');
-                $isShippingRow = ! $isEmptyRow && $hasShippingRow && $unitIndex >= $productRowCount;
                 $unit = $isEmptyRow ? "\u{00A0}" : ($units[$unitIndex] ?? '—');
                 $position = ! $isEmptyRow && $unitIndex < $productRowCount ? (string) ($unitIndex + 1) : "\u{00A0}";
 
-                if ($isShippingRow) {
-                    $cells[1]->textContent = '—';
-                }
                 if (! $isEmptyRow) {
                     $unitIndex++;
                 }
@@ -295,15 +307,17 @@ class OfferPdfController extends Controller
     private function documentPositionColumnCss(bool $withoutLogo): string
     {
         $table = $withoutLogo ? 'table.items.document-unit-table' : '.items-table.document-unit-table';
-        $widths = [8, 32, 14, 14, 16, 16];
-        $alignments = ['center', 'left', 'center', 'center', 'right', 'right'];
-        $css = $table . ' th, ' . $table . ' td { overflow-wrap: break-word; word-wrap: break-word; }' . "\n";
+        $widths = self::UNIT_TABLE_WIDTHS;
+        $alignments = self::UNIT_TABLE_ALIGNMENTS;
+        $css = $table . ' th, ' . $table . ' td { overflow-wrap: break-word; word-wrap: break-word; padding-right: 2mm; }' . "\n";
 
         foreach ($widths as $index => $width) {
             $column = $index + 1;
             $alignment = $alignments[$index];
             $css .= "{$table} th:nth-child({$column}), {$table} td:nth-child({$column}) { width: {$width}% !important; text-align: {$alignment} !important; }\n";
         }
+
+        $css .= "{$table} tr.shipping-row td.shipping-label { width: auto !important; }\n";
 
         return $css;
     }

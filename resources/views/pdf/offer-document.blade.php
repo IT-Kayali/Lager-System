@@ -208,19 +208,26 @@
         .items-table th:nth-child(2),
         .items-table td:nth-child(2) {
             width: 26mm;
-            text-align: center;
+            text-align: left;
         }
 
         .items-table th:nth-child(3),
         .items-table td:nth-child(3) {
             width: 26mm;
-            text-align: right;
+            text-align: left;
         }
 
         .items-table th:nth-child(4),
         .items-table td:nth-child(4) {
             width: 26mm;
-            text-align: right;
+            text-align: left;
+        }
+
+        .items-table tr.shipping-row td {
+            border-top: 1.3px solid #555555;
+            font-weight: 700;
+            padding-top: 2.4mm;
+            padding-bottom: 1mm;
         }
 
         .empty-product-row td {
@@ -471,19 +478,14 @@
         ];
     });
 
-    if ($shippingNet > 0) {
-        $items->push((object) [
-            'product_name' => 'Versand',
-            'description' => 'Versand',
-            'quantity' => 1,
-            'unit_price' => $shippingNet,
-            'line_total' => $shippingNet,
-        ]);
-    }
+    // ERP E: Versandkosten nicht mehr als Positionszeile, sondern als eigene
+    // fette Zeile mit Linie nach den Produkten (Betrag unverändert netto).
+    $hasShipping = $shippingNet > 0;
+    $shippingLabel = $isLogoTemplate ? 'Versandkosten' : 'Shipping costs';
 
     $subtotal = $explicitVat
         ? $documentAmounts['net']
-        : (float) $items->sum('line_total');
+        : (float) $items->sum('line_total') + ($hasShipping ? (float) $shippingNet : 0.0);
 
     $taxAmount = $explicitVat
         ? $documentAmounts['vat']
@@ -501,7 +503,7 @@
     $priceLabel = $isLogoTemplate ? 'Preis' : 'Price';
     $sumLabel = $isLogoTemplate ? 'Summe' : 'Sum';
 
-    $subtotalLabel = $isLogoTemplate ? 'Zwischensumme' : 'NET:';
+    $subtotalLabel = $isLogoTemplate ? 'Netto' : 'NET:';
     $taxLabel = $isLogoTemplate ? 'MwSt. (' . $taxRateLabel . '%)' : 'VAT (' . $taxRateLabel . ' %):';
     $totalLabel = $isLogoTemplate ? 'Total' : 'TOTAL:';
 
@@ -531,6 +533,11 @@
 
     $normalPageProductOnlyLimit = 24;
     $normalPageWithSummaryLimit = 14;
+
+    // Die Versandzeile belegt wie bisher die frühere „Versand“-Position einen
+    // Platz auf der letzten Seite (Platzhalter wird nach der Aufteilung entfernt).
+    $pageItemsSource = $items;
+    $items = $items->concat(collect($hasShipping ? [(object) ['layout_reserve' => true]] : []))->values();
 
     $chunks = collect();
     $totalItems = $items->count();
@@ -573,6 +580,9 @@
             }
         }
     }
+
+    $chunks = $chunks->map(fn ($chunk) => $chunk->reject(fn ($item) => isset($item->layout_reserve))->values());
+    $items = $pageItemsSource;
 
 
     // BILLING_ADDRESS_PDF_START
@@ -689,7 +699,7 @@
             @endif
 
             <div class="content-area {{ $pageItems->count() === 0 ? 'summary-only' : ($isFirstPage ? '' : 'continuation') }}">
-                @if ($pageItems->count() > 0)
+                @if ($pageItems->count() > 0 || ($isLastPage && $hasShipping))
                     <table class="items-table">
                         <thead>
                             <tr>
@@ -711,12 +721,21 @@
                             @endforeach
 
                             @if ($isLastPage)
-                                <tr class="empty-product-row">
-                                    <td>&nbsp;</td>
-                                    <td>&nbsp;</td>
-                                    <td>&nbsp;</td>
-                                    <td>&nbsp;</td>
-                                </tr>
+                                @foreach (range(1, $hasShipping ? 2 : 1) as $emptyRow)
+                                    <tr class="empty-product-row">
+                                        <td>&nbsp;</td>
+                                        <td>&nbsp;</td>
+                                        <td>&nbsp;</td>
+                                        <td>&nbsp;</td>
+                                    </tr>
+                                @endforeach
+
+                                @if ($hasShipping)
+                                    <tr class="shipping-row">
+                                        <td class="shipping-label" colspan="3">{{ $shippingLabel }}</td>
+                                        <td class="shipping-amount">{{ number_format((float) $shippingNet, 2, ',', '.') }}€</td>
+                                    </tr>
+                                @endif
                             @endif
                         </tbody>
                     </table>
@@ -782,7 +801,7 @@
             @endif
 
             <div class="no-logo-table-area {{ $pageItems->count() === 0 ? 'summary-only' : ($isFirstPage ? '' : 'continuation') }}">
-                @if ($pageItems->count() > 0)
+                @if ($pageItems->count() > 0 || ($isLastPage && $hasShipping))
                     <table class="items-table">
                         <thead>
                             <tr>
@@ -804,12 +823,21 @@
                             @endforeach
 
                             @if ($isLastPage)
-                                <tr class="empty-product-row">
-                                    <td>&nbsp;</td>
-                                    <td>&nbsp;</td>
-                                    <td>&nbsp;</td>
-                                    <td>&nbsp;</td>
-                                </tr>
+                                @foreach (range(1, $hasShipping ? 2 : 1) as $emptyRow)
+                                    <tr class="empty-product-row">
+                                        <td>&nbsp;</td>
+                                        <td>&nbsp;</td>
+                                        <td>&nbsp;</td>
+                                        <td>&nbsp;</td>
+                                    </tr>
+                                @endforeach
+
+                                @if ($hasShipping)
+                                    <tr class="shipping-row">
+                                        <td class="shipping-label" colspan="3">{{ $shippingLabel }}</td>
+                                        <td class="shipping-amount">{{ number_format((float) $shippingNet, 2, ',', '.') }}€</td>
+                                    </tr>
+                                @endif
                             @endif
                         </tbody>
                     </table>
