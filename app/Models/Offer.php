@@ -40,10 +40,12 @@ class Offer extends Model
                 $offer->status_changed_at = $offer->freshTimestamp();
             }
 
-            // ERP A: Bearbeitungsdatum bei jeder Übergabe an das Lager setzen;
-            // bei Rückgabe an den Verkauf (Status „Angebot“) wieder leeren.
+            // ERP A/C: Übergabedatum an das Lager (= festes Lieferscheindatum)
+            // bei der Übergabe aus dem Verkauf setzen; ein Zurücksetzen
+            // innerhalb des Lagers (z. B. Abholbereit → In Bearbeitung)
+            // ändert es nicht. Rückgabe an den Verkauf leert es wieder.
             if (! $offer->exists || $offer->isDirty('status')) {
-                if ($offer->status === self::STATUS_IN_PROGRESS) {
+                if ($offer->status === self::STATUS_IN_PROGRESS && $offer->in_progress_at === null) {
                     $offer->in_progress_at = $offer->freshTimestamp();
                 } elseif ($offer->status === self::STATUS_OFFER) {
                     $offer->in_progress_at = null;
@@ -56,6 +58,15 @@ class Offer extends Model
                 $offer->offer_number = static::nextOfferNumber();
             }
         });
+    }
+
+    /**
+     * ERP C: Festes Datum des Lagerlieferscheins – Beginn der Bearbeitung im
+     * Lager (Übergabe „In Bearbeitung“); ohne Übergabe das Erstellungsdatum.
+     */
+    public function deliveryNoteDate(): \Carbon\CarbonInterface
+    {
+        return ($this->in_progress_at ?? $this->created_at ?? $this->freshTimestamp())->copy();
     }
 
     public function scopeLatestStatusChange(

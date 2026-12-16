@@ -440,6 +440,10 @@
         array_unshift($customerAddressLines, trim((string) $offer->customer->billing_address_addition));
     }
 
+    // ERP C: Rechnungen zeigen nur das feste Datum (wie Lieferschein), keine Gültigkeit mit Uhrzeit.
+    $isInvoiceDocument = ($documentType ?? null) === 'invoice';
+    $invoiceDateText = $offer->deliveryNoteDate()->format('d.m.Y');
+
     $validUntil = $offer->reserved_until ?? $offer->valid_until ?? $offer->expires_at ?? null;
 
     try {
@@ -682,7 +686,7 @@
 
                 <div class="right-info">
                     <div class="offer-number">{{ $numberLabel }} {{ $offer->offer_number }}</div>
-                    <div class="offer-date">{{ $validUntilText ? 'Gültig bis: ' . $validUntilText : now()->format('d.m.Y') }}</div>
+                    <div class="offer-date">{{ $isInvoiceDocument ? 'Datum: ' . $invoiceDateText : ($validUntilText ? 'Gültig bis: ' . $validUntilText : now()->format('d.m.Y')) }}</div>
 
                     <div class="recipient">
                         <strong>{{ $offer->customer?->company_name }}</strong><br>
@@ -782,7 +786,9 @@
 
                 <div class="no-logo-meta">
                     <strong>{{ $numberLabel }}</strong> {{ $offer->offer_number }}<br>
-                    @if ($validUntilText)
+                    @if ($isInvoiceDocument)
+                        Date: {{ $invoiceDateText }}
+                    @elseif ($validUntilText)
                         Valid until: {{ $validUntilText }}
                     @else
                         {{ now()->format('d /m /Y - H:i') }}

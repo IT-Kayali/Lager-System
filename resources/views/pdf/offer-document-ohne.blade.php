@@ -291,7 +291,12 @@
 
                 <div class="meta">
                     <strong>{{ $numberLabel }}</strong> {{ $offer->offer_number }}<br>
-                    <strong>Valid until:</strong> {{ optional($offer->reserved_until)->format('d /m /Y - H:i') }}
+                    @if (($documentType ?? null) === 'invoice')
+                        {{-- ERP C: Rechnung nur mit festem Datum (wie Lieferschein) --}}
+                        <strong>Date:</strong> {{ $offer->deliveryNoteDate()->format('d.m.Y') }}
+                    @else
+                        <strong>Valid until:</strong> {{ optional($offer->reserved_until)->format('d /m /Y - H:i') }}
+                    @endif
                 </div>
 
                 <div class="customer">
