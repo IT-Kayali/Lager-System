@@ -19,6 +19,7 @@ class Customer extends Model
 
         'delivery_street',
         'delivery_house_number',
+        'delivery_address_addition',
         'delivery_postal_code',
         'delivery_city',
         'delivery_country',
@@ -26,6 +27,7 @@ class Customer extends Model
 
         'billing_street',
         'billing_house_number',
+        'billing_address_addition',
         'billing_postal_code',
         'billing_city',
         'billing_country',

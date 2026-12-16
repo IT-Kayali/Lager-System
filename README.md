@@ -26,7 +26,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP12: Rückerstattungen nach Preisänderungen, Guthaben nur noch manuell | [#175](https://github.com/IT-Kayali/Lager-System/pull/175) · gemergt | Installiert am 16.12.2026; 124 automatische Buchungen nach Freigabe gelöscht; keine Migration |
 | ERP13: Lesbare „Letzte Aktivitäten“ im Dashboard | [#176](https://github.com/IT-Kayali/Lager-System/pull/176) · gemergt | Installiert am 16.12.2026; keine Migration |
 | ERP14: Anzahl meist-/wenigstverkaufter Artikel frei wählbar | [#177](https://github.com/IT-Kayali/Lager-System/pull/177) · gemergt | Installiert am 16.12.2026; keine Migration |
-| Dashboard-Ladezeit: Lagerstatus gebündelt berechnen (Nebenbefund ERP14) | Branch `fix/dashboard-lagerstatus-performance` | Browser-Abnahme am 16.12.2026 bestanden; keine Migration |
+| Dashboard-Ladezeit: Lagerstatus gebündelt berechnen (Nebenbefund ERP14) | [#178](https://github.com/IT-Kayali/Lager-System/pull/178) · gemergt | Installiert am 16.12.2026; keine Migration |
+| ERP17: Adresszusatz im Kundenprofil, bei der Kundenanlage und in PDFs | Branch `feature/kunden-adresszusatz` | Browser-Abnahme am 16.12.2026 bestanden; Migration `2026_12_16_210000_add_address_addition_to_customers_table` |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -285,6 +286,16 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Kunden – Adresszusatz (ERP17, 16.12.2026)
+
+- Neue optionale Felder `billing_address_addition` und `delivery_address_addition` (max. 255 Zeichen) für c/o-Angaben, Apartmentnummern o. Ä. – Migration `2026_12_16_210000_add_address_addition_to_customers_table` (nur neue NULL-Spalten, Bestandsdaten unverändert).
+- Kundenanlage/-bearbeitung: Feld „Adresszusatz“ in Rechnungs- und abweichender Lieferadresse; ohne abweichende Lieferadresse wird der Rechnungszusatz wie die übrigen Adressfelder auch als Lieferzusatz gespeichert.
+- Kundenprofil und Lageransicht („Empfänger“) zeigen den Zusatz über der Straße.
+- PDF-Adressblock (DIN 5008): Firmenname, Kundenname, **Adresszusatz**, Straße, PLZ/Ort, Land. Angebot/Rechnung (mit und ohne Logo) nutzen den Rechnungszusatz, Lieferscheine (mit und ohne Logo) den Lieferzusatz (bei fehlender Lieferstraße den Rechnungszusatz). Ohne Zusatz keine zusätzliche Zeile.
+- Kundenauszug (ERP11) und Kunden-Excel-Export/-Import (ERP10) enthalten die Spalten „Rechnung Adresszusatz“ und „Lieferung Adresszusatz“; ältere Excel-Dateien ohne diese Spalten bleiben importierbar.
+- Einschränkung: PDFs lesen die Adresse wie bisher live aus dem Kundenprofil – ein neu eingetragener Zusatz erscheint auch beim erneuten Druck älterer Dokumente.
+- Backup vor der Migration: `lager-manual-20261216-204334-62d090cb.sql.gz`. Tests: `tests/Feature/CustomerAddressAdditionTest.php`.
 
 ### Dashboard – Ladezeit des Lagerstatus (Nebenbefund zu ERP14, 16.12.2026)
 

@@ -6,6 +6,7 @@
         : collect([
             $customer->delivery_street,
             $customer->delivery_house_number,
+            $customer->delivery_address_addition,
             $customer->delivery_postal_code,
             $customer->delivery_city,
             $customer->delivery_country,
@@ -13,6 +14,7 @@
             !== collect([
                 $customer->billing_street,
                 $customer->billing_house_number,
+                $customer->billing_address_addition,
                 $customer->billing_postal_code,
                 $customer->billing_city,
                 $customer->billing_country,
@@ -119,6 +121,12 @@
             @error('billing_house_number') <div class="premium-error">{{ $message }}</div> @enderror
         </div>
 
+        <div class="premium-form-field full">
+            <label for="billing_address_addition">Adresszusatz</label>
+            <input id="billing_address_addition" name="billing_address_addition" class="premium-input" maxlength="255" placeholder="z. B. c/o Name, Apartment 12, Hinterhaus" value="{{ old('billing_address_addition', $customer->billing_address_addition) }}">
+            @error('billing_address_addition') <div class="premium-error">{{ $message }}</div> @enderror
+        </div>
+
         <div class="premium-form-field">
             <label for="billing_postal_code">PLZ</label>
             <input id="billing_postal_code" name="billing_postal_code" class="premium-input" value="{{ old('billing_postal_code', $customer->billing_postal_code) }}">
@@ -170,6 +178,12 @@
             <label for="delivery_house_number">Hausnummer</label>
             <input id="delivery_house_number" name="delivery_house_number" class="premium-input" value="{{ old('delivery_house_number', $customer->delivery_house_number) }}">
             @error('delivery_house_number') <div class="premium-error">{{ $message }}</div> @enderror
+        </div>
+
+        <div class="premium-form-field full">
+            <label for="delivery_address_addition">Adresszusatz</label>
+            <input id="delivery_address_addition" name="delivery_address_addition" class="premium-input" maxlength="255" placeholder="z. B. c/o Name, Apartment 12, Hinterhaus" value="{{ old('delivery_address_addition', $customer->delivery_address_addition) }}">
+            @error('delivery_address_addition') <div class="premium-error">{{ $message }}</div> @enderror
         </div>
 
         <div class="premium-form-field">

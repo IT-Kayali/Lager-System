@@ -285,6 +285,7 @@ final class CustomerProfileExport
     private function address(Customer $customer, string $prefix): string
     {
         return collect([
+            trim((string) $customer->{$prefix.'_address_addition'}),
             trim($customer->{$prefix.'_street'}.' '.$customer->{$prefix.'_house_number'}),
             trim($customer->{$prefix.'_postal_code'}.' '.$customer->{$prefix.'_city'}),
             trim((string) $customer->{$prefix.'_country'}),

@@ -1,12 +1,14 @@
 <x-layouts.premium title="Kundenprofil" subtitle="Kundendaten, Guthaben und Bestellhistorie anzeigen.">
     @php
         $billingAddress = collect([
+            $customer->billing_address_addition,
             trim(($customer->billing_street ?? '') . ' ' . ($customer->billing_house_number ?? '')),
             trim(($customer->billing_postal_code ?? '') . ' ' . ($customer->billing_city ?? '')),
             $customer->billing_country,
         ])->filter();
 
         $deliveryAddress = collect([
+            $customer->delivery_address_addition,
             trim(($customer->delivery_street ?? '') . ' ' . ($customer->delivery_house_number ?? '')),
             trim(($customer->delivery_postal_code ?? '') . ' ' . ($customer->delivery_city ?? '')),
             $customer->delivery_country,
