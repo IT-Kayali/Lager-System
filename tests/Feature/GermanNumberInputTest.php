@@ -52,7 +52,8 @@ it('uses the central formatter for delivery note quantities', function () {
 
     foreach ([$german, $english, $branch] as $template) {
         expect($template)
-            ->toContain('GermanNumber::format($value)')
+            // ERP E: zentrales Mengenformat ohne überflüssige Nachkommastellen („1.000“).
+            ->toContain('GermanNumber::quantity($value)')
             ->not->toContain('number_format((float) $value, 3');
     }
 });
