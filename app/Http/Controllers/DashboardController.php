@@ -9,13 +9,21 @@ use App\Models\User;
 use App\Services\ReservationReleaseService;
 use App\Support\ActivityLogPresenter;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(ReservationReleaseService $reservationReleaseService): View|RedirectResponse
+    /** Standard-Anzahl und Obergrenze der Verkaufsranglisten (ERP14). */
+    public const RANKING_DEFAULT = 10;
+
+    public const RANKING_MAX = 1000;
+
+    public const RANKING_SESSION_KEY = 'dashboard.ranking_limit';
+
+    public function __invoke(Request $request, ReservationReleaseService $reservationReleaseService): View|RedirectResponse
     {
         $user = auth()->user();
 
@@ -76,6 +84,9 @@ class DashboardController extends Controller
                 ->get();
         }
 
+        $rankingLimit = $this->rankingLimit($request);
+        $rankingTotal = $salesRanking->count();
+
         $topSellingProducts = $salesRanking
             ->sort(function ($a, $b): int {
                 $quantityComparison = (float) $b->sold_quantity <=> (float) $a->sold_quantity;
@@ -85,7 +96,7 @@ class DashboardController extends Controller
 
                 return strcmp((string) $a->created_at, (string) $b->created_at);
             })
-            ->take(10)
+            ->when($rankingLimit !== null, fn ($ranking) => $ranking->take($rankingLimit))
             ->values();
 
         $leastSellingProducts = $salesRanking
@@ -97,14 +108,42 @@ class DashboardController extends Controller
 
                 return strcmp((string) $a->created_at, (string) $b->created_at);
             })
-            ->take(10)
+            ->when($rankingLimit !== null, fn ($ranking) => $ranking->take($rankingLimit))
             ->values();
 
         return view('dashboard', compact(
             'stats',
             'latestActivities',
             'topSellingProducts',
-            'leastSellingProducts'
+            'leastSellingProducts',
+            'rankingLimit',
+            'rankingTotal'
         ));
+    }
+
+    /**
+     * Anzahl der angezeigten meist-/wenigstverkauften Artikel: frei wählbar
+     * (1 bis RANKING_MAX) oder "alle" (null). Die Auswahl bleibt in der
+     * Sitzung erhalten; ungültige Werte werden ignoriert.
+     */
+    private function rankingLimit(Request $request): ?int
+    {
+        $requested = trim((string) $request->query('anzahl', ''));
+
+        if ($requested !== '') {
+            if (strtolower($requested) === 'alle') {
+                $request->session()->put(self::RANKING_SESSION_KEY, 'alle');
+            } elseif (ctype_digit($requested) && (int) $requested >= 1 && (int) $requested <= self::RANKING_MAX) {
+                $request->session()->put(self::RANKING_SESSION_KEY, (int) $requested);
+            }
+        }
+
+        $stored = $request->session()->get(self::RANKING_SESSION_KEY, self::RANKING_DEFAULT);
+
+        if ($stored === 'alle') {
+            return null;
+        }
+
+        return is_int($stored) && $stored >= 1 && $stored <= self::RANKING_MAX ? $stored : self::RANKING_DEFAULT;
     }
 }

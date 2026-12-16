@@ -13,6 +13,17 @@ final class GermanNumber
         return number_format((float) $value, $decimals, ',', '.');
     }
 
+    /**
+     * Menge im deutschen Format ohne überflüssige Nachkommastellen
+     * (z. B. 11450 → "11.450", 2.5 → "2,5"). Rundet nichts ab, zeigt bis zu 3 Stellen.
+     */
+    public static function quantity(int|float|string|null $value): string
+    {
+        $formatted = rtrim(rtrim(self::format($value, 3), '0'), ',');
+
+        return $formatted === '-0' ? '0' : $formatted;
+    }
+
     public static function input(int|float|string|null $value, int $decimals = 3): string
     {
         if ($value === null || $value === '') {
