@@ -269,7 +269,7 @@ Zusätzlich kann der Gesamtpreis einer einzelnen Angebotsposition manuell angepa
 - Kunden-Wallet / Buchungen
 - Umsatz- und Produktübersicht abgeschlossener Vorgänge
 - dauerhafter **Lieferschein-Hinweis** je Kunde
-- Erweiterte Suche nach Kundennummer, Kunde, E-Mail, Telefon, Stadt und USt-Nummer
+- Erweiterte Suche nach Kundennummer, Kunde (Firmenname und Kundenname), E-Mail, Telefon, Stadt (Rechnungs-/Lieferstadt) und USt-Nummer
 - Kundengruppenfilter und „Exakter Wert“
 
 Beispiel für einen dauerhaften Lieferschein-Hinweis:
@@ -286,7 +286,9 @@ Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden ange
 - Migration `2026_12_15_220000_add_contact_person_to_customers_table` ergänzt die neue, nullable Spalte. **Bestehende Kundendatensätze bleiben unverändert** – historisch kombinierte Namen (z. B. „Alowidat Parfümerie / Amjad Aloweidat") werden nicht automatisch aufgeteilt, da das Format uneinheitlich ist (von 55 Kunden enthalten 21 ein „/", 34 nicht). Eine Aufteilung erfolgt bei Bedarf manuell über „Kunde bearbeiten".
 - Der Kundenname wird, sofern gepflegt, in der Kundenliste, auf der Kundendetailseite sowie auf allen vier kundenbezogenen PDF-Dokumenten angezeigt: Angebot/Rechnung (mit und ohne Firmendaten) sowie Lieferschein (mit und ohne Firmendaten), jeweils in der Reihenfolge Firmenname → Kundenname → Adresse.
 - In drei der vier PDF-Vorlagen existierte der Anzeigecode (`contact_person`) bereits vorbereitet, lief aber mangels Datenbankspalte ins Leere; die vierte Vorlage (Angebot mit Firmendaten) wurde dafür ergänzt.
-- Automatisierte Tests: `tests/Feature/CustomerContactPersonTest.php` (Anlegen, Bearbeiten/Leeren, PDF-Reihenfolge).
+- Die Kundensuche („Alle“ und „Kunde“) findet Kunden auch über den Kundennamen.
+- Das frühere Formularfeld „Stadt allgemein / Suche“ (`city`) wurde entfernt. Die Datenbankspalte bleibt erhalten; vorhandene Werte werden beim Speichern nicht überschrieben und dienen in Kundenliste und Stadtsuche weiterhin als Rückfallwert, wenn keine Rechnungs- oder Lieferstadt gepflegt ist.
+- Automatisierte Tests: `tests/Feature/CustomerContactPersonTest.php` (Anlegen, Bearbeiten/Leeren, PDF-Reihenfolge, Suche über Kundenname, entferntes Stadtfeld).
 
 ### Lieferanten
 

@@ -170,3 +170,56 @@ it('zeigt Firmenname, Kundenname und Adresse in dieser Reihenfolge im Angebots-P
         ->and($companyPos)->toBeLessThan($contactPos)
         ->and($contactPos)->toBeLessThan($addressPos);
 });
+
+it('findet Kunden in der Kundensuche über den Kundennamen', function (string $searchField) {
+    $group = contactPersonGroup();
+
+    Customer::query()->create([
+        'company_name' => 'Suchtest Parfümerie',
+        'contact_person' => 'Zacharias Kundenname',
+        'customer_group_id' => $group->id,
+    ]);
+    Customer::query()->create([
+        'company_name' => 'Andere Firma',
+        'customer_group_id' => $group->id,
+    ]);
+
+    $this->actingAs(contactPersonManager())
+        ->get(route('customers.index', ['search' => 'Zacharias', 'search_field' => $searchField]))
+        ->assertOk()
+        ->assertSeeText('Suchtest Parfümerie')
+        ->assertDontSeeText('Andere Firma');
+})->with(['all', 'name']);
+
+it('zeigt kein Feld Stadt allgemein mehr und lässt einen vorhandenen Wert beim Speichern unverändert', function () {
+    $group = contactPersonGroup();
+    $manager = contactPersonManager();
+
+    $customer = Customer::query()->create([
+        'company_name' => 'Stadtfeld Kunde',
+        'customer_group_id' => $group->id,
+        'city' => 'Kassel',
+    ]);
+
+    $this->actingAs($manager)
+        ->get(route('customers.edit', $customer))
+        ->assertOk()
+        ->assertDontSeeText('Stadt allgemein / Suche')
+        ->assertDontSee('name="city"', false);
+
+    $this->actingAs($manager)
+        ->put(route('customers.update', $customer), [
+            'company_name' => 'Stadtfeld Kunde',
+            'customer_group_id' => $group->id,
+            'phone_country_code' => '+49',
+            'city' => 'Manipuliert',
+        ])
+        ->assertRedirect(route('customers.index'));
+
+    expect($customer->fresh()->city)->toBe('Kassel');
+
+    $this->actingAs($manager)
+        ->get(route('customers.index', ['search' => 'Kassel', 'search_field' => 'city']))
+        ->assertOk()
+        ->assertSeeText('Stadtfeld Kunde');
+});

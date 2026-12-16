@@ -101,12 +101,6 @@
         <input id="vat_number" name="vat_number" class="premium-input" value="{{ old('vat_number', $customer->vat_number) }}">
         @error('vat_number') <div class="premium-error">{{ $message }}</div> @enderror
     </div>
-
-    <div class="premium-form-field">
-        <label for="city">Stadt allgemein / Suche</label>
-        <input id="city" name="city" class="premium-input" value="{{ old('city', $customer->city) }}">
-        @error('city') <div class="premium-error">{{ $message }}</div> @enderror
-    </div>
 </div>
 
 <div class="premium-card" data-csp-style="s-5de67bdf">
