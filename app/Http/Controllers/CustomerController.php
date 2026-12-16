@@ -33,7 +33,9 @@ class CustomerController extends Controller
                 $query->where(function ($subQuery) use ($searchField, $operator, $value) {
                     match ($searchField) {
                         'number' => $subQuery->where('customer_number', $operator, $value),
-                        'name' => $subQuery->where('company_name', $operator, $value),
+                        'name' => $subQuery
+                            ->where('company_name', $operator, $value)
+                            ->orWhere('contact_person', $operator, $value),
                         'email' => $subQuery->where('email', $operator, $value),
                         'phone' => $subQuery->where('phone', $operator, $value),
                         'city' => $subQuery
@@ -44,6 +46,7 @@ class CustomerController extends Controller
                         default => $subQuery
                             ->where('customer_number', $operator, $value)
                             ->orWhere('company_name', $operator, $value)
+                            ->orWhere('contact_person', $operator, $value)
                             ->orWhere('email', $operator, $value)
                             ->orWhere('phone', $operator, $value)
                             ->orWhere('city', $operator, $value)
@@ -261,7 +264,6 @@ class CustomerController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone_country_code' => ['required', 'string', 'max:10'],
             'phone' => ['nullable', 'string', 'max:255'],
-            'city' => ['nullable', 'string', 'max:255'],
             'billing_street' => ['nullable', 'string', 'max:255'],
             'billing_house_number' => ['nullable', 'string', 'max:50'],
             'billing_postal_code' => ['nullable', 'string', 'max:50'],
