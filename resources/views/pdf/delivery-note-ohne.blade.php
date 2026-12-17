@@ -17,8 +17,8 @@ $pages=\App\Support\DeliveryNoteLayout::paginate($items, $customerCopy ? '' : (s
 @endif
 @if($page['note_lines'] !== [])
 <div class="offer-delivery-note-footer-note" style="margin-top:5mm;font-size:10pt;line-height:1.35;color:#111;overflow-wrap:break-word;word-wrap:break-word;">
-<strong>{{ $page['note_continued'] ? 'Note (continued):' : 'Note:' }}</strong><br>
-@foreach($page['note_lines'] as $line)@if(!$loop->first)<br>@endif{{ $line === '' ? ' ' : $line }}@endforeach
+<div><strong>{{ $page['note_continued'] ? 'Note (continued):' : 'Note:' }}</strong></div>
+@foreach($page['note_lines'] as $line)<div{!! \App\Support\PdfArabicText::contains($line) ? ' style="'.\App\Support\PdfArabicText::LINE_STYLE.'"' : '' !!}>{{ $line === '' ? ' ' : \App\Support\PdfArabicText::shape($line) }}</div>@endforeach
 </div>
 @endif
 </div><div class="page-number">Page {{ $pageIndex+1 }} / {{ $pageCount }}</div></div>@endforeach
