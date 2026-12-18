@@ -245,36 +245,10 @@
         ? $documentAmounts['total']
         : $itemsTotal;
 
-    // Platz für zwei Leerzeilen + Versandzeile auf der letzten Seite reservieren.
-    $pageItemsSource = $items;
-    $items = $items->concat(collect($hasShipping ? array_fill(0, 3, (object) ['layout_reserve' => true]) : []))->values();
-
-    $firstPageLimit = 12;
-    $normalPageLimit = 17;
-    $lastPageLimit = 12;
-
-    $chunks = collect();
-    $remaining = $items->values();
-
-    $chunks->push($remaining->take($firstPageLimit)->values());
-    $remaining = $remaining->slice($firstPageLimit)->values();
-
-    while ($remaining->count() > $lastPageLimit) {
-        $chunks->push($remaining->take($normalPageLimit)->values());
-        $remaining = $remaining->slice($normalPageLimit)->values();
-    }
-
-    if ($remaining->count() > 0) {
-        $chunks->push($remaining->values());
-    }
-
-    $chunks = $chunks->map(fn ($chunk) => $chunk->reject(fn ($item) => isset($item->layout_reserve))->values());
-    $items = $pageItemsSource;
-
-    // Zusätzlichen Platz für Netto- und MwSt.-Zeilen vorsehen.
-    if ($explicitVat && $taxRate > 0 && $chunks->last()->count() + ($hasShipping ? 3 : 0) > 10) {
-        $chunks->push(collect());
-    }
+    // Dynamische Seitenlogik (App\Support\OfferDocumentLayout): Seiten bis zur
+    // Seitenzahl füllen; die letzte Seite hält Platz für Versandzeilen sowie
+    // Zahlungshinweis und Summe (inkl. Netto/MwSt.) frei.
+    $chunks = \App\Support\OfferDocumentLayout::chunks($items, false, $hasShipping, $explicitVat && $taxRate > 0);
 
     $pageCount = $chunks->count();
 @endphp

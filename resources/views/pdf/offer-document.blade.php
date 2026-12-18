@@ -265,7 +265,8 @@
             display: table-cell;
             width: 75mm;
             vertical-align: top;
-            padding-top: 36mm;
+            /* Kompakt: Dank und Firmenname links neben Netto/MwSt./Total. */
+            padding-top: 2.5mm;
         }
         .after-table-right {
             display: table-cell;
@@ -513,80 +514,12 @@
 
 
     /*
-     * Finale PDF-Seitenlogik:
-     *
-     * 1–8 Produkte:
-     * - Seite 1 enthält Produkte + Summe/Dank.
-     *
-     * Ab 9 Produkten:
-     * - Seite 1 enthält max. 15 Produkte, ohne Summe/Dank.
-     * - Folgeseiten ohne Summe enthalten max. 24 Produkte.
-     * - Letzte Seite mit Summe/Dank enthält max. 14 Produkte + Summe/Dank.
-     *
-     * Beispiele:
-     * - 8 Produkte: Seite 1 = 8 + Summe/Dank
-     * - 9 Produkte: Seite 1 = 9, Seite 2 = Summe/Dank
-     * - 15 Produkte: Seite 1 = 15, Seite 2 = Summe/Dank
-     * - 24 Produkte: Seite 1 = 15, Seite 2 = 9 + Summe/Dank
-     * - 30 Produkte: Seite 1 = 15, Seite 2 = 15, Seite 3 = Summe/Dank
-     * - 39 Produkte: Seite 1 = 15, Seite 2 = 24, Seite 3 = Summe/Dank
-     * - 41 Produkte: Seite 1 = 15, Seite 2 = 24, Seite 3 = 2 + Summe/Dank
+     * Dynamische Seitenlogik (App\Support\OfferDocumentLayout):
+     * Seiten werden anhand der gemessenen Zeilenhöhen bis zur Welle gefüllt.
+     * Die letzte Seite hält Platz für Versandzeile, Summen und Dank frei;
+     * passt dieser Abschluss nicht, wandern die letzten Positionen mit.
      */
-    $firstPageWithSummaryLimit = 8;
-    $firstPageProductOnlyLimit = 15;
-
-    $normalPageProductOnlyLimit = 24;
-    $normalPageWithSummaryLimit = 14;
-
-    // Die Versandzeile belegt wie bisher die frühere „Versand“-Position einen
-    // Platz auf der letzten Seite (Platzhalter wird nach der Aufteilung entfernt).
-    $pageItemsSource = $items;
-    $items = $items->concat(collect($hasShipping ? [(object) ['layout_reserve' => true]] : []))->values();
-
-    $chunks = collect();
-    $totalItems = $items->count();
-
-    if ($totalItems <= $firstPageWithSummaryLimit) {
-        // Bis 8 Produkte: alles auf Seite 1 inkl. Summe/Dank.
-        $chunks->push($items);
-    } else {
-        // Ab 9 Produkten: erste Seite nur Produkte, max. 15.
-        $chunks->push($items->slice(0, $firstPageProductOnlyLimit)->values());
-
-        $remaining = $items->slice($firstPageProductOnlyLimit)->values();
-
-        if ($remaining->count() === 0) {
-            // 9–15 Produkte: Summe/Dank bekommt eine eigene zweite Seite.
-            $chunks->push(collect());
-        } else {
-            while ($remaining->count() > 0) {
-                $remainingCount = $remaining->count();
-
-                if ($remainingCount <= $normalPageWithSummaryLimit) {
-                    // Rest passt zusammen mit Summe/Dank auf die letzte Seite.
-                    $chunks->push($remaining->values());
-                    $remaining = collect();
-                    break;
-                }
-
-                if ($remainingCount <= $normalPageProductOnlyLimit) {
-                    // Rest passt als Produktseite, aber nicht mehr mit Summe/Dank.
-                    // Deshalb danach eigene Summen-/Dank-Seite.
-                    $chunks->push($remaining->values());
-                    $chunks->push(collect());
-                    $remaining = collect();
-                    break;
-                }
-
-                // Volle Folgeseite mit max. 24 Produkten.
-                $chunks->push($remaining->slice(0, $normalPageProductOnlyLimit)->values());
-                $remaining = $remaining->slice($normalPageProductOnlyLimit)->values();
-            }
-        }
-    }
-
-    $chunks = $chunks->map(fn ($chunk) => $chunk->reject(fn ($item) => isset($item->layout_reserve))->values());
-    $items = $pageItemsSource;
+    $chunks = \App\Support\OfferDocumentLayout::chunks($items, true, $hasShipping, $explicitVat && $taxRate > 0);
 
 
     // BILLING_ADDRESS_PDF_START
@@ -725,7 +658,7 @@
                             @endforeach
 
                             @if ($isLastPage)
-                                @foreach (range(1, $hasShipping ? 2 : 1) as $emptyRow)
+                                @foreach (range(1, 1) as $emptyRow)
                                     <tr class="empty-product-row">
                                         <td>&nbsp;</td>
                                         <td>&nbsp;</td>

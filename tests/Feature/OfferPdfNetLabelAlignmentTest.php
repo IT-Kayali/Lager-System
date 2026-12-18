@@ -84,7 +84,7 @@ it('richtet Pos. und Menge im Filialausgangs-Lieferschein linksbündig aus', fun
         ->and($template)->toContain('<th style="width:25%;text-align:left">Menge</th>');
 });
 
-it('zeigt Versandkosten als eigene fette Zeile mit Linie nach zwei Leerzeilen', function (string $view, string $label) {
+it('zeigt Versandkosten als eigene fette Zeile mit Linie nach den Leerzeilen', function (string $view, string $label, array $tail) {
     $html = erp1819Html($view, ['shipping_method' => 'Lieferung', 'shipping_price_gross' => 6.99]);
 
     expect($html)->not->toMatch('/<td>Versand<\/td>/')
@@ -95,11 +95,13 @@ it('zeigt Versandkosten als eigene fette Zeile mit Linie nach zwei Leerzeilen', 
     $rows = preg_split('/<tr/', $body[1] ?? '');
     $classes = array_values(array_filter(array_map(fn ($row) => preg_match('/^\s*class="([^"]+)"/', $row, $m) ? $m[1] : (trim($row) === '' ? null : 'product'), $rows)));
 
-    expect(array_slice($classes, -3))->toBe(['empty-product-row', 'empty-product-row', 'shipping-row'])
+    expect(array_slice($classes, -count($tail)))->toBe($tail)
+        ->and($classes[count($classes) - count($tail) - 1])->toBe('product')
         ->and($classes[0])->toBe('product');
 })->with([
-    'mit Logo' => ['offer-document', 'Versandkosten'],
-    'ohne Logo' => ['offer-document-ohne', 'Shipping costs'],
+    // Mit Logo kompakter Abschluss (eine Leerzeile, freigegeben am 18.12.2026), ohne Logo unverändert zwei.
+    'mit Logo' => ['offer-document', 'Versandkosten', ['empty-product-row', 'shipping-row']],
+    'ohne Logo' => ['offer-document-ohne', 'Shipping costs', ['empty-product-row', 'empty-product-row', 'shipping-row']],
 ]);
 
 it('lässt die Beträge unverändert, wenn Versandkosten getrennt ausgewiesen werden', function () {

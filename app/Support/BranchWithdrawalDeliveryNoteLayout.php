@@ -10,108 +10,57 @@ use Illuminate\Support\Collection;
  */
 final class BranchWithdrawalDeliveryNoteLayout
 {
-    private const FIRST_PAGE_TOP_MM = 132.0;
-    private const NEXT_PAGE_TOP_MM = 27.0;
-    private const CONTENT_BOTTOM_MM = 224.0;
-    private const TABLE_HEADER_MM = 9.5;
-    private const ROW_BASE_MM = 9.0;
-    private const ROW_EXTRA_LINE_MM = 4.5;
-    private const NOTE_HEADING_MM = 11.0;
-    private const NOTE_LINE_MM = 5.5;
+    /**
+     * Mit Dompdf an der Vorlage gemessene Maße (mm): Fußzeile ab 251 mm,
+     * Eigentumsvorbehalt (nur letzte Seite) ab 228 mm.
+     */
+    private const PROFILE = [
+        'first_top' => 132.0,
+        'next_top' => 27.0,
+        'bottom' => 247.0,
+        'last_bottom' => 224.0,
+        'table_header' => 11.0,
+        'note_start' => 13.4,
+    ];
+    private const ROW_BASE_MM = 10.7;
+    private const ROW_EXTRA_LINE_MM = 6.5;
+    private const BATCH_LINE_MM = 4.7;
+    private const NOTE_LINE_MM = 8.0;
+    private const DESCRIPTION_WIDTH_MM = 118.0;
+    private const QUANTITY_WIDTH_MM = 41.0;
     // Konservatives Zeichenbudget: bei Exo 10 pt bleibt auch eine Zeile
     // aus breiten Zeichen (z. B. W) innerhalb der 184-mm-Notizspalte.
-    // mb_strwidth() ist keine Fontmessung; ausreichend Reserve einplanen.
     private const NOTE_WRAP_WIDTH = 40;
-    private const DESCRIPTION_WRAP_WIDTH = 26;
-    private const BATCH_WRAP_WIDTH = 36;
-    private const BATCH_LINE_MM = 4.0;
-    private const QUANTITY_WRAP_WIDTH = 12;
 
     public static function paginate(Collection $items, string $note): Collection
     {
-        $pages = [self::newPage(true)];
+        $blocks = [];
 
         foreach ($items as $item) {
-            $height = self::rowHeight($item);
-            $index = count($pages) - 1;
-            $header = $pages[$index]['items']->isEmpty() ? self::TABLE_HEADER_MM : 0.0;
-
-            if ($pages[$index]['used_mm'] + $header + $height > $pages[$index]['available_mm']) {
-                $pages[] = self::newPage(false);
-                $index = count($pages) - 1;
-                $header = self::TABLE_HEADER_MM;
-            }
-
-            if ($header + $height > $pages[$index]['available_mm']) {
-                throw new \RuntimeException('Produktposition passt nicht auf eine Filial-Lieferscheinseite.');
-            }
-
-            $pages[$index]['items']->push($item);
-            $pages[$index]['used_mm'] += $header + $height;
+            $blocks[] = ['kind' => 'item', 'value' => $item, 'height' => self::rowHeight($item)];
         }
 
         $note = trim($note);
-        if ($note === '') {
-            return collect($pages);
+        if ($note !== '') {
+            foreach (self::wrapNote($note) as $line) {
+                $blocks[] = ['kind' => 'note', 'value' => $line, 'height' => self::NOTE_LINE_MM];
+            }
         }
 
-        $noteStarted = false;
-
-        foreach (self::wrapNote($note) as $line) {
-            $index = count($pages) - 1;
-            $heading = $pages[$index]['note_lines'] === [] ? self::NOTE_HEADING_MM : 0.0;
-
-            if ($pages[$index]['used_mm'] + $heading + self::NOTE_LINE_MM > $pages[$index]['available_mm']) {
-                $pages[] = self::newPage(false);
-                $index = count($pages) - 1;
-                $heading = self::NOTE_HEADING_MM;
-            }
-
-            if ($pages[$index]['note_lines'] === []) {
-                $pages[$index]['note_continued'] = $noteStarted;
-            }
-
-            $pages[$index]['note_lines'][] = $line;
-            $pages[$index]['used_mm'] += $heading + self::NOTE_LINE_MM;
-            $noteStarted = true;
-        }
-
-        return collect($pages);
-    }
-
-    private static function newPage(bool $first): array
-    {
-        $top = $first ? self::FIRST_PAGE_TOP_MM : self::NEXT_PAGE_TOP_MM;
-
-        return [
-            'first' => $first,
-            'items' => collect(),
-            'note_lines' => [],
-            'note_continued' => false,
-            'used_mm' => 0.0,
-            'available_mm' => self::CONTENT_BOTTOM_MM - $top,
-        ];
+        return PdfPagePlanner::plan($blocks, self::PROFILE, 'Produktposition passt nicht auf eine Filial-Lieferscheinseite.');
     }
 
     private static function rowHeight(object $item): float
     {
-        $description = (string) ($item->description ?? '');
-        $quantity = (string) ($item->quantity ?? '');
-        $lines = 0;
-
-        foreach (preg_split('/\R/u', $description) ?: [''] as $part) {
-            $lines += max(1, (int) ceil(mb_strwidth($part, 'UTF-8') / self::DESCRIPTION_WRAP_WIDTH));
-        }
-
-        $lines = max($lines, (int) ceil(mb_strwidth($quantity, 'UTF-8') / self::QUANTITY_WRAP_WIDTH), 1);
+        $lines = max(
+            PdfTextMetrics::lineCount((string) ($item->description ?? ''), self::DESCRIPTION_WIDTH_MM, 10.0),
+            PdfTextMetrics::lineCount((string) ($item->quantity ?? ''), self::QUANTITY_WIDTH_MM, 10.0),
+        );
 
         $batch = trim((string) ($item->batch_number ?? ''));
-        $batchHeight = 0.0;
-        if ($batch !== '') {
-            foreach (preg_split('/\R/u', 'Batch: ' . $batch) ?: [''] as $part) {
-                $batchHeight += max(1, (int) ceil(mb_strwidth($part, 'UTF-8') / self::BATCH_WRAP_WIDTH)) * self::BATCH_LINE_MM;
-            }
-        }
+        $batchHeight = $batch === ''
+            ? 0.0
+            : PdfTextMetrics::lineCount('Batch: '.$batch, self::DESCRIPTION_WIDTH_MM, 7.0) * self::BATCH_LINE_MM;
 
         return self::ROW_BASE_MM + ($lines - 1) * self::ROW_EXTRA_LINE_MM + $batchHeight;
     }
