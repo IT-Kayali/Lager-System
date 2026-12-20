@@ -40,7 +40,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Fix: Arabische Hinweise im Lager-/Kundenlieferschein verbunden und rechtsbündig | [#189](https://github.com/IT-Kayali/Lager-System/pull/189) · gemergt | Installiert am 17.12.2026; keine Migration |
 | Fix: Dynamische Seitenaufteilung aller PDFs (Angebot, Rechnung, Lieferscheine, Filialausgang) | [#190](https://github.com/IT-Kayali/Lager-System/pull/190), [#191](https://github.com/IT-Kayali/Lager-System/pull/191) · gemergt | Installiert am 18./20.12.2026; keine Migration |
 | Leere Chargen als „Ausgebucht“ gekennzeichnet (Chargenliste, Produktdetail) | [#192](https://github.com/IT-Kayali/Lager-System/pull/192) · gemergt | Installiert am 20.12.2026; keine Migration |
-| Chargenlöschung im Aktivitätsprotokoll („Charge gelöscht“) | Branch `feature/chargen-loeschung-protokollieren` | Browser-Abnahme am 20.12.2026 bestanden; keine Migration |
+| Chargenlöschung im Aktivitätsprotokoll („Charge gelöscht“) | [#193](https://github.com/IT-Kayali/Lager-System/pull/193) · gemergt | Installiert am 20.12.2026; keine Migration |
+| Angebotsverlauf (jede Änderung, Übergaben Verkauf ↔ Lager) und PDF-Datum = letzte Bearbeitung | Branch `feature/angebotsverlauf-dokumentdatum` | Browser-Abnahme am 20.12.2026 bestanden; Migration `2026_12_20_220000_add_content_updated_at_to_offers_table` |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -299,6 +300,17 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Angebotsverlauf und Dokumentdatum der PDFs (20.12.2026)
+
+- Angebots- und Lageransicht zeigen unten den Bereich „Verlauf“ (`App\Support\OfferHistory`, Komponente `x-offer-history`, CSS `public/css/csp/offer-history.css`). Grundlage ist das Aktivitätsprotokoll des Angebots: erstellt, bearbeitet, Preise auf heutige Preise umgestellt, Statuswechsel, Übergabe „Vom Verkauf an das Lager“, Rückgabe „Vom Lager an den Verkauf“, erledigt, storniert, Reservierung abgelaufen – jeweils mit Benutzer, Rolle, Datum und Uhrzeit, neueste zuerst. Einträge ohne Benutzer erscheinen als „System (automatisch)“. PDF-Erzeugungen und interne Notizen erscheinen nicht im Verlauf.
+- Verlaufseinträge sind reine Anzeige und erzeugen keine Benachrichtigungen oder Nachrichten. Die Lageransicht zeigt keine Beträge.
+- `offer.updated` speichert seit 20.12.2026 die geänderten Felder (Kunde, MwSt., Vorlage, Versandart, Versandkosten, Kartons, HelloCash-Nummer, Hinweis) sowie hinzugefügte, entfernte und in der Menge geänderte Positionen und alte/neue Warensumme. Ältere Bearbeitungen zeigen nur die Warensumme.
+- Die Zeile „Bearbeitet“ in den Angebotslisten (ERP A) wurde entfernt.
+- Dokumentdatum aller Angebots-PDFs (Angebot, Rechnung, Lager- und Kundenlieferschein, mit und ohne Logo): `Offer::documentDate()` = letzte inhaltliche Bearbeitung (`offers.content_updated_at`), sonst Erstellungsdatum. Statuswechsel, Übergaben und die Preisumstellung auf heutige Preise ändern es nicht. Ersetzt das feste Übergabedatum aus ERP C auf den PDFs (`in_progress_at`/`deliveryNoteDate()` bleiben erhalten). Angebote zeigen zusätzlich „Gültig bis“; die Seitenaufteilung bleibt unverändert.
+- Migration `2026_12_20_220000_add_content_updated_at_to_offers_table`: neue Spalte, für bestehende Angebote aus der letzten `offer.updated`-Protokollzeile befüllt (86 von 147); andere Werte unverändert.
+- Einschränkung: Das Filialausgangs-PDF zeigt weiterhin das Tagesdatum.
+- Tests: `tests/Feature/OfferHistoryTest.php`; angepasst `DeliveryNoteFixedDateTest`, `OfferInProgressDateTest`.
 
 ### Ausgebuchte Chargen (20.12.2026)
 

@@ -77,7 +77,7 @@ it('leert das Datum bei Rückgabe an den Verkauf und setzt es bei erneuter Über
     expect($offer->fresh()->in_progress_at->format('d.m.Y H:i'))->toBe('05.12.2026 11:30');
 });
 
-it('zeigt unter dem Erstelldatum „Bearbeitet“ mit Datum und Uhrzeit der letzten Änderung', function () {
+it('zeigt in den Listen nur das Erstelldatum; Änderungen stehen im Angebotsverlauf', function () {
     Carbon::setTestNow('2026-11-30 14:41:00');
     $changed = inProgressOffer($this->customer, $this->sales);
     $untouched = inProgressOffer($this->customer, $this->sales);
@@ -87,13 +87,14 @@ it('zeigt unter dem Erstelldatum „Bearbeitet“ mit Datum und Uhrzeit der letz
 
     $html = $this->actingAs($this->sales)->get(route('offers.index'))->assertOk()->getContent();
 
-    expect($html)->toMatch('/'.$changed->offer_number.'\\s*<\\/a>\\s*<div class="offer-date">\\s*30\\.11\\.2026 14:41\\s*<\\/div>\\s*<div class="offer-date">Bearbeitet: 02\\.12\\.2026 17:24<\\/div>/')
+    expect($html)->toMatch('/'.$changed->offer_number.'\\s*<\\/a>\\s*<div class="offer-date">\\s*30\\.11\\.2026 14:41\\s*<\\/div>\\s*<\\/td>/')
         ->and($html)->toMatch('/'.$untouched->offer_number.'\\s*<\\/a>\\s*<div class="offer-date">\\s*30\\.11\\.2026 14:41\\s*<\\/div>\\s*<\\/td>/')
+        ->and($html)->not->toContain('Bearbeitet:')
         ->and($html)->not->toContain('in Bearbeitung seit');
 
     $this->actingAs($this->warehouse)->get(route('warehouse.offers.index'))
         ->assertOk()
-        ->assertSee('Bearbeitet: 02.12.2026 17:24');
+        ->assertDontSee('Bearbeitet:');
 });
 
 it('aktualisiert „Bearbeitet“ auch, wenn beim Bearbeiten nur Positionen geändert werden', function () {

@@ -140,6 +140,18 @@
             margin-bottom: 7mm;
         }
 
+        /* Angebot: Datum und „Gültig bis“ in derselben Gesamthöhe wie eine Datumszeile */
+        .offer-date.offer-date-tight {
+            margin-bottom: 1mm;
+        }
+
+        .offer-valid {
+            font-size: 10pt;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 2mm;
+        }
+
         .recipient {
             font-size: 10pt;
             line-height: 1.22;
@@ -441,9 +453,11 @@
         array_unshift($customerAddressLines, trim((string) $offer->customer->billing_address_addition));
     }
 
-    // ERP C: Rechnungen zeigen nur das feste Datum (wie Lieferschein), keine Gültigkeit mit Uhrzeit.
+    // Dokumentdatum aller Angebots-PDFs: letzte inhaltliche Bearbeitung, sonst
+    // Erstellungsdatum (Offer::documentDate). Rechnungen zeigen nur dieses Datum,
+    // Angebote zusätzlich „Gültig bis“.
     $isInvoiceDocument = ($documentType ?? null) === 'invoice';
-    $invoiceDateText = $offer->deliveryNoteDate()->format('d.m.Y');
+    $invoiceDateText = $offer->documentDate()->format('d.m.Y');
 
     $validUntil = $offer->reserved_until ?? $offer->valid_until ?? $offer->expires_at ?? null;
 
@@ -620,7 +634,12 @@
 
                 <div class="right-info">
                     <div class="offer-number">{{ $numberLabel }} {{ $offer->offer_number }}</div>
-                    <div class="offer-date">{{ $isInvoiceDocument ? 'Datum: ' . $invoiceDateText : ($validUntilText ? 'Gültig bis: ' . $validUntilText : now()->format('d.m.Y')) }}</div>
+                    @if (! $isInvoiceDocument && $validUntilText)
+                        <div class="offer-date offer-date-tight">Datum: {{ $invoiceDateText }}</div>
+                        <div class="offer-valid">Gültig bis: {{ $validUntilText }}</div>
+                    @else
+                        <div class="offer-date">Datum: {{ $invoiceDateText }}</div>
+                    @endif
 
                     <div class="recipient">
                         <strong>{{ $offer->customer?->company_name }}</strong><br>
@@ -720,12 +739,9 @@
 
                 <div class="no-logo-meta">
                     <strong>{{ $numberLabel }}</strong> {{ $offer->offer_number }}<br>
-                    @if ($isInvoiceDocument)
-                        Date: {{ $invoiceDateText }}
-                    @elseif ($validUntilText)
-                        Valid until: {{ $validUntilText }}
-                    @else
-                        {{ now()->format('d /m /Y - H:i') }}
+                    Date: {{ $invoiceDateText }}
+                    @if (! $isInvoiceDocument && $validUntilText)
+                        <br>Valid until: {{ $validUntilText }}
                     @endif
                 </div>
 

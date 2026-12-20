@@ -40,6 +40,10 @@
         <link rel="stylesheet" href="{{ asset('css/csp/warehouse-offers.css') }}">
     @endif
 
+    @if (request()->routeIs('offers.show', 'warehouse.offers.show'))
+        <link rel="stylesheet" href="{{ asset('css/csp/offer-history.css') }}">
+    @endif
+
     @if (request()->routeIs('product-categories.*'))
         <link rel="stylesheet" href="{{ asset('css/csp/product-categories.css') }}">
     @endif

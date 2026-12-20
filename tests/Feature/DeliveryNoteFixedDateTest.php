@@ -11,8 +11,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ERP C: Der Lagerlieferschein trägt ein festes Datum – den Beginn der
- * Bearbeitung im Lager (Übergabe „In Bearbeitung“) – statt des Tagesdatums.
+ * ERP C: Übergabedatum an das Lager (`in_progress_at`, deliveryNoteDate()).
+ *
+ * Seit dem Angebotsverlauf (20.12.2026) drucken alle Angebots-PDFs das
+ * Dokumentdatum (letzte inhaltliche Bearbeitung, sonst Erstellungsdatum);
+ * Übergaben und Statuswechsel ändern es nicht. Nie das Tagesdatum.
  */
 beforeEach(function () {
     $this->sales = User::factory()->create(['role' => User::ROLE_SALES, 'is_active' => true]);
@@ -55,7 +58,7 @@ function fixedDateDeliveryNote(Offer $offer, string $view): string
     ])->render();
 }
 
-it('druckt das Datum der Übergabe an das Lager statt des Tagesdatums', function (string $view, string $label) {
+it('druckt das Datum der letzten Bearbeitung – nicht Übergabe- oder Tagesdatum', function (string $view, string $label) {
     Carbon::setTestNow('2026-01-01 09:00:00');
     $offer = fixedDateOffer($this->customer, $this->sales);
 
@@ -67,9 +70,13 @@ it('druckt das Datum der Übergabe an das Lager statt des Tagesdatums', function
     Carbon::setTestNow('2026-02-15 16:00:00');
 
     expect(fixedDateDeliveryNote($offer, $view))
-        ->toContain('<td>'.$label.':</td><td>03.01.2026</td>')
+        ->toContain('<td>'.$label.':</td><td>01.01.2026</td>')
         ->not->toContain('15.02.2026')
-        ->not->toContain('<td>'.$label.':</td><td>01.01.2026</td>');
+        ->not->toContain('<td>'.$label.':</td><td>03.01.2026</td>');
+
+    DB::table('offers')->where('id', $offer->id)->update(['content_updated_at' => '2026-01-10 12:00:00']);
+
+    expect(fixedDateDeliveryNote($offer, $view))->toContain('<td>'.$label.':</td><td>10.01.2026</td>');
 })->with([
     'mit Logo' => ['delivery-note', 'Datum'],
     'ohne Logo' => ['delivery-note-ohne', 'Date'],
@@ -131,7 +138,7 @@ it('korrigiert das Übergabedatum auf die letzte Übergabe aus dem Verkauf', fun
     expect($offer->fresh()->in_progress_at->format('d.m.Y H:i:s'))->toBe('14.11.2026 13:43:58');
 });
 
-it('zeigt auf der Rechnung nur das feste Datum statt „Gültig bis“ mit Uhrzeit', function (string $view, string $dateLabel, string $validLabel) {
+it('zeigt auf der Rechnung nur das Dokumentdatum, auf dem Angebot zusätzlich „Gültig bis“', function (string $view, string $dateLabel, string $validLabel) {
     Carbon::setTestNow('2026-01-01 09:00:00');
     $offer = fixedDateOffer($this->customer, $this->sales);
 
@@ -148,11 +155,12 @@ it('zeigt auf der Rechnung nur das feste Datum statt „Gültig bis“ mit Uhrze
         'template' => $template, 'title' => 'Dokument', 'logoDataUri' => null, 'backgroundDataUri' => null, 'documentType' => $type,
     ])->render()));
 
-    expect($render('invoice'))->toContain($dateLabel.' 03.01.2026')
+    expect($render('invoice'))->toContain($dateLabel.' 01.01.2026')
         ->not->toContain($validLabel)
+        ->not->toContain('03.01.2026')
         ->not->toContain('15.02.2026');
 
-    expect($render('offer'))->toContain($validLabel);
+    expect($render('offer'))->toContain($dateLabel.' 01.01.2026')->toContain($validLabel);
 })->with([
     'mit Logo' => ['offer-document', 'Datum:', 'Gültig bis:'],
     'ohne Logo' => ['offer-document-ohne', 'Date:', 'Valid until:'],

@@ -27,7 +27,7 @@ class Offer extends Model
 
     protected function casts(): array
     {
-        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime', 'in_progress_at' => 'datetime'];
+        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime', 'in_progress_at' => 'datetime', 'content_updated_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -63,10 +63,22 @@ class Offer extends Model
     /**
      * ERP C: Festes Datum des Lagerlieferscheins – Beginn der Bearbeitung im
      * Lager (Übergabe „In Bearbeitung“); ohne Übergabe das Erstellungsdatum.
+     * Seit dem Angebotsverlauf (20.12.2026) drucken die PDFs documentDate();
+     * diese Methode liefert weiterhin das Übergabedatum an das Lager.
      */
     public function deliveryNoteDate(): \Carbon\CarbonInterface
     {
         return ($this->in_progress_at ?? $this->created_at ?? $this->freshTimestamp())->copy();
+    }
+
+    /**
+     * Dokumentdatum aller Angebots-PDFs (Angebot, Rechnung, Lager- und
+     * Kundenlieferschein): letzte inhaltliche Bearbeitung, sonst das
+     * Erstellungsdatum. Statuswechsel und Übergaben ändern es nicht.
+     */
+    public function documentDate(): \Carbon\CarbonInterface
+    {
+        return ($this->content_updated_at ?? $this->created_at ?? $this->freshTimestamp())->copy();
     }
 
     public function scopeLatestStatusChange(
