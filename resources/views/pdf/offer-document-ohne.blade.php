@@ -246,8 +246,9 @@
         : $itemsTotal;
 
     // Dynamische Seitenlogik (App\Support\OfferDocumentLayout): Seiten bis zur
-    // Seitenzahl füllen; die letzte Seite hält Platz für Versandzeilen sowie
-    // Zahlungshinweis und Summe (inkl. Netto/MwSt.) frei.
+    // Seitenzahl füllen, Seite 1 immer voll; passen Versandzeilen, Zahlungshinweis
+    // und Summe nicht mehr darunter, erhalten sie die nächste Seite.
+    // Geprüft durch tests/Feature/PdfLayoutGeometryTest.php.
     $chunks = \App\Support\OfferDocumentLayout::chunks($items, false, $hasShipping, $explicitVat && $taxRate > 0);
 
     $pageCount = $chunks->count();
