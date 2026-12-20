@@ -23,7 +23,7 @@ class Offer extends Model
     public const RESERVING_STATUSES = [self::STATUS_OFFER, self::STATUS_IN_PROGRESS, self::STATUS_READY];
     public const STATUS_LABELS = [self::STATUS_OFFER => 'Angebot', self::STATUS_IN_PROGRESS => 'In Bearbeitung', self::STATUS_READY => 'Abholbereit', self::STATUS_COMPLETED => 'Erledigt', self::STATUS_CANCELLED => 'Storniert', self::STATUS_RESERVATION_EXPIRED => 'Reservierung abgelaufen'];
 
-    protected $fillable = ['vat_rate', 'shipping_price_gross', 'shipping_method', 'carton_count', 'offer_number', 'customer_id', 'user_id', 'status', 'template_type', 'document_type', 'subtotal', 'total', 'reserved_until', 'completed_at', 'cancelled_at', 'reservation_released_at', 'notes', 'hellocash_invoice_number'];
+    protected $fillable = ['vat_rate', 'shipping_price_gross', 'shipping_method', 'carton_count', 'offer_number', 'customer_id', 'user_id', 'status', 'template_type', 'document_type', 'subtotal', 'total', 'reserved_until', 'completed_at', 'cancelled_at', 'reservation_released_at', 'notes', 'hellocash_invoice_number', 'content_updated_at'];
 
     protected function casts(): array
     {
