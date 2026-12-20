@@ -63,6 +63,9 @@
                         <th>Priorität</th>
                         <th>Beschreibung</th>
                         <th>Produkte</th>
+                        <th>Gesamtbestand</th>
+                        <th>Reserviert</th>
+                        <th>Verfügbar</th>
                         <th>Status</th>
                         <th>Aktionen</th>
                     </tr>
@@ -86,6 +89,17 @@
                             <td><span class="category-priority-pill" title="Dokument-Reihenfolge">{{ $category->priority ?? '—' }}</span></td>
                             <td><span class="category-description">{{ $category->description ?: '—' }}</span></td>
                             <td><span class="category-product-count">{{ $productCount }}</span></td>
+                            @foreach (['total', 'reserved', 'available'] as $stockKey)
+                                <td>
+                                    <span class="category-stock-units">
+                                        @forelse ($stockByCategory[$category->id] ?? [] as $unitTotal)
+                                            <span><strong>{{ \App\Support\GermanNumber::quantity($unitTotal[$stockKey]) }}</strong> {{ $unitTotal['label'] }}</span>
+                                        @empty
+                                            <span>—</span>
+                                        @endforelse
+                                    </span>
+                                </td>
+                            @endforeach
                             <td>
                                 @if ($category->is_active)
                                     <span class="category-status-pill active"><i class="bi bi-check2-circle"></i> Aktiv</span>
@@ -107,7 +121,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="9">
                                 <div class="erp-list-empty">
                                     <i class="bi bi-tags"></i>
                                     <strong>Keine Kategorien gefunden.</strong>

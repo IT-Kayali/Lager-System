@@ -29,6 +29,16 @@
                 <div><span>Farbe</span><strong class="color-value"><i data-csp-color="{{ $category->color ?: '#d4af37' }}"></i>{{ $category->color ?: '#d4af37' }}</strong></div>
                 <div><span>Erstellt</span><strong>{{ $category->created_at ? $category->created_at->format('d.m.Y H:i') : '—' }}</strong></div>
                 <div><span>Aktualisiert</span><strong>{{ $category->updated_at ? $category->updated_at->format('d.m.Y H:i') : '—' }}</strong></div>
+                {{-- ERP15: Bestand je Einheit (Gramm in kg, Liter und Stück separat) --}}
+                @foreach (['total' => 'Gesamtbestand', 'reserved' => 'Reserviert', 'available' => 'Verfügbar'] as $stockKey => $stockLabel)
+                    <div class="category-stock-tile"><span>{{ $stockLabel }}</span>
+                        @forelse ($stockUnits as $unitTotal)
+                            <strong>{{ \App\Support\GermanNumber::quantity($unitTotal[$stockKey]) }} <small>{{ $unitTotal['label'] }}</small></strong>
+                        @empty
+                            <strong>0</strong>
+                        @endforelse
+                    </div>
+                @endforeach
             </div>
         </div>
         <div class="premium-card">

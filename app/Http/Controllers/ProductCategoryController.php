@@ -55,6 +55,8 @@ class ProductCategoryController extends Controller
 
         return view('pages.product-categories.index', [
             'categories' => $categories,
+            // ERP15: Bestand je Einheit (kg, L, Stück) für die Kategorien dieser Seite.
+            'stockByCategory' => \App\Support\StockUnitTotals::forCategories($categories->pluck('id')),
             'search' => $search,
             'searchField' => $searchField,
             'exact' => $exact,
@@ -91,9 +93,12 @@ class ProductCategoryController extends Controller
                 ->with('supplierRecord')
                 ->naturalNameOrder(),
         ]);
+        // Bestand gebündelt laden (Produkttabelle und ERP15-Summen ohne Einzelabfragen).
+        \App\Models\Product::preloadStock($productCategory->products);
 
         return view('pages.product-categories.show', [
             'category' => $productCategory,
+            'stockUnits' => \App\Support\StockUnitTotals::fromProducts($productCategory->products),
         ]);
     }
 

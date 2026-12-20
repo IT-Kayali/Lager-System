@@ -41,7 +41,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Fix: Dynamische Seitenaufteilung aller PDFs (Angebot, Rechnung, Lieferscheine, Filialausgang) | [#190](https://github.com/IT-Kayali/Lager-System/pull/190), [#191](https://github.com/IT-Kayali/Lager-System/pull/191) · gemergt | Installiert am 18./20.12.2026; keine Migration |
 | Leere Chargen als „Ausgebucht“ gekennzeichnet (Chargenliste, Produktdetail) | [#192](https://github.com/IT-Kayali/Lager-System/pull/192) · gemergt | Installiert am 20.12.2026; keine Migration |
 | Chargenlöschung im Aktivitätsprotokoll („Charge gelöscht“) | [#193](https://github.com/IT-Kayali/Lager-System/pull/193) · gemergt | Installiert am 20.12.2026; keine Migration |
-| Angebotsverlauf (jede Änderung, Übergaben Verkauf ↔ Lager) und PDF-Datum = letzte Bearbeitung | Branch `feature/angebotsverlauf-dokumentdatum` | Browser-Abnahme am 20.12.2026 bestanden; Migration `2026_12_20_220000_add_content_updated_at_to_offers_table` |
+| Angebotsverlauf (jede Änderung, Übergaben Verkauf ↔ Lager) und PDF-Datum = letzte Bearbeitung | [#194](https://github.com/IT-Kayali/Lager-System/pull/194) · gemergt | Installiert am 20.12.2026; Migration `2026_12_20_220000_add_content_updated_at_to_offers_table` |
+| ERP15: Lagerbestand nach Einheiten (kg, L, Stück) in der Statistik und je Kategorie in Kategorieliste und -vorschau | Branch `feature/statistik-lager-einheiten-kategorien` | Browser-Abnahme am 20.12.2026 bestanden; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -300,6 +301,13 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Lagerbestand nach Einheiten und Kategorien (ERP15, 20.12.2026)
+
+- Statistik → Lagerübersicht: Gesamtbestand, Reserviert und Verfügbar je Einheit statt einer Mischsumme. Gramm wird in kg umgerechnet, Liter und Stück separat (`App\Support\StockUnitTotals`, Reihenfolge kg, L, Stück).
+- Kategorien: Die Kategorieliste zeigt je Kategorie die Spalten Gesamtbestand, Reserviert und Verfügbar je Einheit; die Kategorievorschau zeigt dieselben Werte unter „Eigenschaften“. Enthält eine Kategorie Produkte mit verschiedenen Einheiten, steht jede Einheit in einer eigenen Zeile. Grundlage sind die aktiven Produkte der Kategorie mit `Product::preloadStock` (gleiche Werte wie „Verfügbare Menge“, inkl. Filialausgangs-Reservierungen); die Produkttabelle der Vorschau lädt Bestände jetzt gebündelt.
+- Nur Anzeige: gespeicherte Bestände werden nicht gerundet oder verändert; keine Migration.
+- Tests: `tests/Feature/StatisticsStockUnitsTest.php`.
 
 ### Angebotsverlauf und Dokumentdatum der PDFs (20.12.2026)
 
