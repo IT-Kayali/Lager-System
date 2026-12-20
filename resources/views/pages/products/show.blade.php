@@ -115,8 +115,11 @@
 
         <div class="batch-preview-list">
             @forelse ($product->batches as $batch)
-                <article class="batch-preview-card">
-                    <div><strong>{{ $batch->batch_number }}</strong><span>{{ $batch->received_at ? $batch->received_at->format('d.m.Y') : '—' }}</span></div>
+                @php
+                    $batchDepleted = (float) $batch->quantity <= 0;
+                @endphp
+                <article class="batch-preview-card {{ $batchDepleted ? 'depleted' : '' }}">
+                    <div><strong>{{ $batch->batch_number }}</strong>@if ($batchDepleted)<em class="batch-depleted-badge" title="Vollständig ausgebucht – bleibt als Nachweis erhalten"><i class="bi bi-archive"></i> Ausgebucht</em>@endif<span>{{ $batch->received_at ? $batch->received_at->format('d.m.Y') : '—' }}</span></div>
                     <div><span>Menge</span><strong>{{ \App\Support\GermanNumber::format($batch->quantity) }} {{ $unitLabel }}</strong></div>
                     <div><span>Ablaufdatum</span><strong>{{ $batch->expires_at ? $batch->expires_at->format('d.m.Y') : '—' }}</strong></div>
 

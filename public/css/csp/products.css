@@ -364,3 +364,4 @@
 .products-bulk-cell input[type="checkbox"]:disabled {
     cursor: not-allowed;
 }
+.batch-preview-card.depleted{background:#f6f4f0;border-style:dashed;border-color:#d3ccc0}.batch-preview-card.depleted strong{color:#6b665e}.batch-depleted-badge{display:inline-flex;align-items:center;gap:5px;margin:4px 0 4px 0;padding:3px 9px;border-radius:999px;background:#ece9e4;border:1px solid #cfc8bc;color:#5f5a52;font-size:11px;font-style:normal;font-weight:900;letter-spacing:.04em;text-transform:uppercase;width:max-content}
