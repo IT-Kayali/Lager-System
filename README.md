@@ -305,7 +305,8 @@ Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden ange
 - Angebote/Rechnungen: Seite 1 enthält immer die volle Anzahl (mit Logo 15, ohne Logo 18; Folgeseiten 24 bzw. 23 einzeilige Positionen). Passen Positionen und Abschluss nicht gemeinsam auf die Seite, erhält der Abschluss (Versand, Netto/MwSt./Total, Dank) die nächste Seite.
 - Angebot/Rechnung mit Logo: kompakter Abschluss – „Vielen Dank …“ links neben der Summe, eine Leerzeile vor den Versandkosten. Bis 10 Positionen mit bzw. 11 ohne Versand passen samt Summe auf eine Seite; die Summe ragt nicht mehr in die Welle.
 - Lieferscheine: Eigentumsvorbehalt bleibt auf der letzten Seite frei, kurze Hinweise werden nicht zerteilt; Filialausgang ragt nicht mehr in die Fußzeile.
-- Tests: `tests/Feature/PdfDynamicPaginationTest.php`; bestehende Layout-Tests unverändert.
+- Tests: `tests/Feature/PdfDynamicPaginationTest.php` (Planung) und `tests/Feature/PdfLayoutGeometryTest.php` (rendert Angebot mit/ohne Logo und Lieferschein mit/ohne Logo echt mit Dompdf und misst jede Positionszeile).
+- Wartung: Die Profilwerte in `OfferDocumentLayout` und `DeliveryNoteLayout` sind an den aktuellen Vorlagen gemessen. Wird Kopf, Fuß oder Abschlussblock verändert, schlägt `PdfLayoutGeometryTest` fehl, sobald Zeilen in Fußzeile/Welle ragen oder Dompdf zusätzliche Seiten erzeugt; dann die Werte neu messen.
 
 ### Arabische Hinweise im Lieferschein (17.12.2026)
 

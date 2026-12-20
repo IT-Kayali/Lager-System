@@ -516,8 +516,9 @@
     /*
      * Dynamische Seitenlogik (App\Support\OfferDocumentLayout):
      * Seiten werden anhand der gemessenen Zeilenhöhen bis zur Welle gefüllt.
-     * Die letzte Seite hält Platz für Versandzeile, Summen und Dank frei;
-     * passt dieser Abschluss nicht, wandern die letzten Positionen mit.
+     * Seite 1 ist immer voll; passt der Abschluss (Versandzeile, Summen,
+     * Dank) nicht mehr darunter, erhält er die nächste Seite.
+     * Geprüft durch tests/Feature/PdfLayoutGeometryTest.php.
      */
     $chunks = \App\Support\OfferDocumentLayout::chunks($items, true, $hasShipping, $explicitVat && $taxRate > 0);
 
