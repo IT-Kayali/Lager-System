@@ -23,11 +23,11 @@ class Offer extends Model
     public const RESERVING_STATUSES = [self::STATUS_OFFER, self::STATUS_IN_PROGRESS, self::STATUS_READY];
     public const STATUS_LABELS = [self::STATUS_OFFER => 'Angebot', self::STATUS_IN_PROGRESS => 'In Bearbeitung', self::STATUS_READY => 'Abholbereit', self::STATUS_COMPLETED => 'Erledigt', self::STATUS_CANCELLED => 'Storniert', self::STATUS_RESERVATION_EXPIRED => 'Reservierung abgelaufen'];
 
-    protected $fillable = ['vat_rate', 'shipping_price_gross', 'shipping_method', 'carton_count', 'offer_number', 'customer_id', 'user_id', 'status', 'template_type', 'document_type', 'subtotal', 'total', 'reserved_until', 'completed_at', 'cancelled_at', 'reservation_released_at', 'notes', 'hellocash_invoice_number'];
+    protected $fillable = ['vat_rate', 'shipping_price_gross', 'shipping_method', 'carton_count', 'offer_number', 'customer_id', 'user_id', 'status', 'template_type', 'document_type', 'subtotal', 'total', 'reserved_until', 'completed_at', 'cancelled_at', 'reservation_released_at', 'notes', 'hellocash_invoice_number', 'content_updated_at'];
 
     protected function casts(): array
     {
-        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime', 'in_progress_at' => 'datetime'];
+        return ['vat_rate' => 'integer', 'shipping_price_gross' => 'decimal:2', 'carton_count' => 'integer', 'subtotal' => 'decimal:2', 'total' => 'decimal:2', 'reserved_until' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reservation_released_at' => 'datetime', 'status_changed_at' => 'datetime', 'in_progress_at' => 'datetime', 'content_updated_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -63,10 +63,22 @@ class Offer extends Model
     /**
      * ERP C: Festes Datum des Lagerlieferscheins – Beginn der Bearbeitung im
      * Lager (Übergabe „In Bearbeitung“); ohne Übergabe das Erstellungsdatum.
+     * Seit dem Angebotsverlauf (20.12.2026) drucken die PDFs documentDate();
+     * diese Methode liefert weiterhin das Übergabedatum an das Lager.
      */
     public function deliveryNoteDate(): \Carbon\CarbonInterface
     {
         return ($this->in_progress_at ?? $this->created_at ?? $this->freshTimestamp())->copy();
+    }
+
+    /**
+     * Dokumentdatum aller Angebots-PDFs (Angebot, Rechnung, Lager- und
+     * Kundenlieferschein): letzte inhaltliche Bearbeitung, sonst das
+     * Erstellungsdatum. Statuswechsel und Übergaben ändern es nicht.
+     */
+    public function documentDate(): \Carbon\CarbonInterface
+    {
+        return ($this->content_updated_at ?? $this->created_at ?? $this->freshTimestamp())->copy();
     }
 
     public function scopeLatestStatusChange(

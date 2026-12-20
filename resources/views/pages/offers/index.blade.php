@@ -115,9 +115,6 @@
                                 <div class="offer-date">
                                     {{ $offer->created_at?->format('d.m.Y H:i') }}
                                 </div>
-                                @if ($offer->updated_at && $offer->created_at && $offer->updated_at->format('YmdHi') > $offer->created_at->format('YmdHi'))
-                                    <div class="offer-date">Bearbeitet: {{ $offer->updated_at->format('d.m.Y H:i') }}</div>
-                                @endif
                             </td>
 
                             <td>

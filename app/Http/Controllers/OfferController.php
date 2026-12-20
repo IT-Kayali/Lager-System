@@ -89,7 +89,7 @@ class OfferController extends Controller
         ]);
     }
 
-    public function show(Offer $offer): View { $offer->load(['customer.group', 'items.product', 'internalNotes.user']); return view('pages.offers.show', compact('offer')); }
+    public function show(Offer $offer): View { $offer->load(['customer.group', 'items.product', 'internalNotes.user']); return view('pages.offers.show', ['offer' => $offer, 'history' => \App\Support\OfferHistory::for($offer, withPrices: true)]); }
     public function create(): View { app(ReservationReleaseService::class)->releaseExpired(); return view('pages.offers.create', ['offer' => new Offer(), 'customers' => $this->customers(), 'products' => $this->products(), 'templates' => $this->templates(), 'formItems' => collect([['product_id' => '', 'quantity' => '', 'line_total' => '']])]); }
 
     public function pricePreview(Request $request): JsonResponse
@@ -197,6 +197,7 @@ class OfferController extends Controller
                 throw ValidationException::withMessages(['items' => 'Dieses Angebot kann nicht mehr bearbeitet werden.']);
             }
 
+            $before = $this->editSnapshot($offer);
             $inventory = app(InventoryAvailability::class);
             $oldIds = $offer->items()->pluck('product_id');
             $products = $inventory->lockProducts($oldIds->merge($cleanItems->pluck('product_id')));
@@ -204,12 +205,13 @@ class OfferController extends Controller
             $products->load(['categories', 'priceTiers', 'manualPriceRules']);
             $prepared = $this->prepareItems($customer, $cleanItems, $products);
             $total = collect($prepared)->sum('line_total');
-            $offer->update(['vat_rate' => array_key_exists('vat_enabled', $data) ? (! empty($data['vat_enabled']) ? 19 : 0) : $offer->vat_rate, 'customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null, 'hellocash_invoice_number' => $data['hellocash_invoice_number'] ?? null]);
+            $offer->update(['vat_rate' => array_key_exists('vat_enabled', $data) ? (! empty($data['vat_enabled']) ? 19 : 0) : $offer->vat_rate, 'customer_id' => $customer->id, 'template_type' => $data['template_type'], 'shipping_method' => $data['shipping_method'] ?? null, 'shipping_price_gross' => $data['shipping_price_gross'] ?? null, 'carton_count' => $data['carton_count'] ?? null, 'subtotal' => $total, 'total' => $total, 'notes' => $data['notes'] ?? null, 'hellocash_invoice_number' => $data['hellocash_invoice_number'] ?? null, 'content_updated_at' => now()]);
             $offer->items()->delete();
             $this->syncOfferItems($offer, $prepared);
             // ERP A: „Bearbeitet“-Zeitpunkt auch bei reinen Positionsänderungen aktualisieren.
             $offer->touch();
-            ActivityLog::record('offer.updated', $offer, ['offer_number' => $offer->offer_number, 'total' => $total]);
+            // Angebotsverlauf: geänderte Felder und Positionen nachvollziehbar protokollieren.
+            ActivityLog::record('offer.updated', $offer, ['offer_number' => $offer->offer_number, 'old_total' => $before['total'], 'total' => $total] + $this->editChanges($before, $this->editSnapshot($offer->fresh())));
         }, 5);
 
         return redirect()->route('offers.show', $offer)->with('success', 'Angebot wurde aktualisiert.');
@@ -324,6 +326,60 @@ class OfferController extends Controller
         }
 
         return $pricing;
+    }
+
+    /** Vergleichbarer Stand eines Angebots für den Angebotsverlauf. */
+    private function editSnapshot(Offer $offer): array
+    {
+        $offer->loadMissing('customer');
+        $items = $offer->items()->orderBy('id')->get(['product_id', 'product_name', 'quantity']);
+
+        return [
+            'customer' => $offer->customer?->company_name,
+            'vat_rate' => (int) ($offer->vat_rate ?? 0),
+            'template_type' => $offer->template_type,
+            'shipping_method' => $offer->shipping_method,
+            'shipping_price_gross' => $offer->shipping_price_gross === null ? null : round((float) $offer->shipping_price_gross, 2),
+            'carton_count' => $offer->carton_count === null ? null : (int) $offer->carton_count,
+            'notes' => $offer->notes,
+            'hellocash_invoice_number' => $offer->hellocash_invoice_number,
+            'total' => round((float) $offer->total, 2),
+            'items' => $items->groupBy('product_id')->map(fn ($rows) => [
+                'product' => (string) $rows->first()->product_name,
+                'quantity' => round((float) $rows->sum('quantity'), 3),
+            ])->all(),
+        ];
+    }
+
+    /** Unterschiede zweier Stände; nur tatsächlich geänderte Werte. */
+    private function editChanges(array $before, array $after): array
+    {
+        $fields = [];
+        foreach (['customer', 'vat_rate', 'template_type', 'shipping_method', 'shipping_price_gross', 'carton_count', 'hellocash_invoice_number'] as $field) {
+            if ($before[$field] !== $after[$field]) {
+                $fields[$field] = ['old' => $before[$field], 'new' => $after[$field]];
+            }
+        }
+        if ((string) $before['notes'] !== (string) $after['notes']) {
+            $fields['notes'] = ['old' => null, 'new' => null];
+        }
+
+        $items = ['added' => [], 'removed' => [], 'changed' => []];
+        foreach ($after['items'] as $productId => $item) {
+            $old = $before['items'][$productId] ?? null;
+            if ($old === null) {
+                $items['added'][] = $item;
+            } elseif (abs($old['quantity'] - $item['quantity']) > 0.0005) {
+                $items['changed'][] = ['product' => $item['product'], 'old' => $old['quantity'], 'new' => $item['quantity']];
+            }
+        }
+        foreach ($before['items'] as $productId => $item) {
+            if (! isset($after['items'][$productId])) {
+                $items['removed'][] = $item;
+            }
+        }
+
+        return ['changes' => $fields, 'items' => array_filter($items)];
     }
 
     private function syncOfferItems(Offer $offer, array $prepared): void { foreach ($prepared as $item) $offer->items()->create($item); }

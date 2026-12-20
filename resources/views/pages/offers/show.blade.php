@@ -92,5 +92,6 @@
         </aside>
     </div>
 
+    <x-offer-history :entries="$history" />
 
 </x-layouts.premium>

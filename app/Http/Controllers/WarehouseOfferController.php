@@ -85,6 +85,8 @@ class WarehouseOfferController extends Controller
         return view('pages.warehouse-offers.show', [
             'offer' => $offer,
             'nextStatuses' => $this->nextStatuses($offer),
+            // Angebotsverlauf ohne Preise (Lageransicht enthält keine Preisdaten).
+            'history' => \App\Support\OfferHistory::for($offer, withPrices: false),
         ]);
     }
 
