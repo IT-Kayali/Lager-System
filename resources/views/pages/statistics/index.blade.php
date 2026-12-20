@@ -964,42 +964,24 @@
                     </div>
                 </div>
 
+                @php
+                    // ERP15: Bestand je Einheit (Gramm in kg) statt einer Mischsumme.
+                    $stockUnitTotals = $stock['unit_totals'] ?? [];
+                @endphp
+
                 <div class="statistics-stock-grid">
-                    <div class="statistics-stock-item">
-                        <span>Gesamtbestand</span>
-                        <strong>
-                            {{ number_format(
-                                (float) ($stock['total_stock'] ?? 0),
-                                2,
-                                ',',
-                                '.'
-                            ) }}
-                        </strong>
-                    </div>
-
-                    <div class="statistics-stock-item">
-                        <span>Reserviert</span>
-                        <strong>
-                            {{ number_format(
-                                (float) ($stock['reserved_stock'] ?? 0),
-                                2,
-                                ',',
-                                '.'
-                            ) }}
-                        </strong>
-                    </div>
-
-                    <div class="statistics-stock-item">
-                        <span>Verfügbar</span>
-                        <strong>
-                            {{ number_format(
-                                (float) ($stock['available_stock'] ?? 0),
-                                2,
-                                ',',
-                                '.'
-                            ) }}
-                        </strong>
-                    </div>
+                    @foreach (['total' => 'Gesamtbestand', 'reserved' => 'Reserviert', 'available' => 'Verfügbar'] as $stockKey => $stockLabel)
+                        <div class="statistics-stock-item">
+                            <span>{{ $stockLabel }}</span>
+                            <div class="statistics-stock-units">
+                                @forelse ($stockUnitTotals as $unitTotal)
+                                    <strong>{{ \App\Support\GermanNumber::quantity($unitTotal[$stockKey]) }} <small>{{ $unitTotal['label'] }}</small></strong>
+                                @empty
+                                    <strong>0</strong>
+                                @endforelse
+                            </div>
+                        </div>
+                    @endforeach
 
                     <div class="statistics-stock-item">
                         <span>Niedrig / kritisch</span>

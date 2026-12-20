@@ -572,6 +572,9 @@ class StatisticsService
             'total_stock' => (float) $rows->sum('total'),
             'available_stock' => (float) $rows->sum('available'),
             'reserved_stock' => (float) $rows->sum('reserved'),
+            // ERP15: Bestand je Einheit (Gramm → kg, Liter, Stück) statt einer Mischsumme.
+            // Die Aufteilung nach Kategorien steht in den Kategorieseiten.
+            'unit_totals' => \App\Support\StockUnitTotals::fromRows($rows),
             'ok_count' => $rows->where('status', 'ok')->count(),
             'low_count' => $rows->where('status', 'low')->count(),
             'critical_count' => $rows->where('status', 'critical')->count(),

@@ -294,6 +294,24 @@
     font-weight: 950;
 }
 
+/* ERP15: Bestand je Einheit (kg, L, Stück) */
+.statistics-stock-units {
+    margin-top: 6px;
+}
+
+.statistics-stock-units strong {
+    margin-top: 2px;
+    font-size: 17px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.statistics-stock-units small {
+    color: #81786d;
+    font-size: 11px;
+    font-weight: 900;
+}
+
 .statistics-inline-badge {
     display: inline-flex;
     align-items: center;
