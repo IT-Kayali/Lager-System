@@ -39,6 +39,7 @@ final class ActivityLogPresenter
         'customers.profile_export' => 'Kundenauszug exportiert',
         'customers.wallet_automatic_removed' => 'Automatische Kundenguthaben entfernt',
         'wallet.erp07_erroneous_debits_removed' => 'Fehlerhafte Guthabenbuchungen entfernt',
+        'batch.deleted' => 'Charge gelöscht',
         'supplier.created' => 'Lieferant angelegt',
         'supplier.updated' => 'Lieferant bearbeitet',
         'supplier.deleted' => 'Lieferant gelöscht',
@@ -57,6 +58,7 @@ final class ActivityLogPresenter
         'Offer' => 'Angebot',
         'Customer' => 'Kunde',
         'Product' => 'Produkt',
+        'ProductBatch' => 'Charge',
         'ProductPriceTier' => 'Preisstufe',
         'ManualPriceRule' => 'Manueller Preis',
         'Supplier' => 'Lieferant',
@@ -112,6 +114,10 @@ final class ActivityLogPresenter
             $customer = $customers->get($activity->entity_id);
 
             return 'Kunde '.trim($customer->customer_number.' · '.$customer->company_name, ' ·');
+        }
+
+        if ($text('batch_number') !== '') {
+            return trim('Charge '.$text('batch_number').($text('product_name') !== '' ? ' · Produkt '.$text('product_name') : ''));
         }
 
         if ($text('product_name') !== '') {

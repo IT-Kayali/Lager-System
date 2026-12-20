@@ -39,7 +39,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | ERP E (Teil): Mengen in allen PDFs ohne Nachkommastellen („1.000“) | [#188](https://github.com/IT-Kayali/Lager-System/pull/188) · gemergt | Installiert am 16.12.2026; keine Migration |
 | Fix: Arabische Hinweise im Lager-/Kundenlieferschein verbunden und rechtsbündig | [#189](https://github.com/IT-Kayali/Lager-System/pull/189) · gemergt | Installiert am 17.12.2026; keine Migration |
 | Fix: Dynamische Seitenaufteilung aller PDFs (Angebot, Rechnung, Lieferscheine, Filialausgang) | [#190](https://github.com/IT-Kayali/Lager-System/pull/190), [#191](https://github.com/IT-Kayali/Lager-System/pull/191) · gemergt | Installiert am 18./20.12.2026; keine Migration |
-| Leere Chargen als „Ausgebucht“ gekennzeichnet (Chargenliste, Produktdetail) | Branch `feature/chargen-ausgebucht-kennzeichnen` | Browser-Abnahme am 20.12.2026 bestanden; keine Migration |
+| Leere Chargen als „Ausgebucht“ gekennzeichnet (Chargenliste, Produktdetail) | [#192](https://github.com/IT-Kayali/Lager-System/pull/192) · gemergt | Installiert am 20.12.2026; keine Migration |
+| Chargenlöschung im Aktivitätsprotokoll („Charge gelöscht“) | Branch `feature/chargen-loeschung-protokollieren` | Browser-Abnahme am 20.12.2026 bestanden; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -302,8 +303,9 @@ Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden ange
 ### Ausgebuchte Chargen (20.12.2026)
 
 - Chargen mit Menge 0 bleiben als Nachweis erhalten und werden nicht ausgeblendet. In der Chargenliste ist die Zeile grau und der FIFO-Status zeigt „Ausgebucht“; im Produktdetail ist die Karte grau mit Kennzeichen „Ausgebucht“.
-- Das Löschen leerer Chargen über die Chargenliste bleibt für Manager und Lager unverändert möglich. Löschungen von Chargen werden nicht im Aktivitätsprotokoll erfasst.
-- Test: `tests/Feature/BatchDepletedLabelTest.php`.
+- Das Löschen leerer Chargen über die Chargenliste bleibt für Manager und Lager unverändert möglich.
+- Seit 20.12.2026 wird jede Chargenlöschung als `batch.deleted` im Aktivitätsprotokoll erfasst (Benutzer, Zeitpunkt, IP, Batchnummer, Produkt, Wareneingang, Ablaufdatum, Anzahl verknüpfter Lagerbewegungen) und im Dashboard als „Charge gelöscht – Charge … · Produkt …“ angezeigt. Prüfung, Löschung und Protokoll laufen in einer Transaktion mit Zeilensperre. Frühere Löschungen sind nicht rekonstruierbar.
+- Tests: `tests/Feature/BatchDepletedLabelTest.php`, `tests/Feature/BatchDeletionActivityLogTest.php`.
 
 ### Dynamische Seitenaufteilung der PDFs (18.12.2026)
 

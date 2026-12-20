@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\ApplicationSetting;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -179,13 +180,38 @@ class BatchController extends Controller
 
     public function destroy(ProductBatch $batch): RedirectResponse
     {
-        if ((float) $batch->quantity > 0) {
+        // Prüfung, Löschung und Protokoll in einer Transaktion: Eine parallele
+        // Buchung auf diese Charge kann zwischen Prüfung und Löschung nicht
+        // dazwischenkommen, und jede Löschung bleibt nachvollziehbar.
+        $deleted = DB::transaction(function () use ($batch) {
+            $locked = ProductBatch::query()->with('product')->lockForUpdate()->find($batch->getKey());
+
+            if ($locked === null || (float) $locked->quantity > 0) {
+                return false;
+            }
+
+            $properties = [
+                'batch_id' => $locked->id,
+                'batch_number' => $locked->batch_number,
+                'product_id' => $locked->product_id,
+                'product_name' => $locked->product?->name,
+                'quantity' => (float) $locked->quantity,
+                'received_at' => $locked->received_at?->toDateString(),
+                'expires_at' => $locked->expires_at?->toDateString(),
+                'stock_movements' => StockMovement::query()->where('product_batch_id', $locked->id)->count(),
+            ];
+
+            $locked->delete();
+            ActivityLog::record('batch.deleted', null, $properties);
+
+            return true;
+        });
+
+        if (! $deleted) {
             return redirect()
                 ->route('batches.index')
                 ->with('error', 'Charge kann nur gelöscht werden, wenn die Menge 0 ist.');
         }
-
-        $batch->delete();
 
         return redirect()
             ->route('batches.index')
