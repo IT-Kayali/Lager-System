@@ -234,3 +234,4 @@
             width: 100%;
         }
     }
+.batch-row-depleted td{background:#f6f4f0!important;color:#6b665e!important}.batch-row-depleted .batch-number-pill{background:#e7e3dc;color:#5f5a52}.batch-row-depleted .batch-product-cell strong{color:#5f5a52}.fifo-status-pill.depleted{background:#ece9e4;border-color:#cfc8bc;color:#5f5a52}

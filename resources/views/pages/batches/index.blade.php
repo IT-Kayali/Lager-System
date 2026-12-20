@@ -58,7 +58,7 @@
                             $unitLabels = ['gram' => 'Gramm', 'liter' => 'Liter', 'piece' => 'Stück'];
                             $unitLabel = $unitLabels[$batch->product?->unit] ?? ($batch->product?->unit ?? '');
                         @endphp
-                        <tr>
+                        <tr class="{{ $quantity <= 0 ? 'batch-row-depleted' : '' }}">
                             <td><span class="batch-number-pill"><i class="bi bi-upc-scan"></i>{{ $batch->batch_number }}</span></td>
                             <td><div class="batch-product-cell"><strong>{{ $batch->product?->name ?: '—' }}</strong><span>{{ $batch->product?->product_code ?: 'Kein Produktcode' }}</span></div></td>
                             <td><span class="batch-quantity {{ $quantity <= 0 ? 'empty' : '' }}">{{ number_format($quantity, 2, ',', '.') }}</span><span class="batch-unit">{{ $unitLabel }}</span></td>
@@ -70,7 +70,7 @@
                                 @endif
                             </td>
                             <td><span class="batch-date">{{ $batch->received_at?->format('d.m.Y') ?: '—' }}</span></td>
-                            <td><span class="fifo-status-pill"><i class="bi bi-layers"></i>Ältere zuerst</span></td>
+                            <td>@if ($quantity <= 0)<span class="fifo-status-pill depleted" title="Vollständig ausgebucht – bleibt als Nachweis erhalten"><i class="bi bi-archive"></i>Ausgebucht</span>@else<span class="fifo-status-pill"><i class="bi bi-layers"></i>Ältere zuerst</span>@endif</td>
                             <td><div class="premium-actions batches-actions"><a class="premium-icon-btn" href="{{ route('batches.edit', $batch) }}" title="Bearbeiten"><i class="bi bi-pencil-square"></i></a><form method="POST" action="{{ route('batches.destroy', $batch) }}" data-confirm="Charge wirklich löschen?">@csrf @method('DELETE')<button class="premium-icon-btn premium-danger" type="submit" title="Löschen"><i class="bi bi-trash"></i></button></form></div></td>
                         </tr>
                     @empty
