@@ -181,6 +181,8 @@
 @php
     $documentTitle = ($documentType ?? null) === 'invoice' ? 'INVOICE' : 'PRICE OFFER';
     $numberLabel = ($documentType ?? null) === 'invoice' ? 'INVOICE NR.:' : 'OFFER NR.:';
+    // Angebote ohne Logo: Nummer ohne Präfix (AL00111 → 00111); Rechnungen unverändert.
+    $displayNumber = ($documentType ?? null) === 'invoice' ? $offer->offer_number : $offer->offerNumberWithoutPrefix();
 
     $customerAddressLines = [];
     if ($offer->customer) {
@@ -265,7 +267,7 @@
                 <div class="title">{{ $documentTitle }}</div>
 
                 <div class="meta">
-                    <strong>{{ $numberLabel }}</strong> {{ $offer->offer_number }}<br>
+                    <strong>{{ $numberLabel }}</strong> {{ $displayNumber }}<br>
                     {{-- Dokumentdatum: letzte inhaltliche Bearbeitung, sonst Erstellungsdatum.
                          Angebot: „Valid until“ in derselben Zeile (Seitenaufteilung unverändert). --}}
                     <strong>Date:</strong> {{ $offer->documentDate()->format('d.m.Y') }}
@@ -282,7 +284,7 @@
             @else
                 <div class="title">{{ $documentTitle }}</div>
                 <div class="meta">
-                    <strong>{{ $numberLabel }}</strong> {{ $offer->offer_number }}
+                    <strong>{{ $numberLabel }}</strong> {{ $displayNumber }}
                 </div>
             @endif
 
