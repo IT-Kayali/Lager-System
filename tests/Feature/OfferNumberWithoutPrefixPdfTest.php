@@ -13,9 +13,10 @@ use App\Models\Product;
  */
 function offerNumberPdfHtml(string $view, string $documentType = 'offer', string $number = 'AL00111'): array
 {
-    $group = CustomerGroup::query()->create(['name' => 'Nr Gruppe', 'slug' => 'nr-gruppe-'.$number, 'color' => '#D4AD16']);
-    $customer = Customer::query()->create(['customer_group_id' => $group->id, 'company_name' => 'Nr Kunde']);
-    $product = Product::query()->create(['name' => 'Nr Duft '.$number, 'unit' => 'gram', 'minimum_stock' => 0]);
+    $suffix = substr(md5($number), 0, 8);
+    $group = CustomerGroup::query()->create(['name' => 'Nr Gruppe '.$suffix, 'slug' => 'nr-gruppe-'.$suffix, 'color' => '#D4AD16']);
+    $customer = Customer::query()->create(['customer_group_id' => $group->id, 'company_name' => 'Nr Kunde '.$suffix]);
+    $product = Product::query()->create(['name' => 'Nr Duft '.$suffix, 'unit' => 'gram', 'minimum_stock' => 0]);
 
     $offer = Offer::query()->create([
         'offer_number' => $number, 'customer_id' => $customer->id, 'status' => Offer::STATUS_COMPLETED,
