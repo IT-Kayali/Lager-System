@@ -81,6 +81,19 @@ class Offer extends Model
         return ($this->content_updated_at ?? $this->created_at ?? $this->freshTimestamp())->copy();
     }
 
+    /**
+     * Angebotsnummer ohne Buchstaben-Präfix (z. B. „AL00111“ → „00111“) für die
+     * PDF-Vorlage ohne Logo. Die gespeicherte Nummer bleibt unverändert; ohne
+     * Ziffernteil wird die vollständige Nummer ausgegeben.
+     */
+    public function offerNumberWithoutPrefix(): string
+    {
+        $number = (string) $this->offer_number;
+        $digits = preg_replace('/^[^0-9]+/', '', $number);
+
+        return $digits === '' || $digits === null ? $number : $digits;
+    }
+
     public function scopeLatestStatusChange(
         \Illuminate\Database\Eloquent\Builder $query
     ): \Illuminate\Database\Eloquent\Builder {
