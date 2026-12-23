@@ -63,7 +63,7 @@
                 <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
 
                 @if ($hasWarningFilters)
-                    <a href="{{ route('warnings.index') }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
+                    <a href="{{ route('warnings.index', ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
                 @endif
             </form>
         </div>

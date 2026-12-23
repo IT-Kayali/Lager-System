@@ -50,7 +50,7 @@
                 <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
 
                 @if ($hasCustomerFilters)
-                    <a href="{{ route('customers.index') }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
+                    <a href="{{ route('customers.index', ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
                 @endif
             </form>
         </div>

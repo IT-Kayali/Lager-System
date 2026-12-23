@@ -35,7 +35,7 @@
                 <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
 
                 @if (! empty($search) || ($searchField ?? 'all') !== 'all' || ($exact ?? false))
-                    <a href="{{ route('batches.index') }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
+                    <a href="{{ route('batches.index', ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
                 @endif
             </form>
         </div>

@@ -50,7 +50,7 @@
                 </button>
 
                 @if ($search || $selectedStatus || ($searchField ?? 'all') !== 'all' || ($exact ?? false))
-                    <a href="{{ route('offers.index') }}" class="premium-btn">
+                    <a href="{{ route('offers.index', ['reset' => 1]) }}" class="premium-btn">
                         <i class="bi bi-x-lg"></i>
                         Zurücksetzen
                     </a>

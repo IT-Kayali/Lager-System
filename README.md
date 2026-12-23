@@ -43,7 +43,8 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Chargenlöschung im Aktivitätsprotokoll („Charge gelöscht“) | [#193](https://github.com/IT-Kayali/Lager-System/pull/193) · gemergt | Installiert am 20.12.2026; keine Migration |
 | Angebotsverlauf (jede Änderung, Übergaben Verkauf ↔ Lager) und PDF-Datum = letzte Bearbeitung | [#194](https://github.com/IT-Kayali/Lager-System/pull/194) · gemergt | Installiert am 20.12.2026; Migration `2026_12_20_220000_add_content_updated_at_to_offers_table` |
 | ERP15: Lagerbestand nach Einheiten (kg, L, Stück) in der Statistik und je Kategorie in Kategorieliste und -vorschau | [#195](https://github.com/IT-Kayali/Lager-System/pull/195) · gemergt | Installiert am 20.12.2026; keine Migration |
-| Angebots-PDF ohne Logo: Angebotsnummer ohne Präfix (AL00261 → 00261) | Branch `feature/angebotsnummer-ohne-praefix-vorlage-ohne-logo` | Browser-Abnahme am 21.12.2026 bestanden; keine Migration |
+| Angebots-PDF ohne Logo: Angebotsnummer ohne Präfix (AL00261 → 00261) | [#196](https://github.com/IT-Kayali/Lager-System/pull/196) · gemergt | Installiert am 21.12.2026; keine Migration |
+| Listenfilter bleiben beim Wechsel Liste ↔ Detail erhalten, werden beim Bereichswechsel und Browser-Schließen verworfen | Branch `feature/listenfilter-merken` | Browser-Abnahme am 23.12.2026 bestanden; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -302,6 +303,13 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Listenfilter merken (23.12.2026)
+
+- Middleware `App\Http\Middleware\RememberListFilters` (Web-Gruppe): Filter, Suche und Seite einer Liste werden in der Sitzung gemerkt. Wird die Liste ohne Parameter aufgerufen (Menü, „Zurück“-Button, Browser-Zurück), leitet sie auf die gemerkte Ansicht weiter, solange der Benutzer im Bereich der Liste geblieben ist (z. B. Angebotsliste → Angebot → Bearbeiten/PDF → Liste).
+- Verworfen wird der Filter beim Aufruf einer Seite außerhalb des Bereichs (auch einer anderen Liste), mit „Zurücksetzen“ (`?reset=1`) und in einer neuen Browsersitzung: Die Zuordnung hängt an dem Sitzungs-Cookie `erp_list_context` ohne Ablaufdatum (HttpOnly, Secure). Die Login-Sitzung bleibt unverändert. Browser mit „Sitzung wiederherstellen“ können Sitzungs-Cookies behalten.
+- Listen und Bereiche: `RememberListFilters::LISTS` (Angebote, Lager-Angebote, Kunden, Produkte inkl. Verkauf, Chargen, Filialausgänge Lager/Verkauf, Kategorien, Lieferanten, Warnungen, Sicherheit). Nur echte Seitenaufrufe (GET, keine AJAX-/JSON-Anfragen) zählen; leere Felder werden nicht gemerkt; Meldungen bleiben über die Weiterleitung erhalten. Die Controller validieren die Parameter unverändert.
+- Keine Migration. Tests: `tests/Feature/RememberListFiltersTest.php`.
 
 ### Angebotsnummer ohne Präfix in der Vorlage ohne Logo (21.12.2026)
 
