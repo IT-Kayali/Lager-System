@@ -8,9 +8,9 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 **Repository:** `IT-Kayali/Lager-System`
 
-## Aktueller Projekt- und Produktionsstand – 03.12.2026
+## Aktueller Projekt- und Produktionsstand – 23.12.2026
 
-**Letzter produktiv bestätigter Funktionsstand:** `95caf320afd6f3cad5b5c268985add865a6b4d6a` (PR #165). Die nachfolgende README-Pflege ändert ausschließlich die Dokumentation.
+**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #198 (Listenfilter-Ablaufzeit, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
 
 | Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
 | --- | --- | --- |
@@ -19,6 +19,10 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Dynamische Ausblendung vollständig leerer Preisspalten | [#163](https://github.com/IT-Kayali/Lager-System/pull/163) · `1585f8b` | Installiert; Kompaktexport und vollständige Importvorlage praktisch bestätigt |
 | Eigene Passwortänderung unter strenger CSP | [#164](https://github.com/IT-Kayali/Lager-System/pull/164) · `d4d6ef1` | Installiert; erfolgreiche Passwortänderung vom Betreiber bestätigt |
 | Preisimport trotz leerer Excel-Randformatierungen | [#165](https://github.com/IT-Kayali/Lager-System/pull/165) · `95caf32` | Installiert; Einlesen der zuvor abgelehnten Datei vom Betreiber bestätigt |
+| ERP01: Optionale 19 % Mehrwertsteuer bei Angeboten | [#166](https://github.com/IT-Kayali/Lager-System/pull/166) · gemergt | Installiert am 14.12.2026 |
+| ERP02: Eine Preisstufe für alle Kundengruppen | [#167](https://github.com/IT-Kayali/Lager-System/pull/167) · gemergt | Installiert am 15.12.2026 |
+| ERP03: Automatische Batchnummer max. 10 Stellen mit Präfix OW | [#168](https://github.com/IT-Kayali/Lager-System/pull/168) · gemergt | Installiert am 15.12.2026 |
+| ERP06: Filialausgang ohne 504 bei vielen Positionen (Verkauf und Lager) | [#169](https://github.com/IT-Kayali/Lager-System/pull/169) · gemergt | Installiert am 15.12.2026 |
 | ERP07: Heutige Preise rückwirkend bei Statistik und Bestellungen | [#170](https://github.com/IT-Kayali/Lager-System/pull/170) · gemergt | Installiert am 15.12.2026; einmalige Preiskorrektur produktiv ausgeführt, fehlerhafte automatische Guthabenbuchungen bereinigt |
 | ERP09: Firmenname und Kundenname trennen | [#171](https://github.com/IT-Kayali/Lager-System/pull/171), [#172](https://github.com/IT-Kayali/Lager-System/pull/172) · gemergt | Installiert am 15./16.12.2026; Kundensuche über Kundenname, Feld „Stadt allgemein“ entfernt |
 | ERP10: Kunden-Excel-Export und -Import | [#173](https://github.com/IT-Kayali/Lager-System/pull/173) · gemergt | Installiert am 16.12.2026; keine Migration |
@@ -44,9 +48,47 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Angebotsverlauf (jede Änderung, Übergaben Verkauf ↔ Lager) und PDF-Datum = letzte Bearbeitung | [#194](https://github.com/IT-Kayali/Lager-System/pull/194) · gemergt | Installiert am 20.12.2026; Migration `2026_12_20_220000_add_content_updated_at_to_offers_table` |
 | ERP15: Lagerbestand nach Einheiten (kg, L, Stück) in der Statistik und je Kategorie in Kategorieliste und -vorschau | [#195](https://github.com/IT-Kayali/Lager-System/pull/195) · gemergt | Installiert am 20.12.2026; keine Migration |
 | Angebots-PDF ohne Logo: Angebotsnummer ohne Präfix (AL00261 → 00261) | [#196](https://github.com/IT-Kayali/Lager-System/pull/196) · gemergt | Installiert am 21.12.2026; keine Migration |
-| Listenfilter bleiben beim Wechsel Liste ↔ Detail erhalten, werden beim Bereichswechsel und Browser-Schließen verworfen | Branch `feature/listenfilter-merken` | Browser-Abnahme am 23.12.2026 bestanden; keine Migration |
+| Listenfilter bleiben beim Wechsel Liste ↔ Detail erhalten, werden beim Bereichswechsel und Browser-Schließen verworfen | [#197](https://github.com/IT-Kayali/Lager-System/pull/197) · gemergt | Installiert am 23.12.2026; keine Migration |
+| Listenfilter verfallen zusätzlich nach 30 Minuten ohne Seitenaufruf | [#198](https://github.com/IT-Kayali/Lager-System/pull/198) · gemergt | Installiert am 23.12.2026; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
+
+### Stand der ERP-Änderungsliste (23.12.2026)
+
+Grundlage: Git-Historie und diese README. Punkte ohne Nachweis sind als offen geführt.
+
+| Punkt | Inhalt | Status |
+| --- | --- | --- |
+| 01 | Optionale 19 % MwSt. | Abgeschlossen (#166) |
+| 02 | Eine Preisstufe für alle Kundengruppen | Abgeschlossen (#167) |
+| 03 | Batchnummer max. 10 Stellen, Präfix OW | Abgeschlossen (#168) |
+| 04 | Produktpreis für alle Kategorien gleichzeitig | Offen (kein Umsetzungsnachweis) |
+| 05 | Nachkommastellen bei Mengen und Excel-Dateien | Teilweise: Angebotsformular (ERP I, #187) und PDFs (ERP E, #188); Excel-Dateien ohne Nachweis |
+| 06 | 504 beim Filialausgang | Abgeschlossen (#169) |
+| 07 | Heutige Preise rückwirkend in Statistik und Bestellungen | Abgeschlossen (#170) |
+| 08 | Präfix der Angebots-/Bestellnummern entfernen | Teilweise: Angebots-PDF der Vorlage ohne Logo (#196); sonst zurückgestellt |
+| 09 | Firmenname und Kundenname trennen | Abgeschlossen (#171, #172) |
+| 10 | Kundenexport als Excel | Abgeschlossen (#173) |
+| 11 | Export aus dem Kundenprofil | Abgeschlossen (#174); Lieferscheine über Kundenlieferschein (D) |
+| 12 | Rückerstattungen nach Preisänderungen, automatische Guthaben | Abgeschlossen (#175) |
+| 13 | Programmcode unter „Letzte Aktivitäten“ | Abgeschlossen (#176) |
+| 14 | Anzahl meist-/wenigstverkaufter Artikel | Abgeschlossen (#177, #178) |
+| 15 | Lagerübersicht nach Einheiten und Kategorien | Abgeschlossen (#195) |
+| 16 | USt-ID-Prüfung über API | Zukünftige Planung |
+| 17 | Adresszusatz | Abgeschlossen (#179) |
+| 18 | „Zwischensumme“ → „Netto“ | Abgeschlossen (#180) |
+| 19 | Zahlen in PDFs linksbündig | Abgeschlossen (#180) |
+| A | Bearbeitungsdatum zusätzlich anzeigen | Umgesetzt (#181); seit #194 durch den Angebotsverlauf ersetzt |
+| B | Angebotsdatum bei Rückgabe Lager → Verkauf | Per Entscheidung vom 20.12.2026 ersetzt (#194): Rückgabe wird im Verlauf protokolliert, Dokumentdatum = letzte inhaltliche Bearbeitung |
+| C | Festes Lieferscheindatum | Umgesetzt (#182); seit #194 Dokumentdatum = letzte inhaltliche Bearbeitung |
+| D | Kundenlieferschein, HelloCash-Nummer | Abgeschlossen (#183, #184) |
+| E | Angebots-PDF überarbeiten | Teilweise: Positionsspalte, Spalten, Versandkosten, Mengenformat (#154, #180, #188, #190); Kilogrammpreise für Duftöle ohne Nachweis |
+| F | Gesamtmengen je Kategorie und Einheit | Abgeschlossen (#195, zusammen mit 15) |
+| G | Produkte ohne Kategorie filtern | Abgeschlossen (#185) |
+| H | Verfügbare Menge im Excel-Produktexport | Abgeschlossen (#186) |
+| I | Mengen ohne Nachkommastellen bei der Angebotserstellung | Abgeschlossen (#187) |
+
+Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198).
 
 **Offene Punkte:** Die Bestätigung der finalen Preisübernahme aus der zuletzt bearbeiteten Geschäftsdatei und ein anschließender vollständiger Datenabgleich sind nicht dokumentiert. Die fachliche Prüfung der Altangebote, der gesonderte Angebotspreis-Browsertest nach ERP11.2, der Produktarchiv-Bereich und die verbleibenden Security-Hardening-Aufgaben bleiben separat offen. Historische Mengen-, Preis- und Benutzerzahlen in dieser README sind datierte Momentaufnahmen und keine laufenden Live-Zähler.
 
@@ -307,7 +349,7 @@ Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden ange
 ### Listenfilter merken (23.12.2026)
 
 - Middleware `App\Http\Middleware\RememberListFilters` (Web-Gruppe): Filter, Suche und Seite einer Liste werden in der Sitzung gemerkt. Wird die Liste ohne Parameter aufgerufen (Menü, „Zurück“-Button, Browser-Zurück), leitet sie auf die gemerkte Ansicht weiter, solange der Benutzer im Bereich der Liste geblieben ist (z. B. Angebotsliste → Angebot → Bearbeiten/PDF → Liste).
-- Verworfen wird der Filter beim Aufruf einer Seite außerhalb des Bereichs (auch einer anderen Liste), mit „Zurücksetzen“ (`?reset=1`) und in einer neuen Browsersitzung: Die Zuordnung hängt an dem Sitzungs-Cookie `erp_list_context` ohne Ablaufdatum (HttpOnly, Secure). Die Login-Sitzung bleibt unverändert. Browser mit „Sitzung wiederherstellen“ können Sitzungs-Cookies behalten.
+- Verworfen wird der Filter beim Aufruf einer Seite außerhalb des Bereichs (auch einer anderen Liste), mit „Zurücksetzen“ (`?reset=1`) und in einer neuen Browsersitzung: Die Zuordnung hängt an dem Sitzungs-Cookie `erp_list_context` ohne Ablaufdatum (HttpOnly, Secure). Die Login-Sitzung bleibt unverändert. Browser mit „Sitzung wiederherstellen“ können Sitzungs-Cookies behalten; deshalb verfallen gemerkte Filter zusätzlich nach 30 Minuten ohne Seitenaufruf (`RememberListFilters::IDLE_MINUTES`).
 - Listen und Bereiche: `RememberListFilters::LISTS` (Angebote, Lager-Angebote, Kunden, Produkte inkl. Verkauf, Chargen, Filialausgänge Lager/Verkauf, Kategorien, Lieferanten, Warnungen, Sicherheit). Nur echte Seitenaufrufe (GET, keine AJAX-/JSON-Anfragen) zählen; leere Felder werden nicht gemerkt; Meldungen bleiben über die Weiterleitung erhalten. Die Controller validieren die Parameter unverändert.
 - Keine Migration. Tests: `tests/Feature/RememberListFiltersTest.php`.
 
