@@ -107,3 +107,14 @@ it('merkt sich leere Filter nicht und leitet nicht auf sich selbst weiter', func
 
     $this->get(route('offers.index'))->assertOk();
 });
+
+it('verwirft den Filter nach 30 Minuten ohne Seitenaufruf', function () {
+    applyOfferFilter($this);
+
+    $this->travel(RememberListFilters::IDLE_MINUTES - 1)->minutes();
+    $this->get(route('offers.index'))
+        ->assertRedirect(route('offers.index', ['status' => 'in_progress']));
+
+    $this->travel(RememberListFilters::IDLE_MINUTES + 1)->minutes();
+    $this->get(route('offers.index'))->assertOk();
+});

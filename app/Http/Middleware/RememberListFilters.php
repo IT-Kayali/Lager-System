@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
  * - Der Filter gilt nur für die laufende Browsersitzung: Er ist an ein
  *   Sitzungs-Cookie ohne Ablaufdatum gebunden, das beim Schließen des
  *   Browsers verfällt (die Login-Sitzung selbst bleibt unverändert).
+ * - Zusätzlich verfällt der Filter nach IDLE_MINUTES ohne Seitenaufruf.
+ *   Das deckt Browser ab, die beim Neustart Sitzungs-Cookies wiederherstellen.
  *
  * Es werden nur echte Seitenaufrufe (GET, keine AJAX-/JSON-Anfragen)
  * berücksichtigt. Gespeichert wird ausschließlich in der eigenen Sitzung;
@@ -29,6 +31,9 @@ class RememberListFilters
     public const SESSION_KEY = 'list_filters';
 
     public const COOKIE = 'erp_list_context';
+
+    /** Gemerkte Filter verfallen nach dieser Zeit ohne Seitenaufruf. */
+    public const IDLE_MINUTES = 30;
 
     /** Listenroute => Routennamen-Präfix ihres Bereichs. */
     public const LISTS = [
@@ -66,6 +71,11 @@ class RememberListFilters
 
         $routeName = (string) $request->route()?->getName();
         $lists = is_array($state['lists'] ?? null) ? $state['lists'] : [];
+
+        $lastSeen = (int) ($state['seen_at'] ?? 0);
+        if ($lastSeen > 0 && now()->getTimestamp() - $lastSeen > self::IDLE_MINUTES * 60) {
+            $lists = [];
+        }
 
         // Filter anderer Bereiche verwerfen (auch beim Wechsel Liste → andere Liste).
         foreach (array_keys($lists) as $listRoute) {
@@ -151,6 +161,10 @@ class RememberListFilters
 
     private function store(Request $request, string $context, array $lists): void
     {
-        $request->session()->put(self::SESSION_KEY, ['context' => $context, 'lists' => $lists]);
+        $request->session()->put(self::SESSION_KEY, [
+            'context' => $context,
+            'lists' => $lists,
+            'seen_at' => now()->getTimestamp(),
+        ]);
     }
 }
