@@ -44,7 +44,7 @@
                 <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
 
                 @if ($hasCategoryFilters)
-                    <a href="{{ route('product-categories.index') }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
+                    <a href="{{ route('product-categories.index', ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
                 @endif
             </form>
         </div>

@@ -70,7 +70,7 @@
                 <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
 
                 @if ($hasBranchFilters)
-                    <a href="{{ route($indexRoute) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
+                    <a href="{{ route($indexRoute, ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
                 @endif
             </form>
         </div>

@@ -49,7 +49,7 @@
                 </button>
 
                 @if (! empty($search) || ($searchField ?? 'all') !== 'all' || ($exact ?? false) || ($category ?? '') !== '')
-                    <a href="{{ route($productIndexRoute) }}" class="premium-btn products-reset-btn">
+                    <a href="{{ route($productIndexRoute, ['reset' => 1]) }}" class="premium-btn products-reset-btn">
                         <i class="bi bi-x-lg"></i>
                         Zurücksetzen
                     </a>

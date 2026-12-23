@@ -119,7 +119,7 @@
             </button>
 
             @if ($filters['action'] || $filters['entity'] || $filters['user_id'])
-                <a href="{{ route('security.index') }}" class="premium-btn">
+                <a href="{{ route('security.index', ['reset' => 1]) }}" class="premium-btn">
                     <i class="bi bi-x-lg"></i>
                     Zurücksetzen
                 </a>
