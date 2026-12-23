@@ -186,3 +186,46 @@
             font-size: 11px;
             text-align: center;
         }
+
+/* Browser-Hinweise mit Ton (Lager-Glocke) */
+.warehouse-alert-settings {
+    display: grid;
+    gap: 5px;
+    padding: 10px 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+
+.warehouse-alert-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid rgba(227, 202, 110, .45);
+    border-radius: 10px;
+    background: transparent;
+    color: #fff5d0;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.warehouse-alert-toggle:hover,
+.warehouse-alert-toggle:focus-visible {
+    border-color: #e3ca6e;
+}
+
+.warehouse-alert-toggle.is-active {
+    background: #e3ca6e;
+    color: #1d1a12;
+}
+
+.warehouse-alert-status {
+    color: rgba(255, 255, 255, .62);
+    font-size: 10.5px;
+    line-height: 1.35;
+}
+
+.warehouse-alert-status:empty {
+    display: none;
+}
