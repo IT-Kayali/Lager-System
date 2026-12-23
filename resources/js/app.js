@@ -402,14 +402,16 @@ function initClickablePreviewRows() {
             return;
         }
 
-        const previewLink = row.querySelector('a[title="Vorschau"]');
+        // Ziel der Zeile: „Vorschau“-Button, sonst ein ausdrücklich markierter
+        // Link (data-row-link), z. B. „Bearbeiten“ in der Chargenliste.
+        const previewLink = row.querySelector('a[title="Vorschau"]') || row.querySelector('a[data-row-link]');
         if (!previewLink?.href) {
             return;
         }
 
         row.dataset.previewRow = '1';
         row.tabIndex = 0;
-        row.setAttribute('aria-label', 'Vorschau öffnen');
+        row.setAttribute('aria-label', previewLink.dataset.rowLink || 'Vorschau öffnen');
 
         const isInteractiveTarget = (target) => Boolean(target.closest(
             'a, button, form, input, select, textarea, label, [role="button"], [contenteditable="true"]'

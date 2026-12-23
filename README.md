@@ -10,7 +10,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 ## Aktueller Projekt- und Produktionsstand – 23.12.2026
 
-**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #198 (Listenfilter-Ablaufzeit, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
+**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #199 (Chargenliste: ganze Zeile klickbar, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
 
 | Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
 | --- | --- | --- |
@@ -50,23 +50,24 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Angebots-PDF ohne Logo: Angebotsnummer ohne Präfix (AL00261 → 00261) | [#196](https://github.com/IT-Kayali/Lager-System/pull/196) · gemergt | Installiert am 21.12.2026; keine Migration |
 | Listenfilter bleiben beim Wechsel Liste ↔ Detail erhalten, werden beim Bereichswechsel und Browser-Schließen verworfen | [#197](https://github.com/IT-Kayali/Lager-System/pull/197) · gemergt | Installiert am 23.12.2026; keine Migration |
 | Listenfilter verfallen zusätzlich nach 30 Minuten ohne Seitenaufruf | [#198](https://github.com/IT-Kayali/Lager-System/pull/198) · gemergt | Installiert am 23.12.2026; keine Migration |
+| Chargenliste: ganze Zeile öffnet die Charge (wie Produktliste) | [#199](https://github.com/IT-Kayali/Lager-System/pull/199) · gemergt | Installiert am 23.12.2026; keine Migration; Vite-Build |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
 ### Stand der ERP-Änderungsliste (23.12.2026)
 
-Grundlage: Git-Historie und diese README. Punkte ohne Nachweis sind als offen geführt.
+Grundlage: Git-Historie und diese README. Vom Betreiber selbst bearbeitete Punkte sind als solche gekennzeichnet, bis ihr Code in `origin/main` liegt.
 
 | Punkt | Inhalt | Status |
 | --- | --- | --- |
 | 01 | Optionale 19 % MwSt. | Abgeschlossen (#166) |
 | 02 | Eine Preisstufe für alle Kundengruppen | Abgeschlossen (#167) |
 | 03 | Batchnummer max. 10 Stellen, Präfix OW | Abgeschlossen (#168) |
-| 04 | Produktpreis für alle Kategorien gleichzeitig | Offen (kein Umsetzungsnachweis) |
-| 05 | Nachkommastellen bei Mengen und Excel-Dateien | Teilweise: Angebotsformular (ERP I, #187) und PDFs (ERP E, #188); Excel-Dateien ohne Nachweis |
+| 04 | Produktpreis für alle Kategorien gleichzeitig | Laut Betreiber am 23.12.2026 bearbeitet; Code noch nicht in `origin/main` |
+| 05 | Nachkommastellen bei Mengen und Excel-Dateien | Angebotsformular (ERP I, #187) und PDFs (ERP E, #188); Excel-Dateien laut Betreiber am 23.12.2026 bearbeitet, Code noch nicht in `origin/main` |
 | 06 | 504 beim Filialausgang | Abgeschlossen (#169) |
 | 07 | Heutige Preise rückwirkend in Statistik und Bestellungen | Abgeschlossen (#170) |
-| 08 | Präfix der Angebots-/Bestellnummern entfernen | Teilweise: Angebots-PDF der Vorlage ohne Logo (#196); sonst zurückgestellt |
+| 08 | Präfix der Angebots-/Bestellnummern entfernen | Angebots-PDF der Vorlage ohne Logo (#196); übrige Teile laut Betreiber am 23.12.2026 bearbeitet, Code noch nicht in `origin/main` |
 | 09 | Firmenname und Kundenname trennen | Abgeschlossen (#171, #172) |
 | 10 | Kundenexport als Excel | Abgeschlossen (#173) |
 | 11 | Export aus dem Kundenprofil | Abgeschlossen (#174); Lieferscheine über Kundenlieferschein (D) |
@@ -82,13 +83,13 @@ Grundlage: Git-Historie und diese README. Punkte ohne Nachweis sind als offen ge
 | B | Angebotsdatum bei Rückgabe Lager → Verkauf | Per Entscheidung vom 20.12.2026 ersetzt (#194): Rückgabe wird im Verlauf protokolliert, Dokumentdatum = letzte inhaltliche Bearbeitung |
 | C | Festes Lieferscheindatum | Umgesetzt (#182); seit #194 Dokumentdatum = letzte inhaltliche Bearbeitung |
 | D | Kundenlieferschein, HelloCash-Nummer | Abgeschlossen (#183, #184) |
-| E | Angebots-PDF überarbeiten | Teilweise: Positionsspalte, Spalten, Versandkosten, Mengenformat (#154, #180, #188, #190); Kilogrammpreise für Duftöle ohne Nachweis |
+| E | Angebots-PDF überarbeiten | Teilweise: Positionsspalte, Spalten, Versandkosten, Mengenformat (#154, #180, #188, #190); Kilogrammpreise für Duftöle laut Betreiber am 23.12.2026 bearbeitet, Code noch nicht in `origin/main` |
 | F | Gesamtmengen je Kategorie und Einheit | Abgeschlossen (#195, zusammen mit 15) |
 | G | Produkte ohne Kategorie filtern | Abgeschlossen (#185) |
 | H | Verfügbare Menge im Excel-Produktexport | Abgeschlossen (#186) |
 | I | Mengen ohne Nachkommastellen bei der Angebotserstellung | Abgeschlossen (#187) |
 
-Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198).
+Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199).
 
 **Offene Punkte:** Die Bestätigung der finalen Preisübernahme aus der zuletzt bearbeiteten Geschäftsdatei und ein anschließender vollständiger Datenabgleich sind nicht dokumentiert. Die fachliche Prüfung der Altangebote, der gesonderte Angebotspreis-Browsertest nach ERP11.2, der Produktarchiv-Bereich und die verbleibenden Security-Hardening-Aufgaben bleiben separat offen. Historische Mengen-, Preis- und Benutzerzahlen in dieser README sind datierte Momentaufnahmen und keine laufenden Live-Zähler.
 
@@ -345,6 +346,12 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Chargenliste – ganze Zeile klickbar (23.12.2026)
+
+- Ein Klick auf eine Zeile der Chargenliste öffnet die Charge (Bearbeiten-Seite, wie der Stift); Tastatur: Tab + Enter. Buttons und Formulare in der Zeile (z. B. Löschen) lösen keine Navigation aus.
+- Umsetzung über die bestehende Zeilenlogik `initClickablePreviewRows` in `resources/js/app.js`: Ziel ist der „Vorschau“-Button oder, falls keiner vorhanden, ein mit `data-row-link` markierter Link. Andere Listen bleiben unverändert. Nach Änderungen `npm run build`.
+- Keine Migration. Tests: `tests/Feature/BatchRowLinkTest.php`, `tests/JavaScript/clickable-rows.test.mjs`.
 
 ### Listenfilter merken (23.12.2026)
 
