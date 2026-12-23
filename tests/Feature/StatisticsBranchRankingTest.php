@@ -23,6 +23,7 @@ function branchRankingWithdrawal(string $branch, string $status, array $items, s
         'stock_before' => 0,
         'stock_after' => 0,
         'batch_allocations' => [],
+        'note' => 'Statistik-Test',
     ]);
 
     foreach ($items as [$product, $quantity]) {
