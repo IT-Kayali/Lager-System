@@ -397,3 +397,92 @@
     border-color: #f0d49a;
     color: #7a5a12;
 }
+
+/* Filialausgänge – meistgefragte Produkte je Filiale */
+.statistics-branch-grid {
+    margin-top: 16px;
+}
+
+.statistics-branch-units {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 4px 0 12px;
+}
+
+.statistics-branch-units span {
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.statistics-branch-units small,
+.statistics-branch-quantity small {
+    color: #81786d;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.statistics-branch-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.statistics-branch-table th:nth-child(1),
+.statistics-branch-table td:nth-child(1) {
+    width: 44px;
+}
+
+.statistics-branch-table th:nth-child(3),
+.statistics-branch-table td:nth-child(3) {
+    width: 30%;
+}
+
+.statistics-branch-table th:nth-child(4),
+.statistics-branch-table td:nth-child(4) {
+    width: 84px;
+}
+
+.statistics-branch-table td:nth-child(2) {
+    overflow-wrap: anywhere;
+}
+
+.statistics-branch-rank {
+    color: #81786d;
+    font-weight: 800;
+}
+
+.statistics-branch-more {
+    margin-top: 6px;
+}
+
+.statistics-branch-more summary {
+    display: inline-flex;
+    margin: 6px 0;
+    padding: 7px 12px;
+    border: 1px solid #d4ad16;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    list-style: none;
+}
+
+.statistics-branch-more summary::-webkit-details-marker {
+    display: none;
+}
+
+.statistics-branch-more .statistics-branch-more-close,
+.statistics-branch-more[open] .statistics-branch-more-open {
+    display: none;
+}
+
+.statistics-branch-more[open] .statistics-branch-more-close {
+    display: inline;
+}
+
+@media (max-width: 900px) {
+    .statistics-branch-table th:nth-child(3),
+    .statistics-branch-table td:nth-child(3) {
+        width: 34%;
+    }
+}

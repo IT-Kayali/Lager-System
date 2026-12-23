@@ -14,6 +14,7 @@ use App\Models\ProductCategory;
 use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Support\StockUnitTotals;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +24,11 @@ use Illuminate\Support\Facades\DB;
 
 class StatisticsService
 {
+    /** Filialausgänge: direkt sichtbare Plätze und Obergrenze hinter „Mehr anzeigen“. */
+    public const BRANCH_RANKING_TOP = 10;
+
+    public const BRANCH_RANKING_MAX = 100;
+
     public const PRICE_BASIS_CURRENT = 'current';
 
     public const PRICE_BASIS_AGREED = 'agreed';
@@ -612,6 +618,7 @@ class StatisticsService
                 ->filter(fn ($item) => $this->productMatchesFilters($item->product, $filters))
                 ->map(fn ($item) => [
                     'branch' => $withdrawal->branch_name,
+                    'withdrawal_id' => $withdrawal->id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product?->name ?? 'Unbekannt',
                     'unit' => $item->product?->unit ?? '',
@@ -643,6 +650,8 @@ class StatisticsService
             ->sortByDesc('quantity')
             ->values();
 
+        $rankings = $this->branchRankings($issued, $itemRows, $filters);
+
         $recent = (clone $base)
             ->with(['items.product:id,name,unit', 'user:id,name', 'processor:id,name'])
             ->latest()
@@ -658,6 +667,7 @@ class StatisticsService
             'issued_quantity' => (float) $itemRows->sum('quantity'),
             'top_products' => $topProducts,
             'by_branch' => $byBranch,
+            'rankings' => $rankings,
             'recent' => $recent,
             'chart' => [
                 'labels' => $byBranch->pluck('branch')->values(),
@@ -910,6 +920,73 @@ class StatisticsService
         }
 
         return $query;
+    }
+
+    /**
+     * Meistgefragte Produkte je Filiale (nur ausgegebene Filialausgänge im Zeitraum).
+     * Mengen je Einheit wie in der Lagerübersicht: Gramm → kg, Liter und Stück separat.
+     * Sortiert nach Einheit (kg – Düfte – zuerst, dann L, dann Stück), innerhalb
+     * der Einheit nach Menge, dann nach Anzahl der Ausgänge.
+     */
+    private function branchRankings(Collection $issued, Collection $itemRows, array $filters): array
+    {
+        $branches = array_keys(BranchWithdrawal::branches());
+        if ($filters['branch']) {
+            $branches = [$filters['branch']];
+        }
+
+        $rows = $itemRows->groupBy('branch');
+        $withdrawalCounts = $issued->groupBy('branch_name')->map->count();
+
+        return collect($branches)
+            ->merge($rows->keys()->diff($branches)->sort()->values())
+            ->unique()
+            ->map(function (string $branch) use ($rows, $withdrawalCounts) {
+                $branchRows = $rows->get($branch, collect());
+
+                $products = $branchRows
+                    ->groupBy('product_id')
+                    ->map(function (Collection $items) {
+                        $first = $items->first();
+                        $unit = (string) $first['unit'];
+                        $config = StockUnitTotals::UNITS[$unit] ?? ['label' => $unit !== '' ? $unit : '', 'divisor' => 1];
+
+                        return [
+                            'product_id' => $first['product_id'],
+                            'product_name' => $first['product_name'],
+                            'unit' => $unit,
+                            'unit_label' => $config['label'],
+                            'quantity' => (float) $items->sum('quantity') / $config['divisor'],
+                            'withdrawals' => $items->pluck('withdrawal_id')->unique()->count(),
+                        ];
+                    })
+                    ->sort(fn (array $a, array $b) => [$this->unitPosition($a['unit']), $b['quantity'], $b['withdrawals'], $a['product_name']]
+                        <=> [$this->unitPosition($b['unit']), $a['quantity'], $a['withdrawals'], $b['product_name']])
+                    ->values();
+
+                return [
+                    'branch' => $branch,
+                    'withdrawals' => (int) ($withdrawalCounts[$branch] ?? 0),
+                    'products_count' => $products->count(),
+                    'unit_totals' => StockUnitTotals::fromRows($branchRows->map(fn (array $row) => [
+                        'unit' => $row['unit'],
+                        'total' => $row['quantity'],
+                        'reserved' => 0,
+                        'available' => 0,
+                    ])),
+                    'top' => $products->take(self::BRANCH_RANKING_TOP)->values(),
+                    'more' => $products->slice(self::BRANCH_RANKING_TOP, self::BRANCH_RANKING_MAX - self::BRANCH_RANKING_TOP)->values(),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function unitPosition(string $unit): int
+    {
+        $position = array_search($unit, array_keys(StockUnitTotals::UNITS), true);
+
+        return $position === false ? 99 : $position;
     }
 
     private function branchQuery(array $filters, bool $issuedOnly): Builder
