@@ -215,6 +215,7 @@
                     class="warehouse-notification-wrap"
                     id="warehouse-notification-wrap"
                     data-notifications-endpoint="{{ route('warehouse.notifications.index') }}"
+                    data-service-worker="{{ asset('sw.js') }}"
                 >
                     <button
                         type="button"
@@ -234,6 +235,15 @@
                         <div class="warehouse-notification-panel-head">
                             <strong>Neue Lageraufträge und Notizen</strong>
                             <span id="warehouse-notification-panel-count">{{ $warehouseUnreadCount }}</span>
+                        </div>
+
+                        {{-- Browser-Hinweise mit Ton (nur bei geöffneter Seite); Text setzt das Script. --}}
+                        <div class="warehouse-alert-settings">
+                            <button type="button" class="warehouse-alert-toggle" id="warehouse-alert-toggle" aria-pressed="false">
+                                <i class="bi bi-volume-up"></i>
+                                <span id="warehouse-alert-toggle-label">Hinweise mit Ton aktivieren</span>
+                            </button>
+                            <small class="warehouse-alert-status" id="warehouse-alert-status"></small>
                         </div>
 
                         <div class="warehouse-notification-list" id="warehouse-notification-list">
@@ -275,6 +285,7 @@
 @if ($user?->isWarehouse())
 
 
+    <script src="{{ asset('js/warehouse-alerts.js') }}" defer></script>
     <script
         src="{{ asset('js/warehouse-notifications-runtime.js') }}"
         defer

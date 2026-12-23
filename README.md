@@ -10,7 +10,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 ## Aktueller Projekt- und Produktionsstand – 23.12.2026
 
-**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #199 (Chargenliste: ganze Zeile klickbar, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
+**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #200 (Lager-Glocke: Browser-Hinweise mit Ton, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
 
 | Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Listenfilter bleiben beim Wechsel Liste ↔ Detail erhalten, werden beim Bereichswechsel und Browser-Schließen verworfen | [#197](https://github.com/IT-Kayali/Lager-System/pull/197) · gemergt | Installiert am 23.12.2026; keine Migration |
 | Listenfilter verfallen zusätzlich nach 30 Minuten ohne Seitenaufruf | [#198](https://github.com/IT-Kayali/Lager-System/pull/198) · gemergt | Installiert am 23.12.2026; keine Migration |
 | Chargenliste: ganze Zeile öffnet die Charge (wie Produktliste) | [#199](https://github.com/IT-Kayali/Lager-System/pull/199) · gemergt | Installiert am 23.12.2026; keine Migration; Vite-Build |
+| Lager-Glocke: Browser-Hinweise mit Klingelton bei geöffneter Seite | [#200](https://github.com/IT-Kayali/Lager-System/pull/200) · gemergt | Installiert am 23.12.2026; keine Migration, kein neues Paket |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -89,7 +90,7 @@ Grundlage: Git-Historie und diese README. Vom Betreiber selbst bearbeitete Punkt
 | H | Verfügbare Menge im Excel-Produktexport | Abgeschlossen (#186) |
 | I | Mengen ohne Nachkommastellen bei der Angebotserstellung | Abgeschlossen (#187) |
 
-Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199).
+Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199), Browser-Hinweise mit Ton für das Lager (#200).
 
 **Offene Punkte:** Die Bestätigung der finalen Preisübernahme aus der zuletzt bearbeiteten Geschäftsdatei und ein anschließender vollständiger Datenabgleich sind nicht dokumentiert. Die fachliche Prüfung der Altangebote, der gesonderte Angebotspreis-Browsertest nach ERP11.2, der Produktarchiv-Bereich und die verbleibenden Security-Hardening-Aufgaben bleiben separat offen. Historische Mengen-, Preis- und Benutzerzahlen in dieser README sind datierte Momentaufnahmen und keine laufenden Live-Zähler.
 
@@ -346,6 +347,14 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Lager-Glocke – Browser-Hinweise mit Ton (23.12.2026)
+
+- In der Lager-Glocke schaltet „Hinweise mit Ton aktivieren“ pro Gerät/Browser Klingelton und Browser-Benachrichtigung ein (Einstellung im `localStorage`, Berechtigung über die Notification-API). Ausschalten über denselben Button.
+- Auslöser: neue ungelesene Lager-Benachrichtigungen (Lagerauftrag, Filialausgang, interne Notiz) aus dem bestehenden Glocken-Endpunkt; Abfrage beim Seitenaufruf, beim Zurückwechseln in den Tab und alle 20 Sekunden. Bereits gemeldete IDs werden gemerkt (max. 200), vorhandene Einträge klingeln beim ersten Aufruf nicht; mehrere Tabs melden einen Eintrag nur einmal. Klick auf den Hinweis öffnet den Eintrag.
+- Ton per Web Audio im Browser erzeugt (keine Audiodatei); Hinweise über den Service Worker `public/sw.js` (nur `notificationclick`, kein Caching, kein `fetch`-Handler), Rückfall auf `new Notification`. Logik: `public/js/warehouse-alerts.js` (reine Funktionen) und `public/js/warehouse-notifications-runtime.js`; CSS in `public/css/csp/app-sidebar.css`. CSP unverändert.
+- Einschränkungen: Nur bei geöffneter Seite; bei gesperrtem Handy oder minimiertem Browser kommt meist nichts. Der Ton ist erst nach der ersten Bedienung einer Seite erlaubt (Autoplay-Regeln). iPhone/Safari zeigt Hinweise nur für zum Home-Bildschirm hinzugefügte Seiten. Echte Push-Benachrichtigungen (Web Push) wären eine eigene Erweiterung mit Paket und Migration.
+- Keine Migration. Tests: `tests/Feature/WarehouseBrowserAlertsTest.php`, `tests/JavaScript/warehouse-alerts.test.mjs`.
 
 ### Chargenliste – ganze Zeile klickbar (23.12.2026)
 
