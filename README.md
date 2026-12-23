@@ -10,7 +10,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 ## Aktueller Projekt- und Produktionsstand – 23.12.2026
 
-**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #200 (Lager-Glocke: Browser-Hinweise mit Ton, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
+**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #201 (Statistik: Filialausgänge je Filiale, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
 
 | Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Listenfilter verfallen zusätzlich nach 30 Minuten ohne Seitenaufruf | [#198](https://github.com/IT-Kayali/Lager-System/pull/198) · gemergt | Installiert am 23.12.2026; keine Migration |
 | Chargenliste: ganze Zeile öffnet die Charge (wie Produktliste) | [#199](https://github.com/IT-Kayali/Lager-System/pull/199) · gemergt | Installiert am 23.12.2026; keine Migration; Vite-Build |
 | Lager-Glocke: Browser-Hinweise mit Klingelton bei geöffneter Seite | [#200](https://github.com/IT-Kayali/Lager-System/pull/200) · gemergt | Installiert am 23.12.2026; keine Migration, kein neues Paket |
+| Statistik: meistgefragte Produkte je Filiale aus Filialausgängen (kg/L/Stück, „Mehr anzeigen“) | [#201](https://github.com/IT-Kayali/Lager-System/pull/201) · gemergt | Installiert am 23.12.2026; keine Migration |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -90,7 +91,7 @@ Grundlage: Git-Historie und diese README. Vom Betreiber selbst bearbeitete Punkt
 | H | Verfügbare Menge im Excel-Produktexport | Abgeschlossen (#186) |
 | I | Mengen ohne Nachkommastellen bei der Angebotserstellung | Abgeschlossen (#187) |
 
-Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199), Browser-Hinweise mit Ton für das Lager (#200).
+Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199), Browser-Hinweise mit Ton für das Lager (#200), Filialausgänge in der Statistik (#201).
 
 **Offene Punkte:** Die Bestätigung der finalen Preisübernahme aus der zuletzt bearbeiteten Geschäftsdatei und ein anschließender vollständiger Datenabgleich sind nicht dokumentiert. Die fachliche Prüfung der Altangebote, der gesonderte Angebotspreis-Browsertest nach ERP11.2, der Produktarchiv-Bereich und die verbleibenden Security-Hardening-Aufgaben bleiben separat offen. Historische Mengen-, Preis- und Benutzerzahlen in dieser README sind datierte Momentaufnahmen und keine laufenden Live-Zähler.
 
@@ -347,6 +348,14 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Statistik – Filialausgänge je Filiale (23.12.2026)
+
+- Neuer Bereich mit je einer Karte pro Filiale (Hauptfiliale, DEZ Filiale): Anzahl der Ausgänge und Produkte, Gesamtmenge je Einheit sowie Rangliste der meistgefragten Produkte mit Menge und Anzahl der Ausgänge (`StatisticsService::branchRankings`, Ansicht `pages/statistics/partials/branch-ranking-row`).
+- Grundlage: nur ausgegebene Filialausgänge (`issued`) im gewählten Zeitraum (Ausgabedatum, sonst Erstellungsdatum); die Statistikfilter Filiale, Produkt, Kategorie, Lieferant und Mitarbeiter wirken mit.
+- Mengen wie in der Lagerübersicht: Gramm → kg, Liter und Stück separat. Sortierung: kg (Düfte) vor L vor Stück, innerhalb der Einheit nach Menge, dann nach Anzahl der Ausgänge.
+- Plätze 1–10 direkt sichtbar, weitere bis Platz 100 hinter „Mehr anzeigen“ (natives `<details>`, kein JavaScript). Nur Anzeige, keine Migration.
+- Tests: `tests/Feature/StatisticsBranchRankingTest.php`.
 
 ### Lager-Glocke – Browser-Hinweise mit Ton (23.12.2026)
 

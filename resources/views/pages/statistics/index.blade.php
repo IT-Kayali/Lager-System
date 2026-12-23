@@ -6,6 +6,7 @@
     $stock = $dashboard['stock'];
     $charts = $dashboard['charts'];
     $context = $dashboard['context'];
+    $branchStats = $dashboard['branches'] ?? null;
 
     $coverage = $summary['revenue_coverage'] ?? [
         'orders_total' => (int) ($summary['completed_orders'] ?? 0),
@@ -855,6 +856,80 @@
                 </div>
             </article>
         </section>
+
+        @if ($branchStats)
+            {{-- Filialausgänge: meistgefragte Produkte je Filiale (nur ausgegebene Ausgänge im Zeitraum). --}}
+            <section class="statistics-half-grid statistics-branch-grid">
+                @foreach ($branchStats['rankings'] as $ranking)
+                    <article class="statistics-card statistics-branch-card">
+                        <div class="statistics-card-head">
+                            <div>
+                                <h2 class="statistics-card-title">
+                                    Filialausgänge – {{ $ranking['branch'] }}
+                                </h2>
+
+                                <p class="statistics-card-subtitle">
+                                    Meistgefragte Produkte · {{ $ranking['withdrawals'] }}
+                                    {{ $ranking['withdrawals'] === 1 ? 'Ausgang' : 'Ausgänge' }} ·
+                                    {{ $ranking['products_count'] }} {{ $ranking['products_count'] === 1 ? 'Produkt' : 'Produkte' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="statistics-branch-units">
+                            @forelse ($ranking['unit_totals'] as $unitTotal)
+                                <span>{{ \App\Support\GermanNumber::quantity($unitTotal['total']) }} <small>{{ $unitTotal['label'] }}</small></span>
+                            @empty
+                                <span>0</span>
+                            @endforelse
+                        </div>
+
+                        @if ($ranking['top']->isEmpty())
+                            <p class="statistics-empty">Keine ausgegebenen Filialausgänge im gewählten Zeitraum.</p>
+                        @else
+                            <div class="statistics-table-scroll">
+                                <table class="statistics-table statistics-branch-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Produkt</th>
+                                            <th>Menge</th>
+                                            <th>Ausgänge</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($ranking['top'] as $index => $row)
+                                            @include('pages.statistics.partials.branch-ranking-row', ['row' => $row, 'rank' => $index + 1])
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if ($ranking['more']->isNotEmpty())
+                                <details class="statistics-branch-more">
+                                    <summary>
+                                        <span class="statistics-branch-more-open">Mehr anzeigen ({{ $ranking['more']->count() }} weitere)</span>
+                                        <span class="statistics-branch-more-close">Weniger anzeigen</span>
+                                    </summary>
+                                    <div class="statistics-table-scroll">
+                                        <table class="statistics-table statistics-branch-table">
+                                            <tbody>
+                                                @foreach ($ranking['more'] as $index => $row)
+                                                    @include('pages.statistics.partials.branch-ranking-row', ['row' => $row, 'rank' => $index + 1 + $ranking['top']->count()])
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    @if ($ranking['products_count'] > \App\Services\StatisticsService::BRANCH_RANKING_MAX)
+                                        <p class="statistics-card-subtitle">Angezeigt werden die ersten {{ \App\Services\StatisticsService::BRANCH_RANKING_MAX }} Produkte.</p>
+                                    @endif
+                                </details>
+                            @endif
+                        @endif
+                    </article>
+                @endforeach
+            </section>
+        @endif
 
         <section class="statistics-bottom-grid">
             <article class="statistics-card">
