@@ -81,7 +81,8 @@ it('erhält Meldungen über die Weiterleitung', function () {
         ->assertRedirect(route('offers.index', ['status' => 'in_progress']));
 
     expect(session('success'))->toBe('Angebot gespeichert.')
-        ->and(session('_flash.new'))->toContain('success');
+        // nach dem Altern beim Speichern: für den nächsten Aufruf vorgemerkt
+        ->and(session('_flash.old'))->toContain('success');
 });
 
 it('zeigt den Zurücksetzen-Button mit reset-Parameter', function () {
