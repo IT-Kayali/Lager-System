@@ -486,3 +486,29 @@
         width: 34%;
     }
 }
+
+/* Jahresübersicht (Excel/PDF) */
+.statistics-yearly-report {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-bottom: 16px;
+}
+
+.statistics-yearly-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.statistics-yearly-form label {
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.statistics-yearly-form select {
+    min-width: 110px;
+}

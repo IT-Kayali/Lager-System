@@ -21,6 +21,7 @@ use App\Http\Controllers\ProductExcelController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StatisticsController;
+use App\Http\Controllers\StatisticsYearlyReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemUserController;
 use App\Http\Controllers\WarningController;
@@ -131,6 +132,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/warnings/export', [WarningController::class, 'export'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_WAREHOUSE)->name('warnings.export');
     Route::get('/warnings', [WarningController::class, 'index'])->middleware('role:' . User::ROLE_MANAGER . ',' . User::ROLE_WAREHOUSE)->name('warnings.index');
     Route::get('/statistics', [StatisticsController::class, 'index'])->middleware('role:' . User::ROLE_MANAGER)->name('statistics.index');
+    Route::get('/statistics/jahresuebersicht/excel', [StatisticsYearlyReportController::class, 'excel'])->middleware('role:' . User::ROLE_MANAGER)->name('statistics.yearly.excel');
+    Route::get('/statistics/jahresuebersicht/pdf', [StatisticsYearlyReportController::class, 'pdf'])->middleware('role:' . User::ROLE_MANAGER)->name('statistics.yearly.pdf');
     Route::get('/security', [SecurityController::class, 'index'])->middleware('role:' . User::ROLE_ADMIN)->name('security.index');
     Route::get('/security/users/create', [SystemUserController::class, 'create'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.create');
     Route::post('/security/users', [SystemUserController::class, 'store'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.store');
