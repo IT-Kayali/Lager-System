@@ -8,9 +8,9 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 **Repository:** `IT-Kayali/Lager-System`
 
-## Aktueller Projekt- und Produktionsstand – 23.12.2026
+## Aktueller Projekt- und Produktionsstand – 26.12.2026
 
-**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #201 (Statistik: Filialausgänge je Filiale, 23.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
+**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #202 (Statistik: Jahresübersicht Verkauf als Excel und PDF, 26.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
 
 | Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
 | --- | --- | --- |
@@ -53,6 +53,7 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Chargenliste: ganze Zeile öffnet die Charge (wie Produktliste) | [#199](https://github.com/IT-Kayali/Lager-System/pull/199) · gemergt | Installiert am 23.12.2026; keine Migration; Vite-Build |
 | Lager-Glocke: Browser-Hinweise mit Klingelton bei geöffneter Seite | [#200](https://github.com/IT-Kayali/Lager-System/pull/200) · gemergt | Installiert am 23.12.2026; keine Migration, kein neues Paket |
 | Statistik: meistgefragte Produkte je Filiale aus Filialausgängen (kg/L/Stück, „Mehr anzeigen“) | [#201](https://github.com/IT-Kayali/Lager-System/pull/201) · gemergt | Installiert am 23.12.2026; keine Migration |
+| Statistik: Jahresübersicht Verkauf je Monat als Excel und PDF (Netto/MwSt./Brutto, Mengen, Kategorien, alle verkauften Produkte, Top-Kunden, Filialausgänge) | [#202](https://github.com/IT-Kayali/Lager-System/pull/202) · gemergt | Installiert am 26.12.2026; keine Migration, kein neues Paket |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
@@ -91,7 +92,7 @@ Grundlage: Git-Historie und diese README. Vom Betreiber selbst bearbeitete Punkt
 | H | Verfügbare Menge im Excel-Produktexport | Abgeschlossen (#186) |
 | I | Mengen ohne Nachkommastellen bei der Angebotserstellung | Abgeschlossen (#187) |
 
-Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199), Browser-Hinweise mit Ton für das Lager (#200), Filialausgänge in der Statistik (#201).
+Weitere Änderungen außerhalb der Liste: PDF-Seitenaufteilung (#189–#191), ausgebuchte Chargen (#192), Chargenlöschung im Protokoll (#193), Angebotsverlauf (#194), Listenfilter merken (#197, #198), Zeilenklick in der Chargenliste (#199), Browser-Hinweise mit Ton für das Lager (#200), Filialausgänge in der Statistik (#201), Jahresübersicht Verkauf als Excel/PDF (#202).
 
 **Offene Punkte:** Die Bestätigung der finalen Preisübernahme aus der zuletzt bearbeiteten Geschäftsdatei und ein anschließender vollständiger Datenabgleich sind nicht dokumentiert. Die fachliche Prüfung der Altangebote, der gesonderte Angebotspreis-Browsertest nach ERP11.2, der Produktarchiv-Bereich und die verbleibenden Security-Hardening-Aufgaben bleiben separat offen. Historische Mengen-, Preis- und Benutzerzahlen in dieser README sind datierte Momentaufnahmen und keine laufenden Live-Zähler.
 
@@ -348,6 +349,16 @@ Kunde braucht Karton ohne Logo
 ```
 
 Dieser Hinweis wird automatisch auf Lieferscheinen des ausgewählten Kunden angezeigt, aber nicht auf Angebot oder Rechnung.
+
+### Statistik – Jahresübersicht Verkauf als Excel und PDF (26.12.2026)
+
+- Neuer Block „Jahresübersicht“ oben auf der Statistikseite: Jahr wählen, „Excel“ oder „PDF“ herunterladen. Nur Manager und Administrator (Route mit `role:manager`, wie die Statistik); jeder Export wird als „Jahresübersicht exportiert“ protokolliert. Wählbar sind die Jahre vom ersten erledigten Angebot bis zum laufenden Jahr.
+- Grundlage: nur erledigte Bestellungen mit **vereinbarten Preisen**; der Monat richtet sich nach dem **Dokumentdatum** (letzte inhaltliche Bearbeitung, sonst Erstellung – wie auf Angebot und Rechnung). Die Zahlen können daher von den Statistik-Kacheln abweichen, die nach Erledigungsdatum zählen.
+- Beträge wie auf der Rechnung (`Offer::documentAmounts()`, Cent-Rechnung): Warenwert netto, Versand netto (nur bei Lieferung), MwSt. (nur bei Bestellungen mit MwSt.), Brutto. Mengen: Gramm → kg, Liter und Stück getrennt.
+- Excel (`App\Support\YearlySalesReportWorkbook`): Blätter Monatsübersicht (mit Jahreszeile als Formeln), Kategorien (Warenwert und Menge je Monat), Produkte (alle verkauften Produkte je Einheit nach Menge, mit Summen), Top-Kunden (50) und Filialausgänge (ausgegebene, je Filiale/Einheit/Monat nach Ausgabedatum). Zahlen bleiben echte Zahlen.
+- PDF (`pdf.yearly-sales-report`, A4 quer): Seite 1 Kennzahlen, Monatsdiagramm und Monatstabelle; Seite 2 Kategorien, Top 10 Produkte und Kunden, Filialausgänge; danach „Alle verkauften Produkte“ je Einheit (kg, L, Stück) nach verkaufter Menge absteigend mit Warenwert netto, Umsatzanteil, Bestellungen und Summen.
+- Gemeinsame Auswertung in `App\Services\YearlySalesReportService`, Controller `StatisticsYearlyReportController`. Nur lesend, keine Migration, kein neues Paket. Positionen mit 0 € (z. B. Proben) werden mit ihrer Menge und 0 € angezeigt.
+- Tests: `tests/Feature/YearlySalesReportTest.php`.
 
 ### Statistik – Filialausgänge je Filiale (23.12.2026)
 

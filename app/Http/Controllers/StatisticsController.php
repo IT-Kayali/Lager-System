@@ -36,6 +36,7 @@ class StatisticsController extends Controller
             'branchStatusLabels' => BranchWithdrawal::statusLabels(),
             'movementTypes' => $statisticsService->movementTypes(),
             'branches' => BranchWithdrawal::branches(),
+            'reportYears' => app(\App\Services\YearlySalesReportService::class)->years(),
             'shippingMethods' => [
                 'Lieferung' => 'Lieferung',
                 'Abholung' => 'Abholung',

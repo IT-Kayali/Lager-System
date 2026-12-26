@@ -506,6 +506,32 @@
             @endif
         </section>
 
+        {{-- Jahresübersicht der Verkäufe je Monat als Excel oder PDF. --}}
+        <section class="statistics-card statistics-yearly-report">
+            <div>
+                <h2 class="statistics-card-title">Jahresübersicht</h2>
+                <p class="statistics-card-subtitle">
+                    Verkäufe je Monat mit Netto, MwSt. und Brutto, Mengen, Kategorien, Top-Produkte, Top-Kunden und Filialausgänge.
+                </p>
+            </div>
+            <form method="GET" action="{{ route('statistics.yearly.excel') }}" class="statistics-yearly-form">
+                <label for="statistics-yearly-year">Jahr</label>
+                <select id="statistics-yearly-year" name="year" class="premium-select">
+                    @foreach ($reportYears as $reportYear)
+                        <option value="{{ $reportYear }}">{{ $reportYear }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="premium-btn">
+                    <i class="bi bi-file-earmark-excel"></i>
+                    Excel
+                </button>
+                <button type="submit" class="premium-btn" formaction="{{ route('statistics.yearly.pdf') }}">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                    PDF
+                </button>
+            </form>
+        </section>
+
         <section class="statistics-kpi-grid">
             <article class="statistics-kpi">
                 <span class="statistics-kpi-label">

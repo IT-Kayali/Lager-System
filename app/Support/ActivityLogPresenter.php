@@ -37,6 +37,7 @@ final class ActivityLogPresenter
         'customers.excel_export' => 'Kunden als Excel exportiert',
         'customers.excel_import' => 'Kunden per Excel importiert',
         'customers.profile_export' => 'Kundenauszug exportiert',
+        'statistics.yearly_report' => 'Jahresübersicht exportiert',
         'customers.wallet_automatic_removed' => 'Automatische Kundenguthaben entfernt',
         'wallet.erp07_erroneous_debits_removed' => 'Fehlerhafte Guthabenbuchungen entfernt',
         'batch.deleted' => 'Charge gelöscht',
