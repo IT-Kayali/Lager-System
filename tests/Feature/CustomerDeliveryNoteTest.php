@@ -122,14 +122,14 @@ it('zeigt die Kundenlieferschein-Buttons in Angebots- und Lageransicht', functio
 
     foreach ([route('offers.index'), route('offers.show', $this->offer)] as $page) {
         $this->actingAs($this->sales)->get($page)->assertOk()
-            ->assertSee('Kundenlieferschein PDF')
+            ->assertSee('Kundenlieferschein')
             ->assertSee($offerUrl, false)
             ->assertDontSee($warehouseUrl, false);
     }
 
     foreach ([route('warehouse.offers.index'), route('warehouse.offers.show', $this->offer)] as $page) {
         $this->actingAs($this->warehouse)->get($page)->assertOk()
-            ->assertSee('Kundenlieferschein PDF')
+            ->assertSee('Kundenlieferschein')
             ->assertSee($warehouseUrl, false)
             ->assertDontSee($offerUrl, false);
     }

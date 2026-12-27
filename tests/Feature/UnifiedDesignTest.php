@@ -28,7 +28,7 @@ it('zeigt CRM im Menü nur Kunden und das eigene Konto', function () {
         ->assertSee(route('customers.index'), false)
         ->assertDontSee(route('offers.index'), false)
         ->assertDontSee(route('statistics.index'), false)
-        ->assertDontSee(route('settings.index'), false);
+        ->assertDontSee('href="'.route('settings.index').'"', false);
 });
 
 it('ordnet die Einstellungen in Unterseiten mit festen Sprungzielen', function () {

@@ -38,7 +38,7 @@ it('zeigt leere Chargen im Produktdetail weiter an und kennzeichnet sie', functi
 
     expect($html)->toContain('LEER-0001')
         ->toContain('VOLL-0002')
-        ->and(substr_count($html, '<tr class="aus">'))->toBe(1)
+        ->and(substr_count($html, '<tr class="aus"'))->toBe(1)
         ->and(substr_count($html, '<small>Ausgebucht</small>'))->toBe(1);
 });
 

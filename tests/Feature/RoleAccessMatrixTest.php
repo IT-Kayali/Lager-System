@@ -76,7 +76,8 @@ it('allows warehouse to open the branch withdrawal create route', function () {
     $this->actingAs($this->warehouse)
         ->get(route('branch-withdrawals.create'))
         ->assertOk()
-        ->assertSee('Filialausgang erstellen');
+        ->assertSee('Neuer Filialausgang')
+        ->assertSee('Filialausgang anlegen');
 });
 
 it('restricts internal offer notes to manager sales and warehouse', function () {
