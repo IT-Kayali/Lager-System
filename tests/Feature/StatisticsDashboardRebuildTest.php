@@ -10,7 +10,7 @@ test('statistics dashboard uses dedicated CSP safe assets', function () {
     );
 
     $styles = file_get_contents(
-        public_path('css/statistics-dashboard.css')
+        public_path('css/erp.css')
     );
 
     expect($view)
@@ -23,10 +23,6 @@ test('statistics dashboard uses dedicated CSP safe assets', function () {
             'Geldwerte sind für einen Teil der Verkäufe nicht gespeichert'
         )
         ->toContain('title="Statistik"')
-        ->toContain(
-            'Die wichtigsten Verkaufs-, Kunden-, Produkt- und Lagerkennzahlen auf einen Blick.'
-        )
-        ->toContain("asset('css/statistics-dashboard.css')")
         ->toContain("asset('js/statistics-runtime.js')")
         ->toContain('data-statistics-runtime')
         ->toContain('data-statistics-period')
@@ -45,9 +41,8 @@ test('statistics dashboard uses dedicated CSP safe assets', function () {
         ->toContain('new ChartCtor');
 
     expect($styles)
-        ->toContain('.statistics-dashboard')
-        ->toContain('.statistics-kpi-grid')
-        ->toContain('.statistics-chart')
+        ->toContain('.kpi{')
+        ->toContain('.dist')
         ->not->toContain('.statistics-data-warning');
 });
 

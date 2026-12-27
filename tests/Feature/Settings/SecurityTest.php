@@ -15,10 +15,10 @@ test('security settings page can be rendered', function () {
 
     $response
         ->assertOk()
-        ->assertSee('Mein Konto & Sicherheit')
+        ->assertSee('Mein Konto')
         ->assertSee('Passwort ändern')
         ->assertSee('Aktuelles Passwort')
-        ->assertSee('premium-shell', false)
+        ->assertSee('css/erp.css', false)
         ->assertDontSee('Laravel Starter Kit');
 });
 
@@ -31,7 +31,7 @@ test('security settings page renders without two factor when feature is disabled
         ->get(route('security.edit'))
         ->assertOk()
         ->assertSee('Passwort ändern')
-        ->assertSee('Sicherheitsstatus')
+        ->assertSee('Zwei-Faktor-Anmeldung')
         ->assertDontSee('Passkey entfernen')
         ->assertDontSee('2FA aktivieren');
 });

@@ -1,191 +1,20 @@
-<x-layouts.premium
-    title="Backup wiederherstellen"
-    subtitle="Datenbank auf einen früheren Sicherungsstand zurücksetzen."
->
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-b2a82328">
-            {{ session('error') }}
+@php($created = \Carbon\Carbon::parse($backup['created_at'])->format('d.m.Y, H:i'))
+
+<x-layouts.premium title="Backup wiederherstellen" :back="route('settings.index').'#system-backups'" back-label="Datensicherung">
+    <form class="frm" method="POST" action="{{ route('settings.backups.restore', ['filename' => $backup['filename']]) }}" data-confirm="Diesen Datenbankstand wirklich wiederherstellen?|Letzte Warnung: Aktuelle Daten werden durch den Stand vom {{ $created }} ersetzt.|Wiederherstellen">
+        @csrf
+        <div class="one stack">
+            <div class="note w"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span>Alle Daten werden auf den Stand vom <b>{{ $created }}</b> zurückgesetzt. Spätere Änderungen gehen verloren. Hochgeladene Dateien wie Logos sind nicht enthalten.</span></div>
+            <div class="note"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Direkt davor legt das System automatisch eine Sicherheitskopie an. Schlägt die Wiederherstellung fehl, wird diese Kopie automatisch zurückgespielt.</span></div>
+            <x-section title="Backup">
+                <x-info label="Erstellt">{{ $created }}</x-info>
+                <x-info label="Art">{{ ['automatic' => 'Automatisch', 'pre_restore' => 'Sicherheitskopie vor Wiederherstellung'][$backup['type']] ?? 'Manuell' }}</x-info>
+                <x-info label="Größe">{{ $backup['size_formatted'] }}</x-info>
+                <x-info label="Datei"><span class="umbruch">{{ $backup['filename'] }}</span></x-info>
+                <x-info label="Prüfsumme (SHA-256)"><span class="umbruch">{{ $backup['sha256'] }}</span></x-info>
+            </x-section>
+            @include('pages.settings._danger-confirm', ['prefix' => 'backup_restore', 'phrase' => 'BACKUP WIEDERHERSTELLEN', 'understood' => 'Ich habe verstanden, dass aktuelle Daten ersetzt werden.'])
         </div>
-    @endif
-
-    <section class="premium-card">
-        <div>
-            <h2>
-                <i class="bi bi-arrow-counterclockwise"></i>
-                Datenbank-Backup wiederherstellen
-            </h2>
-
-            <p class="premium-muted">
-                Der aktuelle Datenbankstand wird durch den Stand dieses
-                Backups ersetzt.
-            </p>
-        </div>
-
-        <div class="premium-alert">
-            <strong>Sicherheitsmechanismus:</strong>
-            Direkt vor der Wiederherstellung wird automatisch ein vollständiges
-            Backup des aktuellen Datenbankstands angelegt. Falls der Restore
-            fehlschlägt, versucht das System diese Sicherheitskopie automatisch
-            zurückzuspielen.
-        </div>
-
-        <div class="premium-table-wrap">
-            <table class="premium-table">
-                <tbody>
-                    <tr>
-                        <th>Datei</th>
-                        <td>
-                            <code>{{ $backup['filename'] }}</code>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <th>Erstellt</th>
-                        <td>
-                            {{ \Carbon\Carbon::parse(
-                                $backup['created_at']
-                            )->format('d.m.Y H:i:s') }}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <th>Typ</th>
-                        <td>
-                            @if ($backup['type'] === 'automatic')
-                                Automatisch
-                            @elseif ($backup['type'] === 'pre_restore')
-                                Sicherheitsbackup vor Wiederherstellung
-                            @else
-                                Manuell
-                            @endif
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <th>Größe</th>
-                        <td>{{ $backup['size_formatted'] }}</td>
-                    </tr>
-
-                    <tr>
-                        <th>SHA256</th>
-                        <td>
-                            <code>{{ $backup['sha256'] }}</code>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <div class="premium-alert">
-            <strong>Achtung:</strong>
-            Daten, die erst nach Erstellung dieses Backups angelegt oder
-            geändert wurden, können dadurch verloren gehen. Dieses Backup
-            enthält die MySQL-Datenbank, aber keine hochgeladenen Dateien
-            außerhalb der Datenbank.
-        </div>
-
-        <form
-            method="POST"
-            action="{{ route(
-                'settings.backups.restore',
-                ['filename' => $backup['filename']]
-            ) }}"
-            data-confirm="Letzte Warnung: Diesen Datenbankstand wirklich wiederherstellen?"
-        >
-            @csrf
-
-            <div class="premium-form-grid two">
-                <div class="premium-form-field">
-                    <label for="backup_restore_password">
-                        Aktuelles Admin-Passwort *
-                    </label>
-
-                    <input
-                        id="backup_restore_password"
-                        name="current_password"
-                        type="password"
-                        class="premium-input @error('current_password') premium-invalid-field @enderror"
-                        autocomplete="current-password"
-                        required
-                    >
-
-                    @error('current_password')
-                        <div class="premium-error">
-                            {{ $message }}
-                        </div>
-                    @enderror
-                </div>
-
-                <div class="premium-form-field">
-                    <label for="backup_restore_confirmation">
-                        Bestätigung *
-                    </label>
-
-                    <input
-                        id="backup_restore_confirmation"
-                        name="confirmation"
-                        type="text"
-                        class="premium-input @error('confirmation') premium-invalid-field @enderror"
-                        placeholder="BACKUP WIEDERHERSTELLEN"
-                        autocomplete="one-time-code"
-                        autocapitalize="characters"
-                        spellcheck="false"
-                        value="{{ old('confirmation') }}"
-                        required
-                    >
-
-                    <div class="premium-muted">
-                        Gib exakt
-                        <strong>BACKUP WIEDERHERSTELLEN</strong>
-                        ein.
-                    </div>
-
-                    @error('confirmation')
-                        <div class="premium-error">
-                            {{ $message }}
-                        </div>
-                    @enderror
-                </div>
-            </div>
-
-            <div class="premium-form-field">
-                <label>
-                    <input
-                        type="checkbox"
-                        name="acknowledge"
-                        value="1"
-                        @checked(old('acknowledge'))
-                        required
-                    >
-
-                    Ich verstehe, dass der aktuelle Datenbankstand durch den
-                    gewählten Sicherungsstand ersetzt wird.
-                </label>
-
-                @error('acknowledge')
-                    <div class="premium-error">
-                        {{ $message }}
-                    </div>
-                @enderror
-            </div>
-
-            <div>
-                <a
-                    href="{{ route('settings.index') }}#system-backups"
-                    class="premium-btn"
-                >
-                    <i class="bi bi-arrow-left"></i>
-                    Abbrechen
-                </a>
-
-                <button
-                    type="submit"
-                    class="premium-btn premium-danger"
-                >
-                    <i class="bi bi-arrow-counterclockwise"></i>
-                    Backup jetzt wiederherstellen
-                </button>
-            </div>
-        </form>
-    </section>
+        <x-save-bar :cancel="route('settings.index').'#system-backups'" label="Wiederherstellen" icon="arrow-counterclockwise" danger />
+    </form>
 </x-layouts.premium>

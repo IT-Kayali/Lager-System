@@ -1,93 +1,56 @@
-<x-layouts.premium title="Chargen importieren" subtitle="Chargen-Excel prüfen und Lagerbestände erst nach Bestätigung aktualisieren.">
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-0b92fcc8">{{ session('error') }}</div>
-    @endif
+@php
+    use App\Support\GermanNumber;
 
-    <section class="premium-card">
-        <form method="POST" action="{{ route('batches.excel.import') }}" enctype="multipart/form-data">
+    $showPreview = isset($preview, $previewToken);
+    $rows = collect($preview['rows'] ?? []);
+@endphp
+
+<x-import-page title="Chargen importieren" :back="route('batches.index')" back-label="Chargen & FIFO" :action="route('batches.excel.import')" :preview="$showPreview" :export="route('batches.excel.export')" columns="batch_number | product | quantity | expires_at | received_at">
+    <x-slot:help>
+        <li>Aktuelle Chargen exportieren und im Blatt „Chargen“ Mengen oder Daten ändern.</li>
+        <li>Vorhandene Chargen werden über eine ausgeblendete ID erkannt, sonst über die Batchnummer. Neue Chargen brauchen ein vorhandenes, aktives Produkt.</li>
+        <li>Mengen als 12,500 oder 12.500 (höchstens drei Nachkommastellen), Datum als TT.MM.JJJJ oder JJJJ-MM-TT.</li>
+        <li>Leere Datumsfelder ändern nichts, bei neuen Chargen wird das Ablaufdatum berechnet. Entfernte Zeilen löschen keine Chargen.</li>
+        <li>Die Vorschau zeigt alte Menge, neue Menge und Differenz. Mengenänderungen werden als Lagerbewegung gespeichert.</li>
+    </x-slot:help>
+
+    @if ($showPreview)
+        <form method="POST" action="{{ route('batches.excel.import.confirm') }}">
             @csrf
-            <div class="premium-form-grid">
-                <div class="premium-form-field full">
-                    <label for="excel_file">Chargen-Excel-Datei (.xlsx / .xls)</label>
-                    <input id="excel_file" name="excel_file" type="file" class="premium-input" accept=".xlsx,.xls" required>
-                    @error('excel_file') <div class="premium-error">{{ $message }}</div> @enderror
-                </div>
+            <input type="hidden" name="preview_token" value="{{ $previewToken }}">
+            <div class="stack">
+                <div class="note"><i class="bi bi-eye" aria-hidden="true"></i><span>Es wurde noch nichts gespeichert. Nur markierte Zeilen werden übernommen.</span></div>
+
+                <x-section title="Importvorschau" :sub="$rows->where('action', 'create')->count().' neu, '.$rows->where('action', 'update')->count().' geändert, '.$rows->where('action', 'unchanged')->count().' unverändert'">
+                    @if ($rows->isNotEmpty())
+                        <table class="imp">
+                            <thead><tr><th class="ck"><span class="vh">Übernehmen</span></th><th>Produkt</th><th class="right md">Alte Menge</th><th class="right">Neue Menge</th><th class="right">Differenz</th></tr></thead>
+                            <tbody>
+                                @foreach ($rows as $row)
+                                    <tr @class(['aus' => $row['action'] === 'unchanged'])>
+                                        <td class="ck"><input class="chk" type="checkbox" name="selected_rows[]" value="{{ $row['line'] }}" @checked($row['action'] !== 'unchanged') aria-label="Charge {{ $row['batch_number'] }} übernehmen"></td>
+                                        <td><b>{{ $row['product_name'] }}</b><small>{{ $row['batch_number'] ?: 'Nummer automatisch' }}, Zeile {{ $row['line'] }}</small></td>
+                                        <td class="right num md">{{ GermanNumber::quantity($row['old_quantity']) }}</td>
+                                        <td class="right num">{{ GermanNumber::quantity($row['quantity']) }}</td>
+                                        <td class="right"><x-status :tone="match (true) { $row['action'] === 'create' => 'ok', (float) $row['quantity_delta'] > 0 => 'ok', (float) $row['quantity_delta'] < 0 => 'bad', $row['action'] === 'update' => 'info', default => 'mute' }">{{ match (true) { $row['action'] === 'create' => 'Neu', $row['action'] === 'unchanged' => 'Unverändert', (float) $row['quantity_delta'] === 0.0 => 'Geändert', default => ((float) $row['quantity_delta'] > 0 ? '+' : '').GermanNumber::quantity($row['quantity_delta']) } }}</x-status></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @else
+                        <div class="empty">Die Datei enthält keine Chargenzeilen.</div>
+                    @endif
+                </x-section>
+
+                <x-section title="Mengenänderung bestätigen" sub="Nur nötig, wenn markierte Zeilen den Lagerbestand ändern">
+                    <div class="pad">
+                        <x-field label="Zur Bestätigung BESTAND eingeben" for="stock_confirmation" name="stock_confirmation" class="schmal">
+                            <input id="stock_confirmation" name="stock_confirmation" class="in" autocomplete="off" placeholder="BESTAND">
+                        </x-field>
+                    </div>
+                </x-section>
             </div>
-            <div data-csp-style="s-0bc4d184">
-                <button class="premium-btn gold" type="submit"><i class="bi bi-upload"></i> Vorschau anzeigen</button>
-                <a href="{{ route('batches.excel.export') }}" class="premium-btn"><i class="bi bi-download"></i> Chargenliste exportieren</a>
-                <a href="{{ route('batches.index') }}" class="premium-btn"><i class="bi bi-arrow-left"></i> Zurück</a>
-            </div>
+            <x-save-bar :cancel="route('batches.excel.import.form')" label="Auswahl übernehmen" />
         </form>
-    </section>
-
-    <section class="premium-card" data-csp-style="s-e9f7b175">
-        <h2 data-csp-style="s-3ab75854">Excel-Aufbau</h2>
-        <p class="premium-muted">
-            Das sichtbare Blatt heißt <strong>Chargen</strong>. Der Export enthält sämtliche Chargen, nicht nur die aktuelle Suchseite.
-            Eine ausgeblendete Chargen-ID und interne Exportmetadaten erlauben es, vorhandene Batchnummern sicher umzubenennen.
-            Fehlt die ID, erfolgt die Zuordnung anhand der eindeutigen Batchnummer. Neue Chargen benötigen ein vorhandenes, aktives Produkt.
-        </p>
-        <pre data-csp-style="s-25aefbb2">batch_number | product | quantity | expires_at | received_at</pre>
-        <p class="premium-muted">
-            Mengen können z. B. als <strong>12,500</strong> oder <strong>12.500</strong> eingetragen werden (maximal drei Nachkommastellen).
-            Datumswerte: TT.MM.JJJJ oder JJJJ-MM-TT. Bei einer neuen Charge wird ein leeres Ablaufdatum automatisch berechnet;
-            bei vorhandenen Chargen bleiben leere Datumsfelder unverändert.
-            <strong>Entfernte Excel-Zeilen löschen keine Chargen.</strong>
-            Mengenänderungen werden als Lagerbewegungen gespeichert. Produktdaten, Preise, Reservierungen und historische Vorgänge werden nicht importiert.
-        </p>
-    </section>
-
-    @if (isset($preview, $previewToken))
-        @php
-            $created = collect($preview['rows'])->where('action', 'create')->count();
-            $updated = collect($preview['rows'])->where('action', 'update')->count();
-            $unchanged = collect($preview['rows'])->where('action', 'unchanged')->count();
-        @endphp
-        <section class="premium-card">
-            <h2>Importvorschau</h2>
-            <p class="premium-muted">
-                {{ $created }} neu, {{ $updated }} geändert, {{ $unchanged }} unverändert.
-                Prüfe die Mengen sorgfältig. Bisher wurde nichts gespeichert.
-            </p>
-            <form method="POST" action="{{ route('batches.excel.import.confirm') }}">
-                @csrf
-                <input type="hidden" name="preview_token" value="{{ $previewToken }}">
-                <div class="premium-table-wrap">
-                    <table class="premium-table">
-                        <thead>
-                            <tr><th>Übernehmen</th><th>Zeile</th><th>Batchnummer</th><th>Produkt</th><th>Alte Menge</th><th>Neue Menge</th><th>Differenz</th><th>Aktion</th></tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($preview['rows'] as $row)
-                                <tr>
-                                    <td><input type="checkbox" name="selected_rows[]" value="{{ $row['line'] }}" @checked($row['action'] !== 'unchanged') aria-label="Charge {{ $row['batch_number'] }} übernehmen"></td>
-                                    <td>{{ $row['line'] }}</td>
-                                    <td>{{ $row['batch_number'] }}</td>
-                                    <td>{{ $row['product_name'] }}</td>
-                                    <td>{{ number_format($row['old_quantity'], 3, ',', '.') }}</td>
-                                    <td>{{ number_format($row['quantity'], 3, ',', '.') }}</td>
-                                    <td>{{ number_format($row['quantity_delta'], 3, ',', '.') }}</td>
-                                    <td>{{ match ($row['action']) { 'create' => 'Neu anlegen', 'update' => 'Aktualisieren', default => 'Unverändert' } }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="8">Die Datei enthält keine Chargenzeilen.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="premium-form-field full">
-                    <label for="stock_confirmation">Bei Mengenänderungen zur Bestätigung <strong>BESTAND</strong> eingeben</label>
-                    <input id="stock_confirmation" name="stock_confirmation" class="premium-input" autocomplete="off" placeholder="BESTAND">
-                    <small>Nur erforderlich, wenn ausgewählte Zeilen den tatsächlichen Lagerbestand ändern.</small>
-                </div>
-
-                <div data-csp-style="s-0bc4d184">
-                    <button class="premium-btn gold" type="submit">Ausgewählte Änderungen übernehmen</button>
-                    <a href="{{ route('batches.excel.import.form') }}" class="premium-btn">Abbrechen</a>
-                </div>
-            </form>
-        </section>
     @endif
-</x-layouts.premium>
+</x-import-page>

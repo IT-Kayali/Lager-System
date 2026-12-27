@@ -62,9 +62,9 @@ it('zeigt je Filiale die meistgefragten Produkte mit Einheiten und Anzahl der Au
     expect($text)->toContain('Filialausgänge – Hauptfiliale')
         ->toContain('Filialausgänge – DEZ Filiale')
         // Hauptfiliale: B (3 kg, 1 Ausgang) vor A (2,5 kg, 2 Ausgänge), dann L, dann Stück.
-        ->toMatch('/Filialausgänge – Hauptfiliale.*1 Duft Rang B 3 kg 1 2 Duft Rang A 2,5 kg 2 3 Alkohol Rang 20 L 1 4 Flasche Rang 500 Stück 1/')
-        ->toMatch('/Filialausgänge – Hauptfiliale Meistgefragte Produkte · 2 Ausgänge · 4 Produkte 5,5 kg 20 L 500 Stück/')
-        ->toMatch('/Filialausgänge – DEZ Filiale Meistgefragte Produkte · 1 Ausgang · 1 Produkt 0,25 kg .*1 Duft Rang B 0,25 kg 1/')
+        ->toMatch('/Filialausgänge – Hauptfiliale.*1Duft Rang B 3 kg 1 2Duft Rang A 2,5 kg 2 3Alkohol Rang 20 L 1 4Flasche Rang 500 Stück 1/')
+        ->toMatch('/Filialausgänge – Hauptfiliale\s*Meistgefragte Produkte, 2 Ausgänge, 4 Produkte 5,5 kg 20 L 500 Stück/')
+        ->toMatch('/Filialausgänge – DEZ Filiale\s*Meistgefragte Produkte, 1 Ausgang, 1 Produkt 0,25 kg .*1Duft Rang B 0,25 kg 1/')
         ->not->toContain('Mehr anzeigen');
 });
 
@@ -79,9 +79,9 @@ it('zeigt ab Platz 11 die weiteren Produkte hinter „Mehr anzeigen“', functio
     $html = $this->get(route('statistics.index', ['period' => 'all']))->assertOk()->getContent();
     $text = preg_replace('/\s+/', ' ', strip_tags($html));
 
-    expect($html)->toContain('<details class="statistics-branch-more">')
+    expect($html)->toContain('<details class="more">')
         ->and($text)->toContain('Mehr anzeigen (3 weitere)')
-        ->toMatch('/10 Viel Duft 10 1 kg 1 .*Mehr anzeigen \(3 weitere\).*11 Viel Duft 11 0,9 kg 1/');
+        ->toMatch('/10Viel Duft 10 1 kg 1 .*Mehr anzeigen \(3 weitere\).*11Viel Duft 11 0,9 kg 1/');
 });
 
 it('zeigt bei Filialfilter nur die gewählte Filiale', function () {

@@ -7,6 +7,7 @@
             matches: ['/products', '/verkauf/produkte'],
             columns: {
                 'produktbezeichnung': ['name', 'asc'],
+                'code': ['code', 'asc'],
                 'produkt': ['name', 'asc'],
                 'hersteller': ['manufacturer', 'asc'],
                 'code-nummer': ['code', 'asc'],
@@ -30,6 +31,7 @@
         {
             matches: ['/branch-withdrawals', '/filialausgaenge', '/verkauf/filialausgaenge'],
             columns: {
+                'auftrag': ['number', 'desc'],
                 'filialausgang': ['number', 'desc'],
                 'nummer': ['number', 'desc'],
                 'datum': ['date', 'desc'],
@@ -47,6 +49,7 @@
                 'wareneingang': ['received', 'asc'],
                 'lieferdatum': ['received', 'asc'],
                 'ablaufdatum': ['expires', 'asc'],
+                'ablauf': ['expires', 'asc'],
                 'menge': ['quantity', 'asc'],
             },
         },
@@ -54,6 +57,7 @@
             matches: ['/customers', '/kunden', '/crm/kunden'],
             columns: {
                 'kunde': ['name', 'asc'],
+                'nummer': ['number', 'asc'],
                 'name': ['name', 'asc'],
                 'firma': ['name', 'asc'],
                 'kundennummer': ['number', 'asc'],
@@ -91,48 +95,57 @@
         return;
     }
 
-    const currentUrl = new URL(window.location.href);
-    const currentSort = currentUrl.searchParams.get('sort') || '';
-    const currentDirection = currentUrl.searchParams.get('direction') || '';
+    function enhance() {
+        const currentUrl = new URL(window.location.href);
+        const currentSort = currentUrl.searchParams.get('sort') || '';
+        const currentDirection = currentUrl.searchParams.get('direction') || '';
 
-    document.querySelectorAll('table thead th').forEach((th) => {
-        if (th.querySelector('[data-table-sort-link]')) {
-            return;
-        }
+        document.querySelectorAll('table.list thead th').forEach((th) => {
+            if (th.querySelector('[data-table-sort-link]')) {
+                return;
+            }
 
-        const label = normalize(th.textContent);
-        const definition = config.columns[label];
+            const definition = config.columns[normalize(th.textContent)];
 
-        if (!definition) {
-            return;
-        }
+            if (!definition) {
+                return;
+            }
 
-        const [sortKey, defaultDirection] = definition;
-        const active = currentSort === sortKey;
-        const nextDirection = active
-            ? (currentDirection === 'asc' ? 'desc' : 'asc')
-            : defaultDirection;
+            const [sortKey, defaultDirection] = definition;
+            const active = currentSort === sortKey;
+            const nextDirection = active
+                ? (currentDirection === 'asc' ? 'desc' : 'asc')
+                : defaultDirection;
 
-        const target = new URL(window.location.href);
-        target.searchParams.set('sort', sortKey);
-        target.searchParams.set('direction', nextDirection);
-        target.searchParams.delete('page');
+            const target = new URL(window.location.href);
+            target.searchParams.set('sort', sortKey);
+            target.searchParams.set('direction', nextDirection);
+            target.searchParams.delete('page');
 
-        const link = document.createElement('a');
-        link.href = target.toString();
-        link.dataset.tableSortLink = '1';
-        link.className = `table-sort-link${active ? ' active' : ''}`;
-        link.setAttribute('aria-label', `${th.textContent.trim()} sortieren`);
+            const link = document.createElement('a');
+            link.href = target.toString();
+            link.dataset.tableSortLink = '1';
+            link.dataset.liveLink = '';
+            link.className = 'so';
+            link.setAttribute('aria-label', `${th.textContent.trim()} sortieren`);
 
-        const text = document.createElement('span');
-        text.textContent = th.textContent.trim();
+            const text = document.createElement('span');
+            text.textContent = th.textContent.trim();
 
-        const arrow = document.createElement('span');
-        arrow.className = 'table-sort-arrow';
-        arrow.textContent = active ? (currentDirection === 'desc' ? '↓' : '↑') : '↕';
-        arrow.setAttribute('aria-hidden', 'true');
+            const arrow = document.createElement('i');
+            arrow.className = 'bi bi-chevron-down';
+            arrow.setAttribute('aria-hidden', 'true');
 
-        link.append(text, arrow);
-        th.replaceChildren(link);
-    });
+            if (active) {
+                th.setAttribute('aria-sort', currentDirection === 'asc' ? 'ascending' : 'descending');
+            }
+
+            link.append(text, arrow);
+            th.replaceChildren(link);
+        });
+    }
+
+    enhance();
+    // Nach einer Suche ohne Neuladen ist die Tabelle neu.
+    document.addEventListener('erp:list', enhance);
 })();

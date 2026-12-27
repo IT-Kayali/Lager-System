@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\StockMovement;
 use App\Services\WarehouseNotificationService;
+use App\Support\ListFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -85,6 +86,7 @@ class BranchWithdrawalController extends Controller
         $exact = $request->boolean('exact');
         $status = trim((string) $request->query('status'));
         $branch = trim((string) $request->query('branch'));
+        $period = ListFilters::periodKey($request->query('period'));
 
         $allowedSearchFields = ['all', 'number', 'product', 'employee', 'note'];
         if (! in_array($searchField, $allowedSearchFields, true)) {
@@ -99,8 +101,7 @@ class BranchWithdrawalController extends Controller
             $branch = '';
         }
 
-        $withdrawals = BranchWithdrawal::query()
-            ->with(['items.product', 'user', 'processor'])
+        $matching = BranchWithdrawal::query()
             ->when(
                 auth()->user()?->isWarehouse(),
                 fn ($query) => $query->whereIn('status', self::WAREHOUSE_READABLE_STATUSES)
@@ -123,8 +124,14 @@ class BranchWithdrawalController extends Controller
                     };
                 });
             })
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($branch !== '', fn ($query) => $query->where('branch_name', $branch))
+            ->when($period !== '', fn ($query) => ListFilters::period($query, $period));
+
+        $statusCounts = ListFilters::counts($matching);
+
+        $withdrawals = (clone $matching)
+            ->with(['user'])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -136,6 +143,8 @@ class BranchWithdrawalController extends Controller
             'exact' => $exact,
             'selectedStatus' => $status,
             'selectedBranch' => $branch,
+            'period' => $period,
+            'statusCounts' => $statusCounts,
         ]);
     }
 

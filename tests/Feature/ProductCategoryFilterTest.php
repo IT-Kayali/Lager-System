@@ -53,7 +53,7 @@ it('findet nur Produkte ohne Kategorie', function () {
     $response = $this->actingAs($this->manager)->get(route('products.index', ['category' => 'none']))->assertOk();
 
     assertProductsShown($response, ['Filterprodukt Ohne'], ['Filterprodukt Öl', 'Filterprodukt Flakon']);
-    $response->assertSee('products-reset-btn', false);
+    $response->assertSee('data-live-reset', false);
 });
 
 it('filtert nach einer bestimmten Kategorie und kombiniert mit der Suche', function () {
@@ -68,7 +68,7 @@ it('ignoriert ungültige Kategoriewerte', function () {
     $response = $this->actingAs($this->manager)->get(route('products.index', ['category' => 'abc']))->assertOk();
 
     assertProductsShown($response, ['Filterprodukt Flakon', 'Filterprodukt Ohne', 'Filterprodukt Öl'], []);
-    $response->assertDontSee('products-reset-btn', false);
+    $response->assertDontSee('data-live-reset', false);
 });
 
 it('bietet den Filter auch in der Produktübersicht des Verkaufs an', function () {

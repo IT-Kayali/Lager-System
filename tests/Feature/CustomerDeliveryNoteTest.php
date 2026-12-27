@@ -117,8 +117,20 @@ it('schützt den Kundenlieferschein serverseitig nach Rolle und Lagerfreigabe', 
 });
 
 it('zeigt die Kundenlieferschein-Buttons in Angebots- und Lageransicht', function () {
-    expect(file_get_contents(resource_path('views/pages/offers/index.blade.php')))->toContain("route('offers.pdf', [\$offer, 'customer-delivery-note'])")
-        ->and(file_get_contents(resource_path('views/pages/offers/show.blade.php')))->toContain('Kundenlieferschein PDF')
-        ->and(file_get_contents(resource_path('views/pages/warehouse-offers/index.blade.php')))->toContain("route('warehouse.offers.customer-delivery-note', \$offer)")
-        ->and(file_get_contents(resource_path('views/pages/warehouse-offers/show.blade.php')))->toContain('Kundenlieferschein PDF');
+    $offerUrl = route('offers.pdf', [$this->offer, 'customer-delivery-note']);
+    $warehouseUrl = route('warehouse.offers.customer-delivery-note', $this->offer);
+
+    foreach ([route('offers.index'), route('offers.show', $this->offer)] as $page) {
+        $this->actingAs($this->sales)->get($page)->assertOk()
+            ->assertSee('Kundenlieferschein PDF')
+            ->assertSee($offerUrl, false)
+            ->assertDontSee($warehouseUrl, false);
+    }
+
+    foreach ([route('warehouse.offers.index'), route('warehouse.offers.show', $this->offer)] as $page) {
+        $this->actingAs($this->warehouse)->get($page)->assertOk()
+            ->assertSee('Kundenlieferschein PDF')
+            ->assertSee($warehouseUrl, false)
+            ->assertDontSee($offerUrl, false);
+    }
 });

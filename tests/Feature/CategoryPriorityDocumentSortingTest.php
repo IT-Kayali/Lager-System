@@ -118,6 +118,6 @@ it('shows category priority in the editor and category overview', function () {
         ->toContain('1 = zuerst auf Angebot, Rechnung und Lieferscheinen');
 
     expect($index)
-        ->toContain('<th>Priorität</th>')
-        ->toContain('category-priority-pill');
+        ->toContain('>Priorität</th>')
+        ->toContain('$category->priority');
 });

@@ -25,21 +25,23 @@ function setup(size = 3) {
         querySelector: (selector) => ({
             '[data-product-bulk-submit]': submit,
             '[data-product-bulk-count]': count,
+            '[data-product-bulk-clear]': clear,
         })[selector],
     });
     const items = Array.from({ length: size }, () => control({ checked: false, form }));
     const outside = control({ checked: false, form: {} });
-    const document = {
+    const clear = control();
+    const document = control({
         readyState: 'complete',
         querySelector: (selector) => ({
             '[data-product-bulk-runtime]': form,
             '[data-product-bulk-all]': all,
         })[selector],
         querySelectorAll: () => [...items, outside],
-    };
+    });
     const window = control();
     runInNewContext(source, { document, window });
-    return { form, all, select, submit, count, items, outside, window };
+    return { form, all, select, submit, count, clear, items, outside, window, document };
 }
 
 test('requires selected rows and an action, and maintains the indeterminate master checkbox', () => {
@@ -88,4 +90,28 @@ test('blocks an empty submission and recalculates selection when restoring the p
     items[0].checked = true;
     window.fire('pageshow');
     assert.equal(submit.disabled, false);
+});
+
+test('shows the bar only while products are selected and can clear the selection', () => {
+    const { form, clear, items, count, submit, select } = setup();
+    select.value = 'delete';
+    assert.equal(form.hidden, true);
+    items[1].checked = true;
+    items[1].fire('change');
+    assert.equal(form.hidden, false);
+    clear.fire('click');
+    assert.ok(items.every((item) => !item.checked));
+    assert.equal(count.textContent, '0 Produkte ausgewählt');
+    assert.equal(form.hidden, true);
+    assert.equal(submit.disabled, true);
+});
+
+test('binds a list that was replaced by a search or filter', () => {
+    const { form, document, items } = setup();
+    delete form.dataset.bound;
+    document.fire('erp:list');
+    assert.equal(form.dataset.bound, '1');
+    items[0].checked = true;
+    items[0].fire('change');
+    assert.equal(form.hidden, false);
 });

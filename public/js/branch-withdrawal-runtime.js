@@ -4,6 +4,35 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!wrapper || !template) return;
 
+        const limits = JSON.parse(wrapper.dataset.stockLimits || '{}');
+        const decimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
+        const amount = (value) => {
+            const parsed = (window.parseGermanNumber || Number.parseFloat)(value);
+            return Number.isFinite(parsed) ? parsed : 0;
+        };
+
+        /** Verfügbare Menge je Zeile; dasselbe Produkt in mehreren Zeilen zählt zusammen. */
+        function showStock() {
+            const sums = {};
+            rows().forEach((row) => {
+                const { product, quantity } = fields(row);
+                if (product?.value) sums[product.value] = (sums[product.value] || 0) + amount(quantity?.value);
+            });
+
+            rows().forEach((row) => {
+                const { product, quantity } = fields(row);
+                const hint = row.querySelector('[data-stock-hint]');
+                const limit = limits[product?.value];
+                if (!hint) return;
+                const free = limit ? Math.max(0, limit.max - (sums[product.value] - amount(quantity?.value))) : 0;
+                const tooMuch = Boolean(limit) && amount(quantity?.value) > free + 0.0005;
+                const text = !limit ? '' : `${tooMuch ? 'Nicht genügend Bestand, verfügbar' : 'Verfügbar'}: ${decimal.format(free)} ${limit.unit}`;
+                if (hint.textContent !== text) hint.textContent = text;
+                hint.classList.toggle('bad', tooMuch);
+                row.classList.toggle('leer', !hasData(row));
+            });
+        }
+
         function rows() {
             return Array.from(wrapper.querySelectorAll('[data-item-row]'));
         }
@@ -97,6 +126,7 @@ document.addEventListener('DOMContentLoaded', function () {
         function prepareNextRow() {
             ensureTrailingRow();
             removeExtraEmptyRows();
+            showStock();
         }
 
         function nextRowAfter(row) {
@@ -145,14 +175,14 @@ document.addEventListener('DOMContentLoaded', function () {
                             current.product?.tomselect?.clear();
                             if (current.product) current.product.value = '';
                             if (current.quantity) current.quantity.value = '';
+                            showStock();
                             return;
                         }
 
                         current.product?.tomselect?.destroy();
                         row.remove();
                         reindex();
-                        ensureTrailingRow();
-                        removeExtraEmptyRows();
+                        prepareNextRow();
                     });
                 }
             });
@@ -160,6 +190,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
         bind();
         reindex();
-        ensureTrailingRow();
-        removeExtraEmptyRows();
+        prepareNextRow();
     });

@@ -54,45 +54,75 @@
 
         const isOrders = mode === 'orders';
 
-        new ChartCtor(canvas, {
+        const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+        const whole = new Intl.NumberFormat('de-DE');
+
+        const chart = new ChartCtor(canvas, {
             type: 'line',
             data: {
                 labels: trend.labels,
                 datasets: [
                     {
-                        label: isOrders ? 'Verkäufe' : 'Umsatz €',
+                        label: isOrders ? 'Verkäufe' : 'Umsatz',
                         data: isOrders ? trend.orders : trend.revenue,
-                        tension: 0.3,
-                        fill: false,
-                        pointRadius: 4,
-                        pointHoverRadius: 5,
+                        borderWidth: 2,
+                        tension: 0,
+                        fill: true,
+                        pointRadius: trend.labels.length > 40 ? 0 : 4,
+                        pointHoverRadius: 6,
+                        pointBorderWidth: 2,
                     },
                 ],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                interaction: {
-                    intersect: false,
-                    mode: 'index',
-                },
+                animation: false,
+                interaction: { intersect: false, mode: 'index' },
                 plugins: {
-                    legend: {
-                        display: false,
+                    legend: { display: false },
+                    tooltip: {
+                        displayColors: false,
+                        callbacks: {
+                            label: (item) => isOrders
+                                ? `${whole.format(item.parsed.y)} Verkäufe`
+                                : money.format(item.parsed.y),
+                        },
                     },
                 },
                 scales: {
+                    x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } },
                     y: {
                         beginAtZero: true,
-                        ticks: isOrders
-                            ? {
-                                precision: 0,
-                            }
-                            : {},
+                        border: { display: false },
+                        ticks: {
+                            maxTicksLimit: 5,
+                            callback: (value) => whole.format(value),
+                            ...(isOrders ? { precision: 0 } : {}),
+                        },
                     },
                 },
             },
         });
+
+        /** Farben kommen aus dem aktuellen Design und wechseln mit Hell/Dunkel. */
+        const paint = () => {
+            const css = getComputedStyle(canvas);
+            const color = (name) => css.getPropertyValue(name).trim();
+            const line = chart.data.datasets[0];
+
+            line.borderColor = line.pointBackgroundColor = line.pointHoverBackgroundColor = color('--accl');
+            line.pointBorderColor = line.pointHoverBorderColor = color('--panel');
+            line.backgroundColor = `${color('--accl')}22`;
+            Object.values(chart.options.scales).forEach((scale) => {
+                scale.ticks.color = color('--ink2');
+                scale.grid.color = color('--line');
+            });
+            chart.update('none');
+        };
+
+        paint();
+        document.addEventListener('erp:theme', paint);
     }
 
     if (document.readyState === 'loading') {

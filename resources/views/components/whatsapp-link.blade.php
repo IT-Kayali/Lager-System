@@ -28,10 +28,7 @@
 @endphp
 
 @if ($url)
-    <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="premium-whatsapp-link" title="WhatsApp öffnen">
-        <i class="bi bi-whatsapp"></i>
-        <span>{{ $label ?: $raw }}</span>
-    </a>
+    <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="lk wa" title="WhatsApp öffnen" aria-label="WhatsApp an {{ $label ?: $raw }}"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>{{ $label ?: $raw }}</span></a>
 @else
-    <span class="premium-muted">—</span>
+    <span class="kein">Kein WhatsApp</span>
 @endif

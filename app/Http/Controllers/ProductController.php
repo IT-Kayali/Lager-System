@@ -23,6 +23,8 @@ class ProductController extends Controller
 {
     private const PAGE_SIZE = 15;
 
+    private const STOCK_STATUSES = ['critical', 'low', 'ok'];
+
     public function index(Request $request): View
     {
         app(\App\Services\ReservationReleaseService::class)->releaseExpired();
@@ -46,12 +48,20 @@ class ProductController extends Controller
             ->paginate(self::PAGE_SIZE)
             ->withQueryString();
 
+        Product::preloadStock($products->getCollection());
+
+        // Zahlen an den Statusknöpfen: gleiche Suche und Filter, nur ohne den Status selbst.
+        $statusCounts = array_map('count', $this->productIdsByStatus($this->filteredProducts(['status' => null] + $productListQuery)));
+        $status = $productListQuery['status'] ?? '';
+        $supplier = $productListQuery['supplier'] ?? '';
+        $suppliers = Supplier::query()->orderByRaw('LOWER(company_name) ASC')->orderBy('id')->pluck('company_name', 'id');
+
         // ERP G: Kategorie-Filter inkl. „Ohne Kategorie“, um nicht kategorisierte Produkte zu finden.
         $category = $productListQuery['category'] ?? '';
         $categories = ProductCategory::query()->orderByRaw('LOWER(name) ASC')->orderBy('id')->get(['id', 'name']);
         $uncategorizedCount = Product::query()->active()->doesntHave('categories')->count();
 
-        return view('pages.products.index', compact('products', 'search', 'searchField', 'exact', 'productListQuery', 'category', 'categories', 'uncategorizedCount'));
+        return view('pages.products.index', compact('products', 'search', 'searchField', 'exact', 'productListQuery', 'category', 'categories', 'uncategorizedCount', 'status', 'statusCounts', 'supplier', 'suppliers'));
     }
 
     /**
@@ -82,6 +92,15 @@ class ProductController extends Controller
                 $context['category'] = $categoryId;
             }
         }
+        if (in_array($query['status'] ?? null, self::STOCK_STATUSES, true)) {
+            $context['status'] = $query['status'];
+        }
+        $supplierId = is_scalar($query['supplier'] ?? null)
+            ? filter_var($query['supplier'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : false;
+        if ($supplierId !== false) {
+            $context['supplier'] = $supplierId;
+        }
         if (isset($query['direction']) && is_string($query['direction']) && in_array(strtolower($query['direction']), ['asc', 'desc'], true)) {
             $context['direction'] = strtolower($query['direction']);
         }
@@ -99,11 +118,19 @@ class ProductController extends Controller
         $searchField = $context['search_field'] ?? 'all';
         $exact = ($context['exact'] ?? 0) === 1;
         $category = $context['category'] ?? null;
+        $supplier = $context['supplier'] ?? null;
+
+        if (isset($context['status'])) {
+            $ids = $this->productIdsByStatus($this->filteredProducts(['status' => null] + $context))[$context['status']] ?? [];
+
+            return Product::query()->whereIn('products.id', $ids);
+        }
 
         return Product::query()
             ->active()
             ->when($category === 'none', fn ($query) => $query->doesntHave('categories'))
             ->when(is_int($category), fn ($query) => $query->whereHas('categories', fn ($categoryQuery) => $categoryQuery->where('product_categories.id', $category)))
+            ->when(is_int($supplier), fn ($query) => $query->where('products.supplier_id', $supplier))
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
@@ -142,6 +169,25 @@ class ProductController extends Controller
                     }
                 });
             });
+    }
+
+    /**
+     * Der Bestandsstatus wird berechnet und steht nicht in der Datenbank; hier mit
+     * wenigen gebündelten Abfragen für alle passenden Produkte ermittelt.
+     *
+     * @return array{critical: list<int>, low: list<int>, ok: list<int>}
+     */
+    private function productIdsByStatus(Builder $query): array
+    {
+        $products = $query->reorder()->get(['products.id', 'products.minimum_stock']);
+        Product::preloadStock($products);
+
+        $ids = array_fill_keys(self::STOCK_STATUSES, []);
+        foreach ($products as $product) {
+            $ids[$product->stock_status][] = (int) $product->id;
+        }
+
+        return $ids;
     }
 
     public function show(Product $product): View

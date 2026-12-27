@@ -1,141 +1,78 @@
-<x-layouts.premium title="Produktkategorien" subtitle="Verwalte Produktgruppen, Prioritäten, Farben und Zuordnungen.">
-    @if (session('success'))
-        <div class="premium-alert">{{ session('success') }}</div>
-    @endif
+@php
+    $filterActive = $search !== '' || $searchField !== 'all' || $exact || $selectedStatus !== '';
+@endphp
 
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-0b92fcc8">
-            {{ session('error') }}
-        </div>
-    @endif
+<x-layouts.premium title="Kategorien">
+    <x-slot:actions>
+        <a class="btn pri" href="{{ route('product-categories.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Kategorie</a>
+    </x-slot:actions>
 
-    @php
-        $hasCategoryFilters = ! empty($search)
-            || ($searchField ?? 'all') !== 'all'
-            || ($exact ?? false)
-            || ! empty($selectedStatus);
-    @endphp
+    <x-list-tools
+        :action="route('product-categories.index')"
+        placeholder="Kategorie oder Beschreibung"
+        :search="$search"
+        :fields="['all' => 'Alle Felder', 'name' => 'Kategorie', 'description' => 'Beschreibung']"
+        :field="$searchField"
+        :exact="$exact"
+        :segment="$selectedStatus"
+        :segments="[
+            ['value' => '', 'label' => 'Alle', 'count' => array_sum($statusCounts)],
+            ['value' => 'active', 'label' => 'Aktiv', 'count' => $statusCounts['active'], 'tone' => 'ok'],
+            ['value' => 'inactive', 'label' => 'Inaktiv', 'count' => $statusCounts['inactive'], 'tone' => 'mute'],
+        ]"
+        :active="$filterActive"
+    />
 
-    <section class="erp-list-toolbar">
-        <div class="erp-list-filter-card">
-            <form method="GET" action="{{ route('product-categories.index') }}" class="erp-list-filter-form">
-                <div class="erp-list-search">
-                    <i class="bi bi-search"></i>
-                    <input name="search" value="{{ $search ?? '' }}" class="premium-input" placeholder="Kategorie suchen...">
-                </div>
-
-                <select name="search_field" class="premium-select erp-list-select" aria-label="Suchfeld auswählen">
-                    <option value="all" @selected(($searchField ?? 'all') === 'all')>Alle</option>
-                    <option value="name" @selected(($searchField ?? 'all') === 'name')>Kategorie</option>
-                    <option value="description" @selected(($searchField ?? 'all') === 'description')>Beschreibung</option>
-                </select>
-
-                <select name="status" class="premium-select erp-list-select" aria-label="Status filtern">
-                    <option value="">Alle Status</option>
-                    <option value="active" @selected(($selectedStatus ?? '') === 'active')>Aktiv</option>
-                    <option value="inactive" @selected(($selectedStatus ?? '') === 'inactive')>Inaktiv</option>
-                </select>
-
-                <label class="erp-list-exact">
-                    <input type="checkbox" name="exact" value="1" @checked($exact ?? false)>
-                    <span>Exakter Wert</span>
-                </label>
-
-                <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
-
-                @if ($hasCategoryFilters)
-                    <a href="{{ route('product-categories.index', ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
-                @endif
-            </form>
-        </div>
-
-        <div class="erp-list-actions">
-            <a href="{{ route('product-categories.create') }}" class="premium-btn gold"><i class="bi bi-plus-lg"></i> Neue Kategorie</a>
-        </div>
-    </section>
-
-    <section class="erp-list-card">
-        <div class="premium-table-wrap erp-list-table-shell">
-            <table class="premium-table category-clean-table modern-category-table">
+    <div class="panel" data-live>
+        @if ($categories->isNotEmpty())
+            <table class="list">
                 <thead>
                     <tr>
                         <th>Kategorie</th>
-                        <th>Priorität</th>
-                        <th>Beschreibung</th>
-                        <th>Produkte</th>
-                        <th>Gesamtbestand</th>
-                        <th>Reserviert</th>
-                        <th>Verfügbar</th>
-                        <th>Status</th>
-                        <th>Aktionen</th>
+                        <th class="md">Priorität</th>
+                        <th class="xl">Beschreibung</th>
+                        <th class="md">Produkte</th>
+                        <th class="right lg">Gesamt</th>
+                        <th class="right lg">Reserviert</th>
+                        <th class="right">Verfügbar</th>
+                        <th><span class="vh">Aktionen</span></th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($categories as $category)
-                        @php
-                            $productCount = $category->products_count ?? $category->products()->count();
-                        @endphp
-
-                        <tr>
-                            <td>
-                                <a class="category-name-link" href="{{ route('product-categories.show', $category) }}">
-                                    <span class="category-color-dot" data-csp-color="{{ $category->color ?: '#d4af37' }}"></span>
-                                    <span class="category-name-copy">
-                                        <strong>{{ $category->name }}</strong>
-                                        <small>{{ $category->color ?: '#d4af37' }}</small>
-                                    </span>
-                                </a>
-                            </td>
-                            <td><span class="category-priority-pill" title="Dokument-Reihenfolge">{{ $category->priority ?? '—' }}</span></td>
-                            <td><span class="category-description">{{ $category->description ?: '—' }}</span></td>
-                            <td><span class="category-product-count">{{ $productCount }}</span></td>
+                    @foreach ($categories as $category)
+                        <tr @class(['aus' => ! $category->is_active])>
+                            <td class="m"><a class="rl" href="{{ route('product-categories.show', $category) }}" data-row-link="{{ $category->name }} öffnen"><b><span class="dot kat-{{ $category->id }}"></span>{{ $category->name }}</b></a>@unless ($category->is_active)<small>Inaktiv</small>@endunless</td>
+                            <td class="md num" title="Reihenfolge auf Dokumenten">{{ $category->priority ?? '—' }}</td>
+                            <td class="xl">{{ $category->description ?: '—' }}</td>
+                            <td class="md num">{{ $category->products_count }} {{ $category->products_count === 1 ? 'Produkt' : 'Produkte' }}</td>
                             @foreach (['total', 'reserved', 'available'] as $stockKey)
-                                <td>
-                                    <span class="category-stock-units">
-                                        @forelse ($stockByCategory[$category->id] ?? [] as $unitTotal)
-                                            <span><strong>{{ \App\Support\GermanNumber::quantity($unitTotal[$stockKey]) }}</strong> {{ $unitTotal['label'] }}</span>
-                                        @empty
-                                            <span>—</span>
-                                        @endforelse
-                                    </span>
+                                <td @class(['right num', 'lg' => $stockKey !== 'available'])>
+                                    @forelse ($stockByCategory[$category->id] ?? [] as $unitTotal)
+                                        @if ($stockKey === 'available')<b class="kt1">{{ \App\Support\GermanNumber::quantity($unitTotal[$stockKey]) }} {{ $unitTotal['label'] }}</b>@else<span class="kt1">{{ \App\Support\GermanNumber::quantity($unitTotal[$stockKey]) }} {{ $unitTotal['label'] }}</span>@endif
+                                    @empty
+                                        —
+                                    @endforelse
                                 </td>
                             @endforeach
-                            <td>
-                                @if ($category->is_active)
-                                    <span class="category-status-pill active"><i class="bi bi-check2-circle"></i> Aktiv</span>
-                                @else
-                                    <span class="category-status-pill inactive"><i class="bi bi-pause-circle"></i> Inaktiv</span>
-                                @endif
-                            </td>
-                            <td>
-                                <div class="premium-actions category-actions">
-                                    <a class="premium-icon-btn" href="{{ route('product-categories.show', $category) }}" title="Vorschau"><i class="bi bi-eye"></i></a>
-                                    <a class="premium-icon-btn" href="{{ route('product-categories.edit', $category) }}" title="Bearbeiten"><i class="bi bi-pencil-square"></i></a>
-                                    <form method="POST" action="{{ route('product-categories.destroy', $category) }}" data-confirm="Kategorie wirklich löschen?">
+                            <td class="act">
+                                <x-menu label="Aktionen für {{ $category->name }}">
+                                    <a href="{{ route('product-categories.show', $category) }}"><i class="bi bi-eye" aria-hidden="true"></i>Ansehen</a>
+                                    <a href="{{ route('product-categories.edit', $category) }}"><i class="bi bi-pencil" aria-hidden="true"></i>Bearbeiten</a>
+                                    <hr>
+                                    <form method="POST" action="{{ route('product-categories.destroy', $category) }}" data-confirm="Kategorie „{{ $category->name }}“ wirklich löschen?|Das lässt sich nicht rückgängig machen.">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="premium-icon-btn premium-danger" type="submit" title="Löschen"><i class="bi bi-trash"></i></button>
+                                        <button class="bad" type="submit"><i class="bi bi-trash" aria-hidden="true"></i>Löschen</button>
                                     </form>
-                                </div>
+                                </x-menu>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="9">
-                                <div class="erp-list-empty">
-                                    <i class="bi bi-tags"></i>
-                                    <strong>Keine Kategorien gefunden.</strong>
-                                    <span>Passe die Filter an oder lege eine neue Kategorie an.</span>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
-        </div>
-
-        <div class="erp-list-pagination">{{ $categories->links() }}</div>
-    </section>
-
-
+        @else
+            <x-no-results :active="$filterActive" :action="route('product-categories.index')" title="Noch keine Kategorien vorhanden." />
+        @endif
+        {{ $categories->links() }}
+    </div>
 </x-layouts.premium>

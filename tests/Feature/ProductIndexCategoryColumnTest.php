@@ -40,7 +40,7 @@ it('zeigt alle zugeordneten Kategorien in der Produktübersicht', function () {
     $this->actingAs(categoryColumnUser())
         ->get(route('products.index'))
         ->assertOk()
-        ->assertSee('<th>Kategorie</th>', false)
+        ->assertSee('>Kategorie</th>', false)
         ->assertSee('Testkategorie Alpha')
         ->assertSee('Testkategorie Beta')
         ->assertSee('Kategorie-Testprodukt');
@@ -60,5 +60,6 @@ it('behält die korrekte Tabellenbreite ohne Produkte', function () {
     $this->actingAs(categoryColumnUser())
         ->get(route('products.index'))
         ->assertOk()
-        ->assertSee('<td colspan="9">', false);
+        ->assertSee('Noch keine Produkte vorhanden.')
+        ->assertDontSee('<tbody>', false);
 });

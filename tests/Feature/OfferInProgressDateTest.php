@@ -87,8 +87,8 @@ it('zeigt in den Listen nur das Erstelldatum; Änderungen stehen im Angebotsverl
 
     $html = $this->actingAs($this->sales)->get(route('offers.index'))->assertOk()->getContent();
 
-    expect($html)->toMatch('/'.$changed->offer_number.'\\s*<\\/a>\\s*<div class="offer-date">\\s*30\\.11\\.2026 14:41\\s*<\\/div>\\s*<\\/td>/')
-        ->and($html)->toMatch('/'.$untouched->offer_number.'\\s*<\\/a>\\s*<div class="offer-date">\\s*30\\.11\\.2026 14:41\\s*<\\/div>\\s*<\\/td>/')
+    expect($html)->toMatch('/'.$changed->offer_number.', [^<]*<\\/small>\\s*<\\/td>\\s*<td class="md num" title="30\\.11\\.2026 14:41">30\\.11\\.2026<\\/td>/')
+        ->and($html)->toMatch('/'.$untouched->offer_number.', [^<]*<\\/small>\\s*<\\/td>\\s*<td class="md num" title="30\\.11\\.2026 14:41">30\\.11\\.2026<\\/td>/')
         ->and($html)->not->toContain('Bearbeitet:')
         ->and($html)->not->toContain('in Bearbeitung seit');
 

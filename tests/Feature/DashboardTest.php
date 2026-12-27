@@ -21,21 +21,21 @@ test('managers can visit the dashboard', function () {
 test('dashboard stylesheet is rendered in the document head', function () {
     $view = file_get_contents(resource_path('views/dashboard.blade.php'));
     $layout = file_get_contents(resource_path('views/components/layouts/premium.blade.php'));
-    $styles = file_get_contents(public_path('css/dashboard.css'));
+    $styles = file_get_contents(public_path('css/erp.css'));
 
     expect($view)
         ->not->toContain('<style>')
         ->not->toContain('style=')
-        ->toContain('<x-slot name="head">')
-        ->toContain("asset('css/dashboard.css')");
+        ->toContain('<x-layouts.premium');
 
     expect($layout)
+        ->toContain("asset('css/erp.css')")
         ->toContain("{{ \$head ?? '' }}");
 
     expect($styles)
-        ->toContain('.dashboard-kpi-grid')
-        ->toContain('.dashboard-modal')
-        ->toContain('@media(max-width:760px)');
+        ->toContain('.kpi{')
+        ->toContain('dialog::backdrop')
+        ->toContain('@media (max-width:640px)');
 
     $user = User::factory()->create([
         'role' => User::ROLE_MANAGER,
@@ -46,7 +46,7 @@ test('dashboard stylesheet is rendered in the document head', function () {
     $response->assertOk();
 
     $html = $response->getContent();
-    $stylesheetPosition = strpos($html, asset('css/dashboard.css'));
+    $stylesheetPosition = strpos($html, asset('css/erp.css'));
     $headEndPosition = strpos($html, '</head>');
 
     expect($stylesheetPosition !== false)->toBeTrue();

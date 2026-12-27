@@ -1,168 +1,71 @@
-<x-layouts.premium title="Produkte importieren" subtitle="Produktdaten prüfen und nach Bestätigung aktualisieren oder synchronisieren.">
-    @if (session('success'))
-        <div class="premium-alert">{{ session('success') }}</div>
-    @endif
+@php
+    $showPreview = isset($preview, $previewToken);
+    $actions = ['create' => ['Neu', 'ok'], 'update' => ['Aktualisieren', 'info'], 'restore' => ['Wiederherstellen', 'warn']];
+@endphp
 
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-0b92fcc8">
-            {{ session('error') }}
-        </div>
-    @endif
+<x-import-page title="Produkte importieren" :back="route('products.index')" back-label="Produkte" :action="route('products.excel.import')" :preview="$showPreview" :export="route('products.excel.export')" columns="name | manufacturer_designation | serial_number | Verfügbare Menge (nur Anzeige) | unit | minimum_stock | supplier | description">
+    <x-slot:fields>
+        <x-field label="Importart" for="import_mode" name="import_mode" hint="Aktualisieren lässt Produkte, die in der Datei fehlen, unverändert. Synchronisieren bietet an, sie zu archivieren, und braucht einen vollständigen Export." required>
+            <select id="import_mode" name="import_mode" class="in no-tomselect" required>
+                <option value="update" @selected(old('import_mode', 'update') === 'update')>Aktualisieren, fehlende Produkte behalten</option>
+                <option value="sync" @selected(old('import_mode') === 'sync')>Synchronisieren, entfernte Zeilen archivieren</option>
+            </select>
+        </x-field>
+    </x-slot:fields>
+    <x-slot:help>
+        <li>Aktuelle Produkte exportieren und das Blatt „Produkte“ in Excel bearbeiten.</li>
+        <li>Vorhandene Produkte werden über eine ausgeblendete ID erkannt, ohne ID über den eindeutigen Namen. Umbenennen ist dadurch möglich.</li>
+        <li>Erlaubte Werte für unit: gram, liter, piece. Leere Zellen ändern nichts, Mindestbestand 0 wird übernommen.</li>
+        <li>Die Spalte „Verfügbare Menge“ dient nur zur Anzeige und wird beim Import ignoriert. Preise und Lagermengen ändert der Import nicht.</li>
+        <li>Zuerst kommt immer eine Vorschau, gespeichert wird erst nach dem Übernehmen.</li>
+    </x-slot:help>
 
-    @if (session('import_errors'))
-        <div class="premium-alert" data-csp-style="s-0b92fcc8">
-            <strong>Import-Fehler:</strong>
-            <ul data-csp-style="s-1b00d22c">
-                @foreach (session('import_errors') as $importError)
-                    <li>{{ $importError }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <section class="premium-card">
-        <form method="POST" action="{{ route('products.excel.import') }}" enctype="multipart/form-data">
+    @if ($showPreview)
+        <form method="POST" action="{{ route('products.excel.import.confirm') }}">
             @csrf
+            <input type="hidden" name="preview_token" value="{{ $previewToken }}">
+            <div class="stack">
+                <div class="note"><i class="bi bi-eye" aria-hidden="true"></i><span>Es wurde noch nichts gespeichert. Nur markierte Zeilen werden übernommen.@if ($preview['ignored_prices']) Das alte Blatt „Preisstaffeln“ wird ignoriert, Preise bleiben unverändert.@endif</span></div>
 
-            <div class="premium-form-grid">
-                <div class="premium-form-field full">
-                    <label for="excel_file">Excel-Datei (.xlsx)</label>
-                    <input
-                        id="excel_file"
-                        name="excel_file"
-                        type="file"
-                        class="premium-input"
-                        accept=".xlsx,.xls"
-                        required
-                    >
-                    @error('excel_file') <div class="premium-error">{{ $message }}</div> @enderror
-                </div>
-                <div class="premium-form-field full">
-                    <label for="import_mode">Importart</label>
-                    <select id="import_mode" name="import_mode" class="premium-select" required>
-                        <option value="update" @selected(old('import_mode', 'update') === 'update')>Aktualisieren – fehlende Produkte behalten</option>
-                        <option value="sync" @selected(old('import_mode') === 'sync')>Synchronisieren – entfernte Zeilen nach Vorschau archivieren</option>
-                    </select>
-                    <small>Synchronisieren ist nur mit einem vollständigen Export aus dem neuen Produktbereich möglich.</small>
-                </div>
-            </div>
-
-            <div data-csp-style="s-0bc4d184">
-                <button class="premium-btn gold" type="submit">
-                    <i class="bi bi-upload"></i>
-                    Importvorschau anzeigen
-                </button>
-
-                <a href="{{ route('products.index') }}" class="premium-btn">
-                    <i class="bi bi-arrow-left"></i>
-                    Zurück
-                </a>
-
-                <a href="{{ route('products.excel.export') }}" class="premium-btn">
-                    <i class="bi bi-download"></i>
-                    Vorlage exportieren
-                </a>
-            </div>
-        </form>
-    </section>
-
-    <section class="premium-card" data-csp-style="s-e9f7b175">
-        <h2 data-csp-style="s-3ab75854">Excel-Aufbau</h2>
-
-        <p class="premium-muted">
-            Die Datei enthält das sichtbare Tabellenblatt <strong>Produkte</strong>.
-            Für das Synchronisieren zuerst den vollständigen Produktbestand exportieren und diese Datei bearbeiten.
-            Beim normalen Aktualisieren werden keine Produkte archiviert.
-        </p>
-
-        <h3>Blatt Produkte</h3>
-        <pre data-csp-style="s-25aefbb2">name | manufacturer_designation | serial_number | Verfügbare Menge (nur Anzeige) | unit | minimum_stock | supplier | description</pre>
-
-        <p class="premium-muted">
-            Erlaubte Werte für <strong>unit</strong>: gram, liter, piece. Die Reihenfolge der Spalten ist beliebig, maßgeblich ist die Überschrift.
-            Eine ausgeblendete interne ID ermöglicht das Umbenennen vorhandener Produkte.
-            Ohne ID erfolgt die Zuordnung anhand des eindeutigen Produktnamens.
-            Leere Zellen überschreiben bestehende Werte nicht; Mindestbestand 0 wird übernommen.
-            Ältere Dateien mit product_code werden beim Aktualisieren weiterhin unterstützt.
-            Ein zusätzliches Blatt Preisstaffeln wird ignoriert. Preise und Lagerbewegungen werden nicht importiert oder gelöscht.
-            Die Export-Spalte <strong>Verfügbare Menge</strong> dient nur zur Anzeige und wird beim Import ignoriert – Lagermengen lassen sich über Excel nicht ändern.
-        </p>
-    </section>
-
-    @if (isset($preview, $previewToken))
-        @php
-            $createCount = collect($preview['rows'])->where('action', 'create')->count();
-            $updateCount = collect($preview['rows'])->where('action', 'update')->count();
-            $restoreCount = collect($preview['rows'])->where('action', 'restore')->count();
-            $archiveCount = count($preview['archives']);
-        @endphp
-
-        <section class="premium-card">
-            <h2>Importvorschau</h2>
-            <p class="premium-muted">
-                {{ $createCount }} neu, {{ $updateCount }} vorhanden, {{ $restoreCount }} wiederherzustellen,
-                {{ $archiveCount }} zum Archivieren vorgesehen.
-                Du kannst jede Zeile abwählen. Es wurde noch nichts gespeichert.
-            </p>
-
-            @if ($preview['ignored_prices'])
-                <div class="premium-alert">Das alte Blatt „Preisstaffeln“ wird ignoriert. Preise bleiben unverändert.</div>
-            @endif
-
-            <form method="POST" action="{{ route('products.excel.import.confirm') }}">
-                @csrf
-                <input type="hidden" name="preview_token" value="{{ $previewToken }}">
-
-                <div class="products-table-shell">
-                    <table class="products-clean-table">
-                        <thead><tr><th>Übernehmen</th><th>Excel-Zeile</th><th>Produktname</th><th>Aktion</th></tr></thead>
-                        <tbody>
-                            @forelse ($preview['rows'] as $row)
-                                <tr>
-                                    <td><input type="checkbox" name="selected_rows[]" value="{{ $row['line'] }}" checked aria-label="{{ $row['name'] }} übernehmen"></td>
-                                    <td>{{ $row['line'] }}</td>
-                                    <td>{{ $row['name'] }}</td>
-                                    <td>{{ match ($row['action']) { 'create' => 'Neu anlegen', 'restore' => 'Wiederherstellen', default => 'Aktualisieren' } }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4">Keine Produktzeilen ausgewertet.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                <x-section title="Importvorschau" :sub="collect($preview['rows'])->where('action', 'create')->count().' neu, '.collect($preview['rows'])->where('action', 'update')->count().' vorhanden, '.collect($preview['rows'])->where('action', 'restore')->count().' wiederherzustellen'">
+                    @if ($preview['rows'] !== [])
+                        <table class="imp">
+                            <thead><tr><th class="ck"><span class="vh">Übernehmen</span></th><th>Produktname</th><th class="right">Aktion</th></tr></thead>
+                            <tbody>
+                                @foreach ($preview['rows'] as $row)
+                                    <tr>
+                                        <td class="ck"><input class="chk" type="checkbox" name="selected_rows[]" value="{{ $row['line'] }}" checked aria-label="{{ $row['name'] }} übernehmen"></td>
+                                        <td><b>{{ $row['name'] }}</b><small>Zeile {{ $row['line'] }}</small></td>
+                                        <td class="right"><x-status :tone="$actions[$row['action']][1] ?? 'info'">{{ $actions[$row['action']][0] ?? 'Aktualisieren' }}</x-status></td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @else
+                        <div class="empty">Keine Produktzeilen ausgewertet.</div>
+                    @endif
+                </x-section>
 
                 @if ($preview['mode'] === 'sync')
-                    <h3>In Excel entfernte Produkte (Archivierung)</h3>
-                    <p class="premium-muted">Nur Produkte, die im ursprünglichen Export enthalten waren und jetzt fehlen, werden vorgeschlagen. Nach dem Export neu erstellte Produkte bleiben erhalten.</p>
-
-                    @if ($preview['archives'] !== [])
-                        <div class="products-table-shell">
-                            <table class="products-clean-table">
-                                <thead><tr><th>Archivieren</th><th>Produktname</th></tr></thead>
-                                <tbody>
+                    <x-section title="In Excel entfernte Produkte" sub="Standen im Export und fehlen jetzt. Später angelegte Produkte bleiben erhalten.">
+                        @if ($preview['archives'] !== [])
+                            <div class="pad stack">
+                                <div class="ccs">
                                     @foreach ($preview['archives'] as $row)
-                                        <tr>
-                                            <td><input type="checkbox" name="archive_ids[]" value="{{ $row['id'] }}" checked aria-label="{{ $row['name'] }} archivieren"></td>
-                                            <td>{{ $row['name'] }}</td>
-                                        </tr>
+                                        <label class="cc"><input class="chk" type="checkbox" name="archive_ids[]" value="{{ $row['id'] }}" checked><span>{{ $row['name'] }} archivieren</span></label>
                                     @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="premium-form-field">
-                            <label for="archive_confirmation">Zur Bestätigung der Archivierung ARCHIVIEREN eingeben</label>
-                            <input class="premium-input" id="archive_confirmation" name="archive_confirmation" autocomplete="off" placeholder="ARCHIVIEREN">
-                        </div>
-                    @else
-                        <p class="premium-muted">Keine zu archivierenden Produkte.</p>
-                    @endif
+                                </div>
+                                <x-field label="Zum Archivieren ARCHIVIEREN eingeben" for="archive_confirmation" name="archive_confirmation" class="schmal">
+                                    <input class="in" id="archive_confirmation" name="archive_confirmation" autocomplete="off" placeholder="ARCHIVIEREN">
+                                </x-field>
+                            </div>
+                        @else
+                            <div class="empty">Keine zu archivierenden Produkte.</div>
+                        @endif
+                    </x-section>
                 @endif
-
-                <div data-csp-style="s-0bc4d184">
-                    <button class="premium-btn gold" type="submit"><i class="bi bi-check-lg"></i> Auswahl bestätigen und importieren</button>
-                    <a href="{{ route('products.excel.import.form') }}" class="premium-btn">Abbrechen</a>
-                </div>
-            </form>
-        </section>
+            </div>
+            <x-save-bar :cancel="route('products.excel.import.form')" label="Auswahl übernehmen" />
+        </form>
     @endif
-</x-layouts.premium>
+</x-import-page>

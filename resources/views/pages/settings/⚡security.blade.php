@@ -22,7 +22,7 @@ use Livewire\Attributes\On;
 new
 #[Layout('components.layouts.premium', [
     'title' => 'Mein Konto & Sicherheit',
-    'subtitle' => 'Passwort und persönliche Sicherheitseinstellungen verwalten.',
+    'heading' => 'Mein Konto',
 ])]
 #[Title('Mein Konto & Sicherheit')]
 class extends Component {
@@ -199,158 +199,55 @@ class extends Component {
     /* @end-chisel-2fa */
 }; ?>
 
-
-<section class="account-security-page">
-    <div class="premium-card account-security-card">
-        <div class="account-security-card-head">
-            <div class="account-security-icon">
-                <i class="bi bi-shield-lock"></i>
-            </div>
-
-            <div>
-                <p class="account-security-kicker">Persönliche Sicherheit</p>
-                <h2>Passwort ändern</h2>
-                <p>
-                    Verwende ein langes, einzigartiges Passwort. Nach einer erfolgreichen Änderung
-                    werden bestehende Sitzungen beendet und du meldest dich anschließend neu an.
-                </p>
+<div class="stack one">
+    @php($design = auth()->user()->designTheme())
+    <x-section title="Darstellung">
+        <div class="row wr">
+            <span class="g">Design<small>Gilt nur für dein Konto, Standard ist Dunkel</small></span>
+            <div class="seg" role="group" aria-label="Design" wire:ignore>
+                <button type="button" data-theme-set="dark" aria-pressed="{{ $design === 'dark' ? 'true' : 'false' }}">Dunkel</button>
+                <button type="button" data-theme-set="light" aria-pressed="{{ $design === 'light' ? 'true' : 'false' }}">Hell</button>
             </div>
         </div>
+    </x-section>
 
-        <form wire:submit="updatePassword" class="account-security-form">
-            <div class="premium-form-field">
-                <label for="current_password">Aktuelles Passwort <span aria-hidden="true">*</span></label>
-                <div class="account-password-field">
-                    <input
-                        id="current_password"
-                        wire:model="current_password"
-                        class="premium-input @error('current_password') premium-invalid-field @enderror"
-                        type="password"
-                        required
-                        autocomplete="current-password"
-                    >
-                    <i class="bi bi-key"></i>
-                </div>
-                @error('current_password')
-                    <p class="account-field-error">{{ $message }}</p>
-                @enderror
+    <x-section title="Passwort ändern" sub="Danach werden alle Sitzungen beendet und du meldest dich neu an.">
+        <form wire:submit="updatePassword" class="pad stack">
+            @php($passwordRules = \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString())
+            <div class="fg">
+                <x-field label="Aktuelles Passwort" for="current_password" name="current_password" full required>
+                    <input id="current_password" wire:model="current_password" class="in" type="password" autocomplete="current-password" required>
+                </x-field>
+                <x-field label="Neues Passwort" for="password" name="password" required>
+                    <input id="password" wire:model="password" class="in" type="password" autocomplete="new-password" passwordrules="{{ $passwordRules }}" required>
+                </x-field>
+                <x-field label="Neues Passwort wiederholen" for="password_confirmation" name="password_confirmation" required>
+                    <input id="password_confirmation" wire:model="password_confirmation" class="in" type="password" autocomplete="new-password" passwordrules="{{ $passwordRules }}" required>
+                </x-field>
             </div>
-
-            <div class="account-security-grid">
-                <div class="premium-form-field">
-                    <label for="password">Neues Passwort <span aria-hidden="true">*</span></label>
-                    <div class="account-password-field">
-                        <input
-                            id="password"
-                            wire:model="password"
-                            class="premium-input @error('password') premium-invalid-field @enderror"
-                            type="password"
-                            required
-                            autocomplete="new-password"
-                            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                        >
-                        <i class="bi bi-lock"></i>
-                    </div>
-                    @error('password')
-                        <p class="account-field-error">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div class="premium-form-field">
-                    <label for="password_confirmation">Passwort bestätigen <span aria-hidden="true">*</span></label>
-                    <div class="account-password-field">
-                        <input
-                            id="password_confirmation"
-                            wire:model="password_confirmation"
-                            class="premium-input"
-                            type="password"
-                            required
-                            autocomplete="new-password"
-                            passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                        >
-                        <i class="bi bi-shield-check"></i>
-                    </div>
-                </div>
-            </div>
-
-            <div class="account-security-actions">
-                <button
-                    type="submit"
-                    class="premium-btn gold"
-                    data-test="update-password-button"
-                    wire:loading.attr="disabled"
-                    wire:target="updatePassword"
-                >
-                    <i class="bi bi-key-fill"></i>
-                    <span wire:loading.remove wire:target="updatePassword">Passwort ändern</span>
-                    <span wire:loading wire:target="updatePassword">Wird gespeichert …</span>
-                </button>
+            <div class="fact">
+                <button type="submit" class="btn pri" data-test="update-password-button" wire:loading.attr="disabled" wire:target="updatePassword"><i class="bi bi-check-lg" aria-hidden="true"></i>Passwort ändern</button>
             </div>
         </form>
-    </div>
+    </x-section>
 
-    <aside class="premium-card account-security-info">
-        <div class="account-security-info-head">
-            <span><i class="bi bi-shield-check"></i></span>
-            <div>
-                <h2>Sicherheitsstatus</h2>
-                <p>Schutzmaßnahmen für dein Benutzerkonto.</p>
-            </div>
-        </div>
-
-        <div class="account-security-status-list">
-            <div class="account-security-status">
-                <span class="account-security-status-icon success">
-                    <i class="bi bi-lock-fill"></i>
-                </span>
-                <div>
-                    <strong>HTTPS aktiv</strong>
-                    <small>Die Verbindung zum Lagerverwaltungssystem ist verschlüsselt.</small>
-                </div>
-            </div>
-
-            <div class="account-security-status">
-                <span class="account-security-status-icon success">
-                    <i class="bi bi-person-check-fill"></i>
-                </span>
-                <div>
-                    <strong>Sichere Sitzungen</strong>
-                    <small>Passwort- und Kontostatusänderungen widerrufen bestehende Sitzungen.</small>
-                </div>
-            </div>
-
-            <div class="account-security-status">
-                <span class="account-security-status-icon neutral">
-                    <i class="bi bi-phone"></i>
-                </span>
-                <div>
-                    <strong>Zwei-Faktor-Authentifizierung</strong>
-                    <small>Wird in einer späteren Security-Phase kontrolliert aktiviert und getestet.</small>
-                </div>
-            </div>
-        </div>
-    </aside>
+    @if (! $canManageTwoFactor || ! $canManagePasskeys)
+        <x-section title="Weitere Anmeldearten">
+            @foreach (array_filter(['Zwei-Faktor-Anmeldung' => ! $canManageTwoFactor, 'Passkeys' => ! $canManagePasskeys]) as $method => $missing)
+                <div class="row"><span class="g">{{ $method }}<small>Noch nicht aktiv, für später vorgesehen</small></span><x-status tone="mute">Später</x-status></div>
+            @endforeach
+        </x-section>
+    @endif
 
     {{-- @chisel-2fa --}}
     @if ($canManageTwoFactor)
-        <section class="premium-card account-security-optional">
-            <div class="account-security-card-head compact">
-                <div class="account-security-icon">
-                    <i class="bi bi-phone"></i>
-                </div>
-
-                <div>
-                    <p class="account-security-kicker">Zusätzlicher Schutz</p>
-                    <h2>Zwei-Faktor-Authentifizierung</h2>
-                    <p>Verwalte die Zwei-Faktor-Authentifizierung für dein persönliches Konto.</p>
-                </div>
-            </div>
+        <x-section title="Zwei-Faktor-Authentifizierung" sub="Verwalte die Zwei-Faktor-Authentifizierung für dein persönliches Konto.">
 
             @if ($twoFactorEnabled)
-                <div class="account-security-optional-body">
+                <div class="pad stack">
                     <p>2FA ist für dieses Konto aktiviert.</p>
 
-                    <button type="button" class="premium-btn premium-danger" wire:click="disable">
+                    <button type="button" class="btn bad" wire:click="disable">
                         <i class="bi bi-shield-x"></i>
                         2FA deaktivieren
                     </button>
@@ -358,7 +255,7 @@ class extends Component {
                     <livewire:pages::settings.two-factor.recovery-codes :$requiresConfirmation />
                 </div>
             @else
-                <div class="account-security-optional-body">
+                <div class="pad stack">
                     <p>
                         Nach der Aktivierung wird beim Login zusätzlich ein zeitbasierter Sicherheitscode
                         aus einer TOTP-kompatiblen App benötigt.
@@ -367,7 +264,7 @@ class extends Component {
                     <flux:modal.trigger name="two-factor-setup-modal">
                         <button
                             type="button"
-                            class="premium-btn gold"
+                            class="btn pri"
                             wire:click="$dispatch('start-two-factor-setup')"
                         >
                             <i class="bi bi-shield-plus"></i>
@@ -378,28 +275,17 @@ class extends Component {
                     <livewire:pages::settings.two-factor-setup-modal :requires-confirmation="$requiresConfirmation" />
                 </div>
             @endif
-        </section>
+        </x-section>
     @endif
     {{-- @end-chisel-2fa --}}
 
     {{-- @chisel-passkeys --}}
     @if ($canManagePasskeys)
-        <section class="premium-card account-security-optional">
-            <div class="account-security-card-head compact">
-                <div class="account-security-icon">
-                    <i class="bi bi-key"></i>
-                </div>
+        <x-section title="Passkeys" sub="Verwalte vorhandene Passkeys für dein Konto.">
 
-                <div>
-                    <p class="account-security-kicker">Passwortlos anmelden</p>
-                    <h2>Passkeys</h2>
-                    <p>Verwalte vorhandene Passkeys für dein Konto.</p>
-                </div>
-            </div>
-
-            <div class="account-security-passkeys">
+            <div class="pad stack">
                 @forelse ($passkeys as $passkey)
-                    <div class="account-security-passkey">
+                    <div class="row">
                         <div>
                             <strong>{{ $passkey['name'] }}</strong>
                             <small>
@@ -412,7 +298,7 @@ class extends Component {
 
                         <button
                             type="button"
-                            class="premium-icon-btn premium-danger"
+                            class="btn ic plain bad"
                             wire:click="confirmDelete({{ $passkey['id'] }})"
                             aria-label="Passkey entfernen"
                         >
@@ -420,12 +306,12 @@ class extends Component {
                         </button>
                     </div>
                 @empty
-                    <div class="account-security-empty">Noch keine Passkeys vorhanden.</div>
+                    <div class="empty">Noch keine Passkeys vorhanden.</div>
                 @endforelse
 
                 <x-passkey-registration />
             </div>
-        </section>
+        </x-section>
 
         <flux:modal
             name="delete-passkey-modal"
@@ -453,4 +339,4 @@ class extends Component {
         </flux:modal>
     @endif
     {{-- @end-chisel-passkeys --}}
-</section>
+</div>

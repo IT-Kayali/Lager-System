@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ProductCategory;
 use App\Services\CategoryPriorityService;
+use App\Support\ListFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -30,8 +31,7 @@ class ProductCategoryController extends Controller
             $status = '';
         }
 
-        $categories = ProductCategory::query()
-            ->withCount(['products' => fn ($query) => $query->active()])
+        $matching = ProductCategory::query()
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
@@ -45,7 +45,13 @@ class ProductCategoryController extends Controller
                             ->orWhere('description', $operator, $value),
                     };
                 });
-            })
+            });
+
+        $activeCounts = ListFilters::counts($matching, 'is_active');
+        $statusCounts = ['active' => $activeCounts[1] ?? 0, 'inactive' => $activeCounts[0] ?? 0];
+
+        $categories = (clone $matching)
+            ->withCount(['products' => fn ($query) => $query->active()])
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderByRaw('LOWER(name) ASC')
@@ -61,6 +67,7 @@ class ProductCategoryController extends Controller
             'searchField' => $searchField,
             'exact' => $exact,
             'selectedStatus' => $status,
+            'statusCounts' => $statusCounts,
         ]);
     }
 

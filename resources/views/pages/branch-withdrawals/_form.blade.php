@@ -1,6 +1,6 @@
-@csrf
-
 @php
+    use App\Models\BranchWithdrawal;
+
     $oldItems = old('items');
     $itemsForForm = $oldItems !== null ? collect($oldItems) : collect($formItems ?? []);
 
@@ -8,211 +8,103 @@
         $itemsForForm = collect([['product_id' => '', 'quantity' => '']]);
     }
 
-    $statusValue = old('status', $withdrawal->status ?: \App\Models\BranchWithdrawal::STATUS_OPEN);
-    $branchValue = old('branch_name', $withdrawal->branch_name ?: \App\Models\BranchWithdrawal::BRANCH_MAIN);
-    $unitLabels = [
-        'gram' => 'g',
-        'liter' => 'L',
-        'piece' => 'Stk.',
+    $isSales = (bool) auth()->user()?->isSales();
+    $statusValue = old('status', $withdrawal->status ?: BranchWithdrawal::STATUS_OPEN);
+    $branchValue = old('branch_name', $withdrawal->branch_name ?: BranchWithdrawal::BRANCH_MAIN);
+    $unitLabels = ['gram' => 'g', 'liter' => 'L', 'piece' => 'Stk.'];
+    $labels = BranchWithdrawal::statusLabels();
+    $statusOptions = match (true) {
+        $isSales => array_intersect_key($labels, array_flip([BranchWithdrawal::STATUS_OPEN, BranchWithdrawal::STATUS_IN_PROGRESS])),
+        (bool) auth()->user()?->isWarehouse() => array_intersect_key($labels, array_flip([BranchWithdrawal::STATUS_IN_PROGRESS, BranchWithdrawal::STATUS_ISSUED])),
+        default => $labels,
+    };
+    $stock = fn ($product) => (float) ($availableStock[$product->id] ?? $product->available_stock);
+    $statusHelp = [
+        BranchWithdrawal::STATUS_OPEN => 'Ware muss noch vorbereitet werden, kein Lagerabzug.',
+        BranchWithdrawal::STATUS_IN_PROGRESS => 'Lager stellt die Ware zusammen, kein Lagerabzug.',
+        BranchWithdrawal::STATUS_ISSUED => 'Mengen werden sofort per FIFO abgezogen.',
+        BranchWithdrawal::STATUS_CANCELLED => 'Ausgegebene Mengen werden zurückgebucht.',
     ];
 @endphp
 
-@if ($errors->any())
-    <div class="premium-alert" data-csp-style="s-278cc1fe">
-        <strong>Bitte prüfe die markierten Angaben.</strong>
-        <ul data-csp-style="s-aad58e4b">
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
+@csrf
 
-<div class="branch-editor-grid">
-    <div class="branch-editor-main">
-        <section class="branch-editor-section">
-            <div class="branch-editor-section-head">
-                <span class="branch-editor-section-icon"><i class="bi bi-shop"></i></span>
-                <div>
-                    <h2>Filiale und Status</h2>
-                    <p>Lege fest, wohin die Ware geht und ob sie bereits ausgegeben wurde.</p>
-                </div>
-            </div>
-
-            <div class="branch-editor-fields">
-                <div class="premium-form-field">
-                    <label for="branch_name">Filiale *</label>
-                    <select id="branch_name" name="branch_name" class="premium-select" data-sort="false" required>
-                        @foreach (\App\Models\BranchWithdrawal::branches() as $value => $label)
+<div class="g2">
+    <div class="stack">
+        <x-section title="Filiale und Status">
+            <div class="pad fg">
+                <x-field label="Filiale" for="branch_name" name="branch_name" required>
+                    <select id="branch_name" name="branch_name" class="in no-tomselect" data-sort="false" required>
+                        @foreach (BranchWithdrawal::branches() as $value => $label)
                             <option value="{{ $value }}" @selected($branchValue === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    @error('branch_name') <div class="premium-error">{{ $message }}</div> @enderror
-                </div>
-
-                <div class="premium-form-field">
-                    <label for="status">Status *</label>
-                    @php
-                        $statusOptions = auth()->user()?->isSales()
-                            ? [
-                                \App\Models\BranchWithdrawal::STATUS_OPEN => 'Offen',
-                                \App\Models\BranchWithdrawal::STATUS_IN_PROGRESS => 'In Bearbeitung',
-                            ]
-                            : (auth()->user()?->isWarehouse()
-                                ? [
-                                    \App\Models\BranchWithdrawal::STATUS_IN_PROGRESS => 'In Bearbeitung',
-                                    \App\Models\BranchWithdrawal::STATUS_ISSUED => 'Ausgegeben',
-                                ]
-                                : \App\Models\BranchWithdrawal::statusLabels());
-                    @endphp
-                    <select id="status" name="status" class="premium-select" data-sort="false" required>
+                </x-field>
+                <x-field label="Status" for="status" name="status" required>
+                    <select id="status" name="status" class="in no-tomselect" data-sort="false" required>
                         @foreach ($statusOptions as $value => $label)
                             <option value="{{ $value }}" @selected($statusValue === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    @error('status') <div class="premium-error">{{ $message }}</div> @enderror
+                </x-field>
+                <x-field label="Notiz (optional)" for="note" name="note" full>
+                    <textarea id="note" name="note" rows="3" class="in" placeholder="Hinweis für den Lagermitarbeiter">{{ old('note', $withdrawal->note) }}</textarea>
+                </x-field>
+            </div>
+        </x-section>
+
+        <x-section title="Produktpositionen">
+            <div class="pad">
+                <div class="pos zwei ph0" aria-hidden="true"><span>Produkt</span><span>Menge</span></div>
+                <div id="branch-withdrawal-items" data-stock-limits="{{ json_encode($products->mapWithKeys(fn ($product) => [(string) $product->id => ['max' => $stock($product), 'unit' => $unitLabels[$product->unit] ?? $product->unit]])) }}">
+                    @foreach ($itemsForForm as $index => $item)
+                        <div class="pos zwei" data-item-row role="group" aria-label="Position {{ $loop->iteration }}">
+                            <div class="f">
+                                <select name="items[{{ $index }}][product_id]" class="in" data-search="true" aria-label="Produkt Position {{ $loop->iteration }}">
+                                    <option value="">Produkt auswählen</option>
+                                    @foreach ($products as $product)
+                                        <option value="{{ $product->id }}" @selected((string) ($item['product_id'] ?? '') === (string) $product->id)>{{ $product->name }}@if ($product->product_code) — {{ $product->product_code }}@endif | {{ number_format($stock($product), 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar</option>
+                                    @endforeach
+                                </select>
+                                <p class="hint num" data-stock-hint aria-live="polite"></p>
+                                @foreach (['product_id', 'quantity'] as $itemField)
+                                    @error("items.$index.$itemField")<p class="er" role="alert">{{ $message }}</p>@enderror
+                                @endforeach
+                            </div>
+                            <div class="f"><input name="items[{{ $index }}][quantity]" type="number" step="0.001" min="0.001" max="999999999" class="in num right" value="{{ $item['quantity'] ?? '' }}" placeholder="Menge" aria-label="Menge Position {{ $loop->iteration }}"></div>
+                            <button type="button" class="btn ic plain bad remove-branch-item" title="Position entfernen" aria-label="Position entfernen"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                        </div>
+                    @endforeach
                 </div>
-
-                <div class="premium-form-field full">
-                    <label for="note">Notiz optional</label>
-                    <textarea
-                        id="note"
-                        name="note"
-                        rows="3"
-                        class="premium-textarea"
-                        placeholder="Optionaler Hinweis für den Lagermitarbeiter"
-                    >{{ old('note', $withdrawal->note) }}</textarea>
-                    @error('note') <div class="premium-error">{{ $message }}</div> @enderror
-                </div>
+                @error('items')<p class="er" role="alert">{{ $message }}</p>@enderror
+                <p class="hint">Die nächste Zeile erscheint automatisch. Mit Enter im Mengenfeld geht es direkt zum nächsten Produkt.</p>
             </div>
-        </section>
-
-        <section class="branch-editor-section branch-items-section">
-            <div class="branch-editor-section-head">
-                <span class="branch-editor-section-icon"><i class="bi bi-table"></i></span>
-                <div>
-                    <h2>Produktpositionen</h2>
-                    <p>Die nächste leere Position wird automatisch vorbereitet. Beim Tippen bleibt der Cursor im Mengenfeld.</p>
-                </div>
-            </div>
-
-            <div class="branch-item-table-wrap">
-                <table class="branch-item-table">
-                    <thead>
-                        <tr>
-                            <th class="branch-item-position-column">Pos.</th>
-                            <th>Produkt</th>
-                            <th class="branch-item-quantity-column">Menge</th>
-                            <th class="branch-item-action-column">Aktion</th>
-                        </tr>
-                    </thead>
-                    <tbody id="branch-withdrawal-items">
-                        @foreach ($itemsForForm as $index => $item)
-                            <tr data-item-row>
-                                <td class="branch-item-position" data-position>{{ $index + 1 }}</td>
-                                <td>
-                                    <select name="items[{{ $index }}][product_id]" class="premium-select" data-search="true" aria-label="Produkt Position {{ $index + 1 }}">
-                                        <option value="">Produkt auswählen</option>
-                                        @foreach ($products as $product)
-                                            <option value="{{ $product->id }}" @selected((string) ($item['product_id'] ?? '') === (string) $product->id)>
-                                                {{ $product->name }}
-                                                @if ($product->product_code)
-                                                    — {{ $product->product_code }}
-                                                @endif
-                                                | {{ number_format((float) ($availableStock[$product->id] ?? $product->available_stock), 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </td>
-                                <td>
-                                    <input
-                                        name="items[{{ $index }}][quantity]"
-                                        type="number"
-                                        step="0.001"
-                                        min="0.001"
-                                        max="999999999"
-                                        class="premium-input"
-                                        value="{{ $item['quantity'] ?? '' }}"
-                                        placeholder="z. B. 50"
-                                        aria-label="Menge Position {{ $index + 1 }}"
-                                    >
-                                </td>
-                                <td class="branch-item-action">
-                                    <button type="button" class="premium-icon-btn premium-danger remove-branch-item" title="Position entfernen" aria-label="Position entfernen">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="branch-item-help">
-                <i class="bi bi-info-circle"></i>
-                Enter im Mengenfeld öffnet direkt das Produkt-Dropdown der nächsten Position.
-            </div>
-        </section>
+        </x-section>
     </div>
 
-    <aside class="branch-editor-side">
-        <section class="branch-status-card">
-            <div class="branch-status-kicker">Arbeitsablauf</div>
-            <h3>Status steuert den Bestand</h3>
-
-            <div class="branch-status-list">
-                <div><strong>Offen</strong><span>Ware muss noch vorbereitet werden. Kein Lagerabzug.</span></div>
-                <div><strong>In Bearbeitung</strong><span>Lagermitarbeiter stellt die Ware zusammen. Kein Lagerabzug.</span></div>
-                <div><strong>Ausgegeben</strong><span>Alle Mengen werden sofort per FIFO aus den Chargen abgezogen.</span></div>
-                <div><strong>Storniert</strong><span>Bereits ausgegebene Mengen werden automatisch zurückgebucht.</span></div>
-            </div>
-
-            <div class="branch-status-note">
-                <i class="bi bi-shield-check"></i>
-                Änderungen und Löschungen werden vollständig in einer Datenbanktransaktion ausgeführt.
-            </div>
-        </section>
-    </aside>
+    <x-section title="Status steuert den Bestand">
+        @foreach (array_intersect_key($statusHelp, $statusOptions) as $statusKey => $text)
+            <div class="row"><span class="g"><x-branch-status :status="$statusKey" /><small>{{ $text }}</small></span></div>
+        @endforeach
+    </x-section>
 </div>
 
-<div class="branch-editor-actions">
-    <button type="submit" class="premium-btn gold">
-        <i class="bi bi-check2-circle"></i>
-        {{ $submitLabel }}
-    </button>
-
-    <a href="{{ route(auth()->user()?->isSales() ? 'sales.branch-withdrawals.index' : 'branch-withdrawals.index') }}" class="premium-btn">
-        <i class="bi bi-arrow-left"></i>
-        Zurück
-    </a>
-</div>
+<x-save-bar :cancel="$withdrawal->exists ? route($isSales ? 'sales.branch-withdrawals.show' : 'branch-withdrawals.show', $withdrawal) : route($isSales ? 'sales.branch-withdrawals.index' : 'branch-withdrawals.index')" :label="$submitLabel" />
 
 <template id="branch-item-template">
-    <tr data-item-row>
-        <td class="branch-item-position" data-position></td>
-        <td>
-            <select data-name="product_id" class="premium-select" data-search="true" aria-label="Produkt">
+    <div class="pos zwei" data-item-row role="group" aria-label="Position">
+        <div class="f">
+            <select data-name="product_id" class="in" data-search="true" aria-label="Produkt">
                 <option value="">Produkt auswählen</option>
                 @foreach ($products as $product)
-                    <option value="{{ $product->id }}">
-                        {{ $product->name }}
-                        @if ($product->product_code)
-                            — {{ $product->product_code }}
-                        @endif
-                        | {{ number_format((float) ($availableStock[$product->id] ?? $product->available_stock), 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar
-                    </option>
+                    <option value="{{ $product->id }}">{{ $product->name }}@if ($product->product_code) — {{ $product->product_code }}@endif | {{ number_format($stock($product), 2, ',', '.') }} {{ $unitLabels[$product->unit] ?? $product->unit }} verfügbar</option>
                 @endforeach
             </select>
-        </td>
-        <td>
-            <input data-name="quantity" type="number" step="0.001" min="0.001" max="999999999" class="premium-input" placeholder="z. B. 50" aria-label="Menge">
-        </td>
-        <td class="branch-item-action">
-            <button type="button" class="premium-icon-btn premium-danger remove-branch-item" title="Position entfernen" aria-label="Position entfernen">
-                <i class="bi bi-trash"></i>
-            </button>
-        </td>
-    </tr>
+            <p class="hint num" data-stock-hint aria-live="polite"></p>
+        </div>
+        <div class="f"><input data-name="quantity" type="number" step="0.001" min="0.001" max="999999999" class="in num right" placeholder="Menge" aria-label="Menge"></div>
+        <button type="button" class="btn ic plain bad remove-branch-item" title="Position entfernen" aria-label="Position entfernen"><i class="bi bi-trash" aria-hidden="true"></i></button>
+    </div>
 </template>
 
-<script src="{{ asset('js/branch-withdrawal-runtime.js') }}" defer></script>
+<script src="{{ \App\Support\AssetVersion::url(asset('js/branch-withdrawal-runtime.js')) }}" defer></script>

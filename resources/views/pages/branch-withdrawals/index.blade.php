@@ -1,202 +1,92 @@
-<x-layouts.premium title="Filialausgang" subtitle="Filialaufträge mit mehreren Produkten, Mengen und Ausgabestatus verwalten.">
-    @if (session('success'))
-        <div class="premium-alert success">{{ session('success') }}</div>
-    @endif
+@php
+    use App\Models\BranchWithdrawal;
+    use App\Support\Ui;
 
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-b2a82328">
-            {{ session('error') }}
-        </div>
-    @endif
+    $isManager = (bool) auth()->user()?->isManager();
+    $isSales = (bool) auth()->user()?->isSales();
+    $isWarehouse = (bool) auth()->user()?->isWarehouse();
+    $routePrefix = $isSales ? 'sales.branch-withdrawals.' : 'branch-withdrawals.';
+    $indexUrl = route($routePrefix.'index');
+    $filterActive = $search !== '' || $searchField !== 'all' || $exact || $selectedStatus !== '' || $selectedBranch !== '' || $period !== '';
 
-    @php
-        $isManager = auth()->user()?->isManager();
-        $isSales = auth()->user()?->isSales();
-        $isWarehouse = auth()->user()?->isWarehouse();
-        $canCreate = $isManager || $isSales || $isWarehouse;
-        $createRoute = $isSales ? 'sales.branch-withdrawals.create' : 'branch-withdrawals.create';
-        $indexRoute = $isSales ? 'sales.branch-withdrawals.index' : 'branch-withdrawals.index';
-        $showRoute = $isSales ? 'sales.branch-withdrawals.show' : 'branch-withdrawals.show';
-        $allStatusOptions = \App\Models\BranchWithdrawal::statusLabels();
-        $statusOptions = ($isWarehouse && ! $isManager)
-            ? collect($allStatusOptions)->only([
-                \App\Models\BranchWithdrawal::STATUS_IN_PROGRESS,
-                \App\Models\BranchWithdrawal::STATUS_ISSUED,
-                \App\Models\BranchWithdrawal::STATUS_CANCELLED,
-            ])->all()
-            : $allStatusOptions;
-        $hasBranchFilters = ! empty($search)
-            || ($searchField ?? 'all') !== 'all'
-            || ($exact ?? false)
-            || ! empty($selectedStatus)
-            || ! empty($selectedBranch);
-    @endphp
+    $visibleStatuses = array_keys(BranchWithdrawal::statusLabels());
+    if ($isWarehouse) {
+        $visibleStatuses = array_values(array_diff($visibleStatuses, [BranchWithdrawal::STATUS_OPEN]));
+    }
+    $segments = [['value' => '', 'label' => 'Alle', 'count' => $statusCounts->sum()]];
+    foreach ($visibleStatuses as $statusKey) {
+        $segments[] = ['value' => $statusKey, 'label' => Ui::branchLabel($statusKey), 'count' => $statusCounts[$statusKey] ?? 0, 'tone' => Ui::branchTone($statusKey)];
+    }
+@endphp
 
-    <section class="erp-list-toolbar">
-        <div class="erp-list-filter-card">
-            <form method="GET" action="{{ route($indexRoute) }}" class="erp-list-filter-form">
-                <div class="erp-list-search">
-                    <i class="bi bi-search"></i>
-                    <input name="search" value="{{ $search ?? '' }}" class="premium-input" placeholder="Filialausgang suchen...">
-                </div>
+<x-layouts.premium title="Filialausgang">
+    <x-slot:actions>
+        <a class="btn pri" href="{{ route($routePrefix.'create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Filialausgang</a>
+    </x-slot:actions>
 
-                <select name="search_field" class="premium-select erp-list-select" aria-label="Suchfeld auswählen">
-                    <option value="all" @selected(($searchField ?? 'all') === 'all')>Alle</option>
-                    <option value="number" @selected(($searchField ?? 'all') === 'number')>Filialausgang</option>
-                    <option value="product" @selected(($searchField ?? 'all') === 'product')>Produkt</option>
-                    <option value="employee" @selected(($searchField ?? 'all') === 'employee')>Mitarbeiter</option>
-                    <option value="note" @selected(($searchField ?? 'all') === 'note')>Notiz</option>
-                </select>
+    <x-list-tools
+        :action="$indexUrl"
+        placeholder="Nummer, Produkt, Mitarbeiter, Notiz"
+        :search="$search"
+        :fields="['all' => 'Alle Felder', 'number' => 'Filialausgang', 'product' => 'Produkt', 'employee' => 'Mitarbeiter', 'note' => 'Notiz']"
+        :field="$searchField"
+        :exact="$exact"
+        :segment="$selectedStatus"
+        :segments="$segments"
+        :active="$filterActive"
+    >
+        <x-filter-select name="branch" all="Alle Filialen" :options="BranchWithdrawal::branches()" :value="$selectedBranch" />
+        <x-filter-select name="period" all="Alle Zeiten" :options="\App\Support\ListFilters::PERIODS" :value="$period" />
+    </x-list-tools>
 
-                <select name="branch" class="premium-select erp-list-select" aria-label="Filiale filtern">
-                    <option value="">Alle Filialen</option>
-                    @foreach (\App\Models\BranchWithdrawal::branches() as $branchValue => $branchLabel)
-                        <option value="{{ $branchValue }}" @selected(($selectedBranch ?? '') === $branchValue)>{{ $branchLabel }}</option>
-                    @endforeach
-                </select>
-
-                <select name="status" class="premium-select erp-list-select" aria-label="Status filtern">
-                    <option value="">Alle Status</option>
-                    @foreach ($statusOptions as $statusValue => $statusText)
-                        <option value="{{ $statusValue }}" @selected(($selectedStatus ?? '') === $statusValue)>{{ $statusText }}</option>
-                    @endforeach
-                </select>
-
-                <label class="erp-list-exact">
-                    <input type="checkbox" name="exact" value="1" @checked($exact ?? false)>
-                    <span>Exakter Wert</span>
-                </label>
-
-                <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
-
-                @if ($hasBranchFilters)
-                    <a href="{{ route($indexRoute, ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
-                @endif
-            </form>
-        </div>
-
-        @if ($canCreate)
-            <div class="erp-list-actions">
-                <a href="{{ route($createRoute) }}" class="premium-btn gold">
-                    <i class="bi bi-plus-lg"></i>
-                    Filialausgang erstellen
-                </a>
-            </div>
-        @endif
-    </section>
-
-    <section class="erp-list-card">
-        <div class="premium-table-wrap erp-list-table-shell">
-            <table class="premium-table branch-table">
-                <thead>
-                    <tr>
-                        <th>Filialausgang</th>
-                        <th>Filiale</th>
-                        <th>Status</th>
-                        <th>Mitarbeiter</th>
-                        <th>Notiz</th>
-                        <th>Lieferschein</th>
-                        <th>Aktionen</th>
-                    </tr>
-                </thead>
+    <div class="panel" data-live>
+        @if ($withdrawals->isNotEmpty())
+            <table class="list">
+                <thead><tr><th>Auftrag</th><th class="md">Datum</th><th>Status</th><th class="lg">Mitarbeiter</th><th class="lg">Notiz</th>@unless ($isSales)<th class="dc">Dokumente</th>@endunless<th><span class="vh">Aktionen</span></th></tr></thead>
                 <tbody>
-                    @forelse ($withdrawals as $withdrawal)
+                    @foreach ($withdrawals as $withdrawal)
                         @php
-                            $statusLabel = \App\Models\BranchWithdrawal::statusLabels()[$withdrawal->status] ?? $withdrawal->status;
-                            $statusClass = match ($withdrawal->status) {
-                                \App\Models\BranchWithdrawal::STATUS_OPEN => 'open',
-                                \App\Models\BranchWithdrawal::STATUS_IN_PROGRESS => 'progress',
-                                \App\Models\BranchWithdrawal::STATUS_ISSUED => 'issued',
-                                \App\Models\BranchWithdrawal::STATUS_CANCELLED => 'cancelled',
-                                default => '',
-                            };
-
-                            $unifiedStatusClass = match ($withdrawal->status) {
-                                \App\Models\BranchWithdrawal::STATUS_OPEN => 'status-unified-open',
-                                \App\Models\BranchWithdrawal::STATUS_IN_PROGRESS => 'status-unified-progress',
-                                \App\Models\BranchWithdrawal::STATUS_ISSUED => 'status-unified-issued',
-                                \App\Models\BranchWithdrawal::STATUS_CANCELLED => 'status-unified-cancelled',
-                                default => '',
-                            };
+                            $showUrl = route($routePrefix.'show', $withdrawal);
+                            $canEdit = $isManager || ($isSales && $withdrawal->status === BranchWithdrawal::STATUS_OPEN);
                         @endphp
-
                         <tr>
-                            <td>
-                                <div class="branch-number-cell">
-                                    <strong><a href="{{ route($showRoute, $withdrawal) }}">{{ $withdrawal->withdrawal_number }}</a></strong>
-                                    <span>{{ $withdrawal->created_at?->format('d.m.Y H:i') }}</span>
-                                </div>
-                            </td>
-
-                            <td><span class="branch-name-pill"><i class="bi bi-shop-window"></i>{{ $withdrawal->branch_name }}</span></td>
-
-                            <td>
-                                @if ($isWarehouse && ! $isManager && in_array($withdrawal->status, [\App\Models\BranchWithdrawal::STATUS_IN_PROGRESS, \App\Models\BranchWithdrawal::STATUS_ISSUED], true))
-                                    <form method="POST" action="{{ route('branch-withdrawals.update', $withdrawal) }}" class="branch-status-form">
-                                        @csrf
-                                        @method('PUT')
-                                        <select name="status" class="premium-select branch-status-select" aria-label="Status für {{ $withdrawal->withdrawal_number }} ändern">
-                                            @foreach (\App\Models\BranchWithdrawal::statusLabels() as $statusValue => $statusText)
-                                                <option value="{{ $statusValue }}" @selected($withdrawal->status === $statusValue)>{{ $statusText }}</option>
-                                            @endforeach
-                                        </select>
-                                        <button type="submit" class="premium-icon-btn" title="Status speichern" aria-label="Status speichern"><i class="bi bi-check-lg"></i></button>
-                                    </form>
-                                @else
-                                    <span class="branch-status-badge {{ $statusClass }} {{ $unifiedStatusClass }}">{{ $statusLabel }}</span>
-                                @endif
-                            </td>
-
-                            <td><strong class="branch-employee-name">{{ $withdrawal->user?->name ?? 'System' }}</strong></td>
-                            <td><span class="branch-note-text" title="{{ $withdrawal->note }}">{{ filled($withdrawal->note) ? Str::limit($withdrawal->note, 70) : '—' }}</span></td>
-
-                            <td>
-                                @if (! $isSales)
-                                    <a href="{{ route('branch-withdrawals.delivery-note', $withdrawal) }}" class="premium-icon-btn" target="_blank" rel="noopener" title="Filial-Lieferschein öffnen" aria-label="Filial-Lieferschein öffnen">
-                                        <i class="bi bi-file-earmark-pdf"></i>
-                                    </a>
-                                @else
-                                    <span class="branch-role-note">—</span>
-                                @endif
-                            </td>
-
-                            <td>
-                                <div class="premium-actions branch-actions">
-                                    <a href="{{ route($showRoute, $withdrawal) }}" class="premium-icon-btn" title="Filialausgang ansehen" aria-label="Filialausgang ansehen"><i class="bi bi-eye"></i></a>
+                            <td class="m"><a class="rl" href="{{ $showUrl }}" data-row-link="Filialausgang {{ $withdrawal->withdrawal_number }} öffnen"><b>{{ $withdrawal->branch_name }}</b></a><small class="num">{{ $withdrawal->withdrawal_number }}</small></td>
+                            <td class="md num" title="{{ $withdrawal->created_at?->format('d.m.Y H:i') }}">{{ $withdrawal->created_at?->format('d.m.Y') }}</td>
+                            <td><x-branch-status :status="$withdrawal->status" /></td>
+                            <td class="lg">{{ $withdrawal->user?->name ?? 'System' }}</td>
+                            <td class="lg" title="{{ $withdrawal->note }}">{{ filled($withdrawal->note) ? Str::limit($withdrawal->note, 60) : '—' }}</td>
+                            @unless ($isSales)
+                                <td class="dc"><span><a class="btn ic plain" href="{{ route('branch-withdrawals.delivery-note', $withdrawal) }}" target="_blank" rel="noopener" title="Filial-Lieferschein öffnen" aria-label="Filial-Lieferschein zu {{ $withdrawal->withdrawal_number }} öffnen"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a></span></td>
+                            @endunless
+                            <td class="act">
+                                <x-menu label="Aktionen für {{ $withdrawal->withdrawal_number }}">
+                                    <a href="{{ $showUrl }}"><i class="bi bi-eye" aria-hidden="true"></i>Ansehen</a>
+                                    @unless ($isSales)
+                                        <a class="nurh" href="{{ route('branch-withdrawals.delivery-note', $withdrawal) }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Filial-Lieferschein PDF</a>
+                                    @endunless
+                                    @if ($canEdit)
+                                        <a href="{{ route($routePrefix.'edit', $withdrawal) }}"><i class="bi bi-pencil" aria-hidden="true"></i>Bearbeiten</a>
+                                    @endif
+                                    @if ($isWarehouse && in_array($withdrawal->status, [BranchWithdrawal::STATUS_IN_PROGRESS, BranchWithdrawal::STATUS_ISSUED], true))
+                                        <a href="{{ $showUrl }}#status"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Status ändern</a>
+                                    @endif
                                     @if ($isManager)
-                                        <a href="{{ route('branch-withdrawals.edit', $withdrawal) }}" class="premium-icon-btn" title="Bearbeiten" aria-label="Filialausgang bearbeiten"><i class="bi bi-pencil"></i></a>
-                                        <form method="POST" action="{{ route('branch-withdrawals.destroy', $withdrawal) }}" data-confirm="Filialausgang wirklich löschen? Bereits ausgegebene Mengen werden automatisch zurückgebucht.">
+                                        <hr>
+                                        <form method="POST" action="{{ route('branch-withdrawals.destroy', $withdrawal) }}" data-confirm="Filialausgang {{ $withdrawal->withdrawal_number }} wirklich löschen?|Bereits ausgegebene Mengen werden automatisch zurückgebucht.">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="premium-icon-btn premium-danger" title="Löschen" aria-label="Filialausgang löschen"><i class="bi bi-trash"></i></button>
+                                            <button type="submit" class="bad"><i class="bi bi-trash" aria-hidden="true"></i>Löschen</button>
                                         </form>
-                                    @elseif($isWarehouse)
-                                        <span class="branch-role-note">{{ $withdrawal->status === \App\Models\BranchWithdrawal::STATUS_CANCELLED ? 'Nur Ansicht' : 'Status vor/zurück' }}</span>
-                                    @elseif($isSales && $withdrawal->status === \App\Models\BranchWithdrawal::STATUS_OPEN)
-                                        <a href="{{ route('sales.branch-withdrawals.edit', $withdrawal) }}" class="premium-icon-btn" title="Filialausgang bearbeiten" aria-label="Filialausgang bearbeiten"><i class="bi bi-pencil"></i></a>
-                                    @else
-                                        <span class="branch-role-note">An Lager übergeben</span>
                                     @endif
-                                </div>
+                                </x-menu>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7">
-                                <div class="erp-list-empty">
-                                    <i class="bi bi-shop"></i>
-                                    <strong>Keine Filialausgänge gefunden.</strong>
-                                    <span>{{ $canCreate ? 'Passen die Filter nicht, kannst du einen neuen Filialausgang erstellen.' : 'Für diese Filter sind keine Filialausgänge vorhanden.' }}</span>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
-        </div>
-
-        <div class="erp-list-pagination">{{ $withdrawals->links() }}</div>
-    </section>
-
-
+        @else
+            <x-no-results :active="$filterActive" :action="$indexUrl" title="Noch keine Filialausgänge vorhanden." />
+        @endif
+        {{ $withdrawals->links() }}
+    </div>
 </x-layouts.premium>

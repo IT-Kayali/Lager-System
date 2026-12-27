@@ -113,12 +113,13 @@
                     }
                 }
 
-                const wrapperLabel = field.closest('.premium-form-field')?.querySelector('label');
+                const wrapperLabel = field.closest('.f')?.querySelector('label');
                 if (wrapperLabel && wrapperLabel.textContent.trim()) {
                     return wrapperLabel.textContent.trim().replace('*', '').trim();
                 }
 
-                return field.getAttribute('placeholder')
+                return field.getAttribute('aria-label')
+                    || field.getAttribute('placeholder')
                     || field.getAttribute('name')
                     || 'Dieses Feld';
             }
@@ -133,6 +134,16 @@
                 if (field.tomselect && field.tomselect.wrapper) {
                     field.tomselect.wrapper.classList.add('premium-invalid-field');
                 }
+
+                // Der Hinweis steht direkt am Feld und verschwindet beim Ändern.
+                const box = field.closest('.f');
+                box?.querySelector('.er[data-client]')?.remove();
+                const hint = document.createElement('p');
+                hint.className = 'er';
+                hint.dataset.client = '1';
+                hint.textContent = field.validationMessage || 'Bitte ausfüllen.';
+                box?.append(hint);
+                ['input', 'change'].forEach((name) => field.addEventListener(name, () => hint.remove(), { once: true }));
 
                 field.addEventListener('input', function () {
                     field.classList.remove('premium-invalid-field');
@@ -167,7 +178,7 @@
 
                 markInvalid(field);
 
-                window.premiumToast('error', 'Pflichtfeld fehlt', `${label}: ${message}`);
+                window.premiumToast('error', field.validity?.valueMissing === false ? 'Bitte prüfen' : 'Pflichtfeld fehlt', `${label}: ${message}`);
 
                 window.setTimeout(function () {
                     try {

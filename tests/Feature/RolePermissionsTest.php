@@ -141,12 +141,13 @@ it('warehouse offer view contains only operational information and delivery note
         ->get(route('warehouse.offers.show', $offer))
         ->assertOk()
         ->assertSee('Lieferschein PDF')
-        ->assertSee('Lagerstatus')
-        ->assertSee('Positionen vorbereiten')
+        ->assertSee('Als abholbereit melden')
+        ->assertSee('Positionen')
         ->assertDontSee('Angebot PDF')
         ->assertDontSee('Rechnung PDF')
         ->assertDontSee('Einzelpreis')
-        ->assertDontSee('Gesamt:');
+        ->assertDontSee('Gesamtbetrag')
+        ->assertDontSee('Warensumme');
 });
 
 it('allows warehouse only forward status transitions', function () {

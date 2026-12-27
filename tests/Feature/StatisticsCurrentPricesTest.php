@@ -95,12 +95,12 @@ function erp07Statistics(array $query): array
     return $service->build($service->filters(Request::create('/statistics', 'GET', $query + ['period' => 'all'])));
 }
 
-it('defaults the statistics price basis to todays prices and rejects unknown values', function () {
+it('defaults the statistics price basis to agreed offer prices and rejects unknown values', function () {
     $service = app(StatisticsService::class);
 
-    expect($service->filters(Request::create('/statistics', 'GET'))['price_basis'])->toBe('current')
-        ->and($service->filters(Request::create('/statistics', 'GET', ['price_basis' => 'agreed']))['price_basis'])->toBe('agreed')
-        ->and($service->filters(Request::create('/statistics', 'GET', ['price_basis' => 'manipuliert']))['price_basis'])->toBe('current');
+    expect($service->filters(Request::create('/statistics', 'GET'))['price_basis'])->toBe('agreed')
+        ->and($service->filters(Request::create('/statistics', 'GET', ['price_basis' => 'current']))['price_basis'])->toBe('current')
+        ->and($service->filters(Request::create('/statistics', 'GET', ['price_basis' => 'manipuliert']))['price_basis'])->toBe('agreed');
 });
 
 it('values completed sales with todays prices without changing stored offer amounts', function () {
@@ -109,7 +109,7 @@ it('values completed sales with todays prices without changing stored offer amou
     // Historisch gespeicherter (fehlerhafter) Betrag: 100 g zu 1.000 €.
     $offer = erp07CompletedOffer($this->customer, $this->manager, [[$product, 100, 1000]]);
 
-    $current = erp07Statistics([]);
+    $current = erp07Statistics(['price_basis' => 'current']);
     $agreed = erp07Statistics(['price_basis' => 'agreed']);
 
     expect((float) $current['summary']['completed_revenue'])->toBe(50.0)
@@ -142,7 +142,7 @@ it('excludes positions without a valid current price and lists the affected sale
         [$unpriced, 5, 99],
     ]);
 
-    $current = erp07Statistics([]);
+    $current = erp07Statistics(['price_basis' => 'current']);
 
     expect((float) $current['summary']['completed_revenue'])->toBe(20.0)
         ->and($current['summary']['price_basis']['missing_items'])->toBe(1)
@@ -159,7 +159,7 @@ it('applies product filters to the current price valuation', function () {
         [$second, 10, 500],
     ]);
 
-    $filtered = erp07Statistics(['product_id' => $second->id]);
+    $filtered = erp07Statistics(['product_id' => $second->id, 'price_basis' => 'current']);
 
     expect((float) $filtered['summary']['completed_revenue'])->toBe(30.0)
         ->and($filtered['products']['top'])->toHaveCount(1)
@@ -199,18 +199,17 @@ it('uses the same manual and tier prices as the offer price preview', function (
         ->and($valuation->lineTotal($tiered->id, $this->group->id, 0.0))->toBeNull();
 });
 
-it('renders the price basis switch on the statistics page for managers', function () {
+it('uses agreed offer prices on the statistics page without a price basis field', function () {
     $this->actingAs($this->manager)
         ->get(route('statistics.index'))
         ->assertOk()
-        ->assertSee('name="price_basis"', false)
-        ->assertSeeText('Heutige Preise')
-        ->assertSeeText('heutigen Verkaufspreisen');
+        ->assertDontSee('name="price_basis"', false)
+        ->assertDontSeeText('Heutige Preise');
 
     $this->actingAs($this->manager)
-        ->get(route('statistics.index', ['price_basis' => 'agreed']))
+        ->get(route('statistics.index', ['price_basis' => 'current']))
         ->assertOk()
-        ->assertSeeText('Preisbasis: Vereinbarte Preise');
+        ->assertSeeText('Preisbasis: Heutige Preise');
 });
 
 it('keeps the statistics page restricted to managers', function () {

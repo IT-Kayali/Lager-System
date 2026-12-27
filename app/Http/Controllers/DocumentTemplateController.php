@@ -169,7 +169,7 @@ class DocumentTemplateController extends Controller
         ]);
 
         return redirect()
-            ->route('document-templates.index')
+            ->route('document-templates.index', ['vorlage' => $documentTemplate->id])
             ->with('success', 'PDF-Vorlage wurde gespeichert.');
     }
 

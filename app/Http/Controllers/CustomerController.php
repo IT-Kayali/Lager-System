@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\CustomerGroup;
+use App\Models\CustomerWalletTransaction;
 use App\Models\Offer;
+use App\Models\Product;
+use App\Support\ListFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -24,13 +27,12 @@ class CustomerController extends Controller
             $searchField = 'all';
         }
 
-        $customers = Customer::query()
-            ->with('group')
+        $matching = Customer::query()
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
 
-                $query->where(function ($subQuery) use ($searchField, $operator, $value) {
+                $query->where(function ($subQuery) use ($searchField, $operator, $value, $search, $exact) {
                     match ($searchField) {
                         'number' => $subQuery->where('customer_number', $operator, $value),
                         'name' => $subQuery
@@ -54,8 +56,19 @@ class CustomerController extends Controller
                             ->orWhere('delivery_city', $operator, $value)
                             ->orWhere('vat_number', $operator, $value),
                     };
+
+                    if (! $exact && in_array($searchField, ['all', 'phone'], true)) {
+                        ListFilters::orWherePhone($subQuery, $search);
+                    }
                 });
-            })
+            });
+
+        $groups = $this->groups();
+        $counts = ListFilters::counts($matching, 'customer_group_id');
+        $groupCounts = $groups->mapWithKeys(fn (CustomerGroup $item) => [$item->slug => $counts[$item->id] ?? 0]);
+
+        $customers = (clone $matching)
+            ->with('group')
             ->when($group !== '', function ($query) use ($group) {
                 $query->whereHas('group', fn ($groupQuery) => $groupQuery->where('slug', $group));
             })
@@ -66,7 +79,9 @@ class CustomerController extends Controller
 
         return view('pages.customers.index', [
             'customers' => $customers,
-            'groups' => $this->groups(),
+            'groups' => $groups,
+            'groupCounts' => $groupCounts,
+            'totalCount' => $counts->sum(),
             'search' => $search,
             'searchField' => $searchField,
             'exact' => $exact,
@@ -160,6 +175,7 @@ class CustomerController extends Controller
             'offers' => $offers,
             'walletTransactions' => $walletTransactions,
             'walletBalance' => $customer->wallet_balance,
+            'transactionLabels' => CustomerWalletTransaction::LABELS,
             'statusLabels' => Offer::STATUS_LABELS,
             'revenueYears' => $revenueYears,
             'selectedRevenueYear' => $selectedRevenueYear,
@@ -168,6 +184,8 @@ class CustomerController extends Controller
             'revenueProductSales' => $revenueProductSales,
             'revenueProductCount' => $revenueProductSales->count(),
             'revenueQuantitySummary' => $revenueQuantitySummary,
+            // Nur noch vorhandene Produkte lassen sich aus der Tabelle öffnen.
+            'revenueProducts' => Product::query()->withoutGlobalScope('table_sort')->whereKey($revenueProductSales->pluck('product_id')->filter())->get()->keyBy('id'),
         ]);
     }
 

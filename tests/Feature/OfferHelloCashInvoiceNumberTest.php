@@ -46,8 +46,8 @@ it('zeigt das optionale Feld mit Hinweis im Angebotsformular', function () {
     $this->actingAs($this->manager)->get(route('offers.create'))
         ->assertOk()
         ->assertSee('name="hellocash_invoice_number"', false)
-        ->assertSee('HelloCash-Rechnungsnummer optional')
-        ->assertSee('Nur intern – wird nicht auf PDFs angezeigt.')
+        ->assertSee('HelloCash-Rechnungsnummer (optional)')
+        ->assertSee('Nur intern, erscheint nicht auf PDFs.')
         ->assertDontSee('name="hellocash_invoice_number" required', false);
 });
 
@@ -92,7 +92,7 @@ it('zeigt die Nummer in der Angebotsvorschau, aber auf keinem PDF', function () 
 
     $this->get(route('offers.show', $offer))
         ->assertOk()
-        ->assertSee('HelloCash-Rechnungsnr.:')
+        ->assertSee('HelloCash-Rechnungsnr.')
         ->assertSee('HC-777');
 
     $template = DocumentTemplate::query()->updateOrCreate(

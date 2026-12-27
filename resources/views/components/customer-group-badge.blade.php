@@ -1,9 +1,6 @@
 @props(['group'])
-
 @if ($group)
-    <span {{ $attributes->class(['premium-badge'])->merge(['style' => $group->badgeStyle()]) }}>
-        {{ trim((string) $slot) !== '' ? $slot : $group->name }}
-    </span>
+    <span {{ $attributes->class(['st', $group->colorClass()]) }}>{{ trim((string) $slot) !== '' ? $slot : $group->name }}</span>
 @else
-    <span {{ $attributes->class(['premium-badge']) }}>—</span>
+    <span class="st mute">Keine Gruppe</span>
 @endif

@@ -54,6 +54,39 @@ class CustomerGroup extends Model
         return self::DEFAULT_COLORS[$this->slug] ?? '#475569';
     }
 
+    /**
+     * Farbton und Sättigung der gespeicherten Gruppenfarbe. Die Helligkeit gibt das
+     * Design vor, damit jede Gruppe hell wie dunkel lesbar bleibt.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public function hueSaturation(): array
+    {
+        [$r, $g, $b] = array_map(fn (string $part) => hexdec($part) / 255, str_split(ltrim($this->displayColor(), '#'), 2));
+        $max = max($r, $g, $b);
+        $min = min($r, $g, $b);
+        $delta = $max - $min;
+
+        if ($delta <= 0) {
+            return [0, 0];
+        }
+
+        $lightness = ($max + $min) / 2;
+        $hue = match (true) {
+            $max === $r => fmod(($g - $b) / $delta + 6, 6),
+            $max === $g => ($b - $r) / $delta + 2,
+            default => ($r - $g) / $delta + 4,
+        };
+
+        return [(int) round($hue * 60), min(72, (int) round($delta / (1 - abs(2 * $lightness - 1)) * 100))];
+    }
+
+    /** CSS-Klasse mit der Gruppenfarbe aus /farben.css. */
+    public function colorClass(): string
+    {
+        return 'gr kg-'.$this->getKey();
+    }
+
     public function automaticTextColor(): string
     {
         $hex = ltrim($this->displayColor(), '#');

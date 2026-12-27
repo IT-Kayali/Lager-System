@@ -2,7 +2,7 @@
 
 test('shared browser runtime and status colors no longer depend on inline assets', function () {
     $branding = file_get_contents(resource_path('views/partials/browser-branding-runtime.blade.php'));
-    $statuses = file_get_contents(public_path('css/unified-status-colors.css'));
+    $statuses = file_get_contents(public_path('css/erp.css'));
     $layout = file_get_contents(resource_path('views/components/layouts/premium.blade.php'));
     $sidebar = file_get_contents(resource_path('views/partials/app-sidebar.blade.php'));
     $runtime = file_get_contents(public_path('js/csp-shared-runtime.js'));
@@ -14,11 +14,15 @@ test('shared browser runtime and status colors no longer depend on inline assets
         ->toContain('data-favicon-url=');
 
     expect($statuses)
-        ->toContain('.status-unified-open')
-        ->toContain('.status-unified-expired');
+        ->toContain('.st.ok')
+        ->toContain('.st.warn')
+        ->toContain('.st.bad')
+        ->toContain('.st.info')
+        ->toContain('.st.vio')
+        ->toContain('.st.mute');
 
     expect($layout)
-        ->toContain("asset('css/unified-status-colors.css')");
+        ->toContain("asset('css/erp.css')");
 
     expect($sidebar)
         ->not->toContain("partials.unified-status-colors");
@@ -27,33 +31,17 @@ test('shared browser runtime and status colors no longer depend on inline assets
         ->toBeFalse();
 
     $offerIndex = file_get_contents(resource_path('views/pages/offers/index.blade.php'));
-    $warehouseIndex = file_get_contents(resource_path('views/pages/warehouse-offers/index.blade.php'));
-    $warehouseShow = file_get_contents(resource_path('views/pages/warehouse-offers/show.blade.php'));
-    $branchIndex = file_get_contents(resource_path('views/pages/branch-withdrawals/index.blade.php'));
+    // Texte und Farben jedes Status kommen aus einer Stelle und gelten auf allen Seiten gleich.
+    foreach (['warehouse-offers/index', 'offers/_row', 'products/_order-history'] as $view) {
+        expect(file_get_contents(resource_path("views/pages/{$view}.blade.php")))->toContain('<x-offer-status');
+    }
+    foreach (['branch-withdrawals/index', 'branch-withdrawals/show'] as $view) {
+        expect(file_get_contents(resource_path("views/pages/{$view}.blade.php")))->toContain('<x-branch-status');
+    }
 
-    expect($offerIndex)
-        ->toContain('status-unified-offer')
-        ->toContain('status-unified-progress')
-        ->toContain('status-unified-ready')
-        ->toContain('status-unified-completed')
-        ->toContain('status-unified-cancelled')
-        ->toContain('status-unified-expired');
-
-    expect($warehouseIndex)
-        ->toContain('status-unified-progress')
-        ->toContain('status-unified-ready')
-        ->toContain('status-unified-completed');
-
-    expect($warehouseShow)
-        ->toContain('status-unified-progress')
-        ->toContain('status-unified-ready')
-        ->toContain('status-unified-completed');
-
-    expect($branchIndex)
-        ->toContain('status-unified-open')
-        ->toContain('status-unified-progress')
-        ->toContain('status-unified-issued')
-        ->toContain('status-unified-cancelled');
+    expect(array_keys(App\Support\Ui::OFFER_TONES))->toEqualCanonicalizing(array_keys(App\Models\Offer::STATUS_LABELS))
+        ->and(array_keys(App\Support\Ui::BRANCH_TONES))->toEqualCanonicalizing(array_keys(App\Models\BranchWithdrawal::statusLabels()))
+        ->and(array_unique(App\Support\Ui::OFFER_TONES))->toHaveCount(count(App\Support\Ui::OFFER_TONES));
 
     expect($runtime)
         ->toContain('initBrowserBranding')
@@ -104,7 +92,7 @@ test('destructive form confirmations use CSP safe data attributes', function () 
         resource_path('views/pages/products/index.blade.php'),
         resource_path('views/pages/product-categories/index.blade.php'),
         resource_path('views/pages/branch-withdrawals/index.blade.php'),
-        resource_path('views/pages/offers/index.blade.php'),
+        resource_path('views/pages/offers/_menu.blade.php'),
         resource_path('views/pages/settings/_customer-groups.blade.php'),
     ];
 
@@ -164,7 +152,7 @@ test('customer and batch form scripts use the shared CSP runtime', function () {
         ->not->toContain('<script')
         ->toContain('data-customer-form-runtime')
         ->toContain('delivery-address-card')
-        ->toContain('customer-group-preview');
+        ->toContain('<x-customer-group-badge');
 
     expect($batchForm)
         ->not->toContain('<script')
@@ -180,22 +168,25 @@ test('customer and batch form scripts use the shared CSP runtime', function () {
         ->toContain('addMonthsNoOverflow');
 });
 
-test('category product search uses the shared CSP runtime', function () {
+test('category product search uses an external CSP safe runtime', function () {
     $categoryShow = file_get_contents(resource_path('views/pages/product-categories/show.blade.php'));
-    $runtime = file_get_contents(public_path('js/csp-shared-runtime.js'));
+    $productRows = file_get_contents(resource_path('views/components/product-rows.blade.php'));
+    $runtime = file_get_contents(public_path('js/erp.js'));
 
     expect($categoryShow)
         ->not->toContain('<script')
-        ->toContain('data-category-product-search-runtime')
-        ->toContain('data-category-product-row')
-        ->toContain('category-product-search-clear')
-        ->toContain('category-product-search-empty');
+        ->toContain('<x-product-rows');
+
+    expect($productRows)
+        ->not->toContain('<script')
+        ->toContain('data-row-filter')
+        ->toContain('data-filter-row')
+        ->toContain('data-filter-empty');
 
     expect($runtime)
-        ->toContain('initCategoryProductSearchRuntime')
-        ->toContain('data-category-product-search-runtime')
-        ->toContain('data-category-product-row')
-        ->toContain('category-product-search-empty');
+        ->toContain('[data-filter-row]')
+        ->toContain('[data-filter-empty]')
+        ->toContain('rowFilter');
 });
 
 test('button appearance preview uses the shared CSP runtime', function () {
@@ -247,15 +238,18 @@ test('customer group preview uses the shared CSP runtime', function () {
     expect($customerGroups)
         ->not->toContain('<script')
         ->toContain('data-customer-group-editor')
-        ->toContain('data-background-color')
-        ->toContain('data-text-color')
-        ->toContain('data-auto-text')
         ->toContain('data-group-preview');
 
-    expect($runtime)
-        ->toContain('initCustomerGroupEditorRuntime')
+    expect(file_get_contents(resource_path('views/pages/settings/_customer-group-fields.blade.php')))
+        ->not->toContain('<script')
+        ->toContain('data-background-color')
+        ->toContain('data-group-name')
+        ->toContain('name="text_color"')
+        ->toContain('name="text_color_auto"');
+
+    expect(file_get_contents(public_path('js/erp.js')))
+        ->toContain('paintGroup')
         ->toContain('[data-customer-group-editor]')
-        ->toContain('automaticTextColor')
         ->toContain('[data-group-preview]');
 });
 
@@ -265,7 +259,7 @@ test('offers editor runtime stays syntactically complete', function () {
 
     expect($runtime)
         ->toContain('wrapper.appendChild(template.content.cloneNode(true))')
-        ->toContain('mainCard.insertBefore(shippingCard, productHeading)')
+        ->toContain('productField.parentElement.insertBefore(categoryField, productField)')
         ->toContain('function validateOfferForm()')
         ->toMatch('/\\}\\)\\(\\);\\s*$/');
 

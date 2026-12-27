@@ -1,15 +1,14 @@
 @php
     $isSales = auth()->user()?->isSales();
-    $storeRoute = $isSales
-        ? 'sales.branch-withdrawals.store'
-        : 'branch-withdrawals.store';
+    $routePrefix = $isSales ? 'sales.branch-withdrawals.' : 'branch-withdrawals.';
 @endphp
 
-<x-layouts.premium title="Filialausgang erstellen" subtitle="Mehrere Produkte für eine Filiale vorbereiten und den Ausgabestatus verwalten.">
+<x-layouts.premium title="Neuer Filialausgang" :back="route($routePrefix.'index')" back-label="Filialausgang">
     <form
-        class="branch-editor-form branch-editor-form-create"
+        class="branch-editor-form"
         method="POST"
-        action="{{ route($storeRoute) }}"
+        action="{{ route($routePrefix.'store') }}"
+        data-dirty
         @if ($isSales)
             data-sales-branch-create
             data-open-status="{{ \App\Models\BranchWithdrawal::STATUS_OPEN }}"
@@ -21,8 +20,6 @@
             <input type="hidden" name="status" value="{{ \App\Models\BranchWithdrawal::STATUS_OPEN }}">
         @endif
 
-        @include('pages.branch-withdrawals._form', ['submitLabel' => 'Filialausgang speichern'])
+        @include('pages.branch-withdrawals._form', ['submitLabel' => 'Filialausgang anlegen'])
     </form>
-
-
 </x-layouts.premium>

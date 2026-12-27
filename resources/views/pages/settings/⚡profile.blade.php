@@ -4,14 +4,17 @@ use App\Concerns\ProfileValidationRules;
 /* @chisel-email-verification */
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 /* @end-chisel-email-verification */
-use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('Profile settings')] class extends Component {
+new
+#[Layout('components.layouts.premium', ['title' => 'Mein Profil'])]
+#[Title('Mein Profil')]
+class extends Component {
     use ProfileValidationRules;
 
     public string $name = '';
@@ -47,7 +50,7 @@ new #[Title('Profile settings')] class extends Component {
 
         $user->save();
 
-        Flux::toast(variant: 'success', text: __('Profile updated.'));
+        $this->dispatch('erp-toast', type: 'success', title: 'Gespeichert', text: 'Dein Profil wurde gespeichert.');
     }
 
     /* @chisel-email-verification */
@@ -78,59 +81,35 @@ new #[Title('Profile settings')] class extends Component {
     /* @end-chisel-email-verification */
 }; ?>
 
-<section class="w-full">
-    @include('partials.settings-heading')
-
-    <flux:heading class="sr-only">{{ __('Profile settings') }}</flux:heading>
-
-    <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
-        <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
-
-            <flux:input
-                label="Benutzername"
-                value="{{ auth()->user()->username }}"
-                readonly
-            />
-
-            <div>
-                <flux:input
-                    wire:model="email"
-                    label="E-Mail-Adresse (optional)"
-                    type="email"
-                    autocomplete="email"
-                />
-
-                {{-- @chisel-email-verification --}}
-                @if ($this->hasUnverifiedEmail)
-                    <div>
-                        <flux:text class="mt-4">
-                            {{ __('Your email address is unverified.') }}
-
-                            <flux:link class="text-sm cursor-pointer" wire:click.prevent="resendVerificationNotification">
-                                {{ __('Click here to re-send the verification email.') }}
-                            </flux:link>
-                        </flux:text>
-
-                        @if (session('status') === 'verification-link-sent')
-                            <flux:text class="mt-2 font-medium !dark:text-green-400 !text-green-600">
-                                {{ __('A new verification link has been sent to your email address.') }}
-                            </flux:text>
-                        @endif
-                    </div>
-                @endif
-                {{-- @end-chisel-email-verification --}}
+<div class="stack one">
+    <x-section title="Name und E-Mail">
+        <form wire:submit="updateProfileInformation" class="pad stack">
+            <div class="fg">
+                <x-field label="Name" for="name" name="name" required>
+                    <input id="name" wire:model="name" class="in" type="text" autocomplete="name" required>
+                </x-field>
+                <x-field label="Benutzername" for="username" hint="Kann nur ein Administrator ändern.">
+                    <input id="username" class="in" value="{{ auth()->user()->username }}" readonly>
+                </x-field>
+                <x-field label="E-Mail (optional)" for="email" name="email" full>
+                    <input id="email" wire:model="email" class="in" type="email" autocomplete="email">
+                </x-field>
             </div>
 
-            <div class="flex items-center gap-4">
-                <div class="flex items-center justify-end">
-                    <flux:button variant="primary" type="submit" class="w-full" data-test="update-profile-button">
-                        {{ __('Save') }}
-                    </flux:button>
-                </div>
+            {{-- @chisel-email-verification --}}
+            @if ($this->hasUnverifiedEmail)
+                <div class="note w"><i class="bi bi-envelope" aria-hidden="true"></i><span>
+                    @if (session('status') === 'verification-link-sent')
+                        Ein neuer Bestätigungslink wurde gesendet.
+                    @else
+                        Deine E-Mail-Adresse ist noch nicht bestätigt.
+                        <button type="button" class="btn plain" wire:click.prevent="resendVerificationNotification">Bestätigung erneut senden</button>
+                    @endif
+                </span></div>
+            @endif
+            {{-- @end-chisel-email-verification --}}
 
-            </div>
+            <div class="fact"><button type="submit" class="btn pri" data-test="update-profile-button"><i class="bi bi-check-lg" aria-hidden="true"></i>Speichern</button></div>
         </form>
-
-    </x-pages::settings.layout>
-</section>
+    </x-section>
+</div>

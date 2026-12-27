@@ -1,145 +1,67 @@
-<x-layouts.premium title="Produktvorschau" subtitle="Alle wichtigen Informationen zum Produkt auf einen Blick.">
-    @php
-        $isSales = auth()->user()?->isSales();
-        $productIndexRoute = $isSales ? 'sales.products.index' : 'products.index';
-        $branchCreateRoute = $isSales ? 'sales.branch-withdrawals.create' : 'branch-withdrawals.create';
-        $canCreateBranchWithdrawal = $isSales
-            || (auth()->user()?->isManager() ?? false)
-            || (auth()->user()?->isWarehouse() ?? false);
-        $statusLabels = ['ok' => 'OK', 'low' => 'Niedrig', 'critical' => 'Kritisch'];
-        $unitLabel = $product->unitLabel('de');
-        $supplierName = $product->supplierRecord?->company_name ?: $product->supplier ?: '—';
-    @endphp
+@php
+    use App\Support\Ui;
 
-    <section class="product-preview-hero">
-        <div>
-            <div class="product-preview-kicker">Produkt</div>
-            <h1>{{ $product->name }}</h1>
-            <div class="product-preview-meta">
-                <span><i class="bi bi-upc-scan"></i> Code: {{ $product->serial_number ?: '—' }}</span>
-                <span><i class="bi bi-rulers"></i> Einheit: {{ $unitLabel }}</span>
-                <span><i class="bi bi-truck"></i> Lieferant: {{ $supplierName }}</span>
-            </div>
-        </div>
+    $isSales = (bool) auth()->user()?->isSales();
+    $routePrefix = $isSales ? 'sales.' : '';
+    $supplierName = $product->supplierRecord?->company_name ?: $product->supplier;
+    $stockTone = ['ok' => 'ok', 'low' => 'low', 'critical' => 'critical'][$product->stock_status] ?? 'mute';
+@endphp
 
-        <div class="product-preview-status">
-            <span class="premium-badge {{ $product->stock_status }}">{{ $statusLabels[$product->stock_status] ?? $product->stock_status }}</span>
-        </div>
-    </section>
-
-    <section class="product-preview-actions">
-        @unless($isSales)
-            <a class="premium-btn gold" href="{{ route('batches.create', ['produkt' => $product->name]) }}">
-                <i class="bi bi-grid"></i>
-                Bestand buchen
-            </a>
+<x-layouts.premium :title="$product->name" :subtitle="collect([Ui::productCode($product), $product->categories->pluck('name')->implode(', '), $supplierName])->filter()->implode(', ')" :back="route($routePrefix.'products.index')" back-label="Produkte">
+    <x-slot:actions>
+        @unless ($isSales)
+            <a class="btn" href="{{ route('products.edit', $product) }}"><i class="bi bi-pencil" aria-hidden="true"></i>Bearbeiten</a>
+            <a class="btn" href="{{ route('batches.create', ['produkt' => $product->name]) }}"><i class="bi bi-layers" aria-hidden="true"></i>Bestand buchen</a>
         @endunless
+        <a class="btn pri" href="{{ route($routePrefix.'branch-withdrawals.create', ['produkt' => $product->name]) }}"><i class="bi bi-shop" aria-hidden="true"></i>Filialausgang</a>
+    </x-slot:actions>
 
-        @if ($canCreateBranchWithdrawal)
-            <a class="premium-btn" href="{{ route($branchCreateRoute, ['produkt' => $product->name]) }}">
-                <i class="bi bi-shop"></i>
-                Filialausgang
-            </a>
-        @endif
+    <x-kpis :items="[
+        ['label' => 'Gesamt', 'value' => Ui::quantity($product->total_stock, $product->unit), 'tone' => 'stats', 'icon' => 'layers'],
+        ['label' => 'Reserviert', 'value' => Ui::quantity($product->reserved_stock, $product->unit), 'tone' => 'offers', 'icon' => 'receipt'],
+        ['label' => 'Verfügbar', 'value' => Ui::quantity($product->available_stock, $product->unit), 'tone' => $stockTone, 'icon' => 'check-lg'],
+        ['label' => 'Mindestbestand', 'value' => Ui::quantity($product->minimum_stock, $product->unit), 'tone' => 'mute', 'icon' => 'exclamation-triangle'],
+    ]" />
 
-        @unless($isSales)
-            <a class="premium-btn" href="{{ route('products.edit', $product) }}">
-                <i class="bi bi-pencil"></i>
-                Bearbeiten
-            </a>
-        @endunless
+    <div class="g2">
+        <x-section title="Chargen, älteste zuerst">
+            @if ($product->batches->isNotEmpty())
+                <table>
+                    <thead><tr><th>Charge</th><th class="md">Eingang</th><th>Ablauf</th><th class="right">Menge</th></tr></thead>
+                    <tbody>
+                        @foreach ($product->batches as $batch)
+                            @php($empty = (float) $batch->quantity <= 0)
+                            <tr @class(['aus' => $empty]) @if ($isSales) tabindex="0" data-pv="{{ json_encode(['t' => 'Charge '.$batch->batch_number, 'r' => [['Produkt', $product->name], ['Wareneingang', $batch->received_at?->format('d.m.Y')], ['Ablauf', $batch->expires_at?->format('d.m.Y')], ['Menge', Ui::quantity($batch->quantity, $product->unit)]]], JSON_UNESCAPED_UNICODE) }}" @endif>
+                                <td>@if ($isSales)<b class="num">{{ $batch->batch_number }}</b>@else<a class="rl" href="{{ route('batches.show', $batch) }}" data-row-link="Charge {{ $batch->batch_number }} öffnen"><b class="num">{{ $batch->batch_number }}</b></a>@endif @if ($empty)<small>Ausgebucht</small>@endif</td>
+                                <td class="md num">{{ $batch->received_at?->format('d.m.Y') ?: '—' }}</td>
+                                <td>@if ($batch->expires_at)<x-status :tone="$batch->expiryTone()">{{ $batch->expires_at->format('d.m.Y') }}</x-status>@else—@endif</td>
+                                <td class="right num">{{ Ui::quantity($batch->quantity, $product->unit) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <div class="empty">Für dieses Produkt sind noch keine Chargen vorhanden.</div>
+            @endif
+        </x-section>
 
-        <a class="premium-btn" href="{{ route($productIndexRoute) }}">
-            <i class="bi bi-arrow-left"></i>
-            Zurück
-        </a>
-    </section>
+        <x-section title="Bestand">
+            <x-slot:actions><x-stock-status :status="$product->stock_status" /></x-slot:actions>
+            <div class="pad"><x-stock-bar :product="$product" /></div>
+            <x-stock-key />
+        </x-section>
+    </div>
 
-    <section class="preview-grid">
-        <div class="premium-card">
-            <h2 class="preview-title">Bestand</h2>
-            <div class="stock-preview-grid">
-                <div class="stock-preview-box"><span>Gesamt</span><strong>{{ \App\Support\GermanNumber::format($product->total_stock) }}</strong></div>
-                <div class="stock-preview-box"><span>Reserviert</span><strong>{{ \App\Support\GermanNumber::format($product->reserved_stock) }}</strong></div>
-                <div class="stock-preview-box highlight"><span>Verfügbar</span><strong>{{ \App\Support\GermanNumber::format($product->available_stock) }}</strong></div>
-                <div class="stock-preview-box"><span>Mindestbestand</span><strong>{{ \App\Support\GermanNumber::format($product->minimum_stock) }}</strong></div>
-            </div>
-        </div>
+    <div class="g2">
+        @include('pages.products._order-history')
 
-        <div class="premium-card">
-            <h2 class="preview-title">Kategorien</h2>
-            <div class="category-preview-list">
-                @forelse ($product->categories as $category)
-                    <span class="category-preview-badge" data-csp-cat-color="{{ $category->color ?: '#d4af37' }}">
-                        <span></span>{{ $category->name }}
-                    </span>
-                @empty
-                    <div class="premium-muted">Keine Kategorien zugeordnet.</div>
-                @endforelse
-            </div>
-        </div>
-    </section>
-
-    <section class="premium-card">
-        <h2 class="preview-title">Produktdaten</h2>
-        <div class="details-grid">
-            <div><span>Bezeichnung</span><strong>{{ $product->name }}</strong></div>
-            <div><span>Fake Name</span><strong>{{ $product->manufacturer_designation ?: '—' }}</strong></div>
-            <div><span>Code-Nummer</span><strong>{{ $product->serial_number ?: '—' }}</strong></div>
-            <div><span>Einheit</span><strong>{{ $unitLabel }}</strong></div>
-            <div><span>Lieferant</span><strong>{{ $supplierName }}</strong></div>
-        </div>
-
-        @if (! empty($product->description))
-            <div class="product-description-box">
-                <span>Beschreibung</span>
-                <p>{{ $product->description }}</p>
-            </div>
-        @endif
-    </section>
-
-    <section class="premium-card">
-        <div class="section-head">
-            <div>
-                <h2 class="preview-title">Chargen</h2>
-                <p class="premium-muted" data-csp-style="s-3ca59c3a">Wareneingang, Ablaufdatum und aktueller Chargenbestand.</p>
-            </div>
-
-            @unless($isSales)
-                <a class="premium-btn gold" href="{{ route('batches.create', ['produkt' => $product->name]) }}">
-                    <i class="bi bi-plus-lg"></i>
-                    Charge hinzufügen
-                </a>
-            @endunless
-        </div>
-
-        <div class="batch-preview-list">
-            @forelse ($product->batches as $batch)
-                @php
-                    $batchDepleted = (float) $batch->quantity <= 0;
-                @endphp
-                <article class="batch-preview-card {{ $batchDepleted ? 'depleted' : '' }}">
-                    <div><strong>{{ $batch->batch_number }}</strong>@if ($batchDepleted)<em class="batch-depleted-badge" title="Vollständig ausgebucht – bleibt als Nachweis erhalten"><i class="bi bi-archive"></i> Ausgebucht</em>@endif<span>{{ $batch->received_at ? $batch->received_at->format('d.m.Y') : '—' }}</span></div>
-                    <div><span>Menge</span><strong>{{ \App\Support\GermanNumber::format($batch->quantity) }} {{ $unitLabel }}</strong></div>
-                    <div><span>Ablaufdatum</span><strong>{{ $batch->expires_at ? $batch->expires_at->format('d.m.Y') : '—' }}</strong></div>
-
-                    @unless($isSales)
-                        <div class="batch-preview-actions">
-                            <a class="premium-icon-btn" href="{{ route('batches.edit', $batch) }}" title="Charge bearbeiten"><i class="bi bi-pencil"></i></a>
-                        </div>
-                    @endunless
-                </article>
-            @empty
-                <div class="product-empty">
-                    <i class="bi bi-box-seam"></i>
-                    <strong>Noch keine Chargen vorhanden.</strong>
-                    <span>Für dieses Produkt sind noch keine Chargen vorhanden.</span>
-                </div>
-            @endforelse
-        </div>
-    </section>
-
-
-    @include('pages.products._order-history')
-
+        <x-section title="Produktdaten">
+            <x-info label="Fake Name">{{ $product->manufacturer_designation }}</x-info>
+            <x-info label="Code-Nummer">{{ Ui::productCode($product) }}</x-info>
+            <x-info label="Einheit">{{ $product->unitLabel('de') }}</x-info>
+            <div class="row"><span class="g v">Kategorie</span><span class="right"><x-category-dots :categories="$product->categories" /></span></div>
+            <x-info label="Lieferant">{{ $supplierName }}</x-info>
+            <x-info label="Beschreibung">{{ $product->description }}</x-info>
+        </x-section>
+    </div>
 </x-layouts.premium>

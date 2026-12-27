@@ -17,10 +17,20 @@
                 ? `Preise wirklich für alle ${count} Kundengruppen speichern? Die bisherigen Preise aller Gruppen für dieses Produkt werden ersetzt.`
                 : 'Preise wirklich für alle Kundengruppen speichern?';
 
-            if (!window.confirm(message)) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
+            if (form.dataset.applyAllConfirmed === '1') {
+                delete form.dataset.applyAllConfirmed;
+                return;
             }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            const [title, text] = message.split('? ');
+            window.erpAsk({ title: `${title.replace(/\?$/, '')}?`, text: text || '', ok: 'Für alle speichern' }).then((confirmed) => {
+                if (!confirmed) return;
+                form.dataset.applyAllConfirmed = '1';
+                form.requestSubmit();
+            });
         });
     }
 

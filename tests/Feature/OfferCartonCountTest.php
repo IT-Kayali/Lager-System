@@ -24,14 +24,16 @@ it('binds carton count to the offer form and delivery-only UI', function () {
     expect($form)
         ->toContain('name="carton_count"')
         ->toContain('id="carton_count_real"')
+        ->toContain('id="carton_count"')
+        ->toContain('label="Versandart"')
+        ->toContain('label="Anzahl Kartons"')
         ->toContain("old('carton_count', \$offer->carton_count ?? '')");
 
     expect($script)
-        ->toContain("heading.textContent = 'Versandmethode'")
-        ->toContain("label.textContent = 'Anzahl Kartons *'")
         ->toContain("const isDelivery = method.value === 'Lieferung'")
         ->toContain('cartonInput.required = isDelivery')
-        ->toContain("help.textContent = 'Nur bei Lieferung. Hat keinen Einfluss auf Preis oder Versandkosten.'");
+        ->toContain('cartonInput.disabled = !isDelivery')
+        ->toContain("cartonField.classList.toggle('csp-hidden', !isDelivery)");
 });
 
 it('keeps shipping method price and carton count aligned in three desktop columns', function () {

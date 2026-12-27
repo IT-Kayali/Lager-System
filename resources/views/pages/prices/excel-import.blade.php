@@ -1,90 +1,63 @@
-<x-layouts.premium title="Preis-Excel" subtitle="Kundengruppenpreise per Excel importieren – mit Vorschau vor jeder Änderung.">
-    @if (session('success'))
-        <div class="premium-alert">{{ session('success') }}</div>
-    @endif
+@php
+    use App\Support\GermanNumber;
 
-    @if (session('error'))
-        <div class="premium-alert">{{ session('error') }}</div>
-    @endif
+    $showPreview = isset($preview);
+    $rows = $preview['rows'] ?? [];
+    $price = fn (mixed $value): string => $value === null ? 'Nicht verkaufbar' : GermanNumber::format($value, 5).' €';
+@endphp
 
-    @if ($errors->any())
-        <div class="premium-alert">
-            @foreach ($errors->all() as $message)
-                <p>{{ $message }}</p>
-            @endforeach
-        </div>
-    @endif
+<x-import-page title="Preise importieren" :back="route('prices.index')" back-label="Preise" :action="route('prices.excel.import')" :preview="$showPreview">
+    <x-slot:fields>
+        <x-field label="Kundengruppe" for="price-import-group" name="customer_group_id" required>
+            <select name="customer_group_id" id="price-import-group" class="in no-tomselect" required>
+                <option value="all" @selected(old('customer_group_id', 'all') === 'all')>Alle Kundengruppen</option>
+                @foreach ($groups as $group)
+                    <option value="{{ $group->id }}" @selected((string) old('customer_group_id') === (string) $group->id)>{{ $group->name }}</option>
+                @endforeach
+            </select>
+        </x-field>
+    </x-slot:fields>
+    <x-slot:help>
+        <li>Auf der Seite <a class="ul" href="{{ route('prices.index') }}">Preise</a> eine aktuelle Vorlage für eine oder alle Kundengruppen herunterladen.</li>
+        <li>Im Standardformat nur die Spalte price bearbeiten, im Kompaktformat nur die hellen Preisfelder. Beide Formate werden automatisch erkannt.</li>
+        <li>Preise müssen größer als 0 sein. Nur im aktuellen Kompaktexport schaltet ein geleertes Preisfeld den bisherigen Preis nach Bestätigung ab, sonst werden leere Zellen ignoriert.</li>
+        <li>Mengenregeln und nicht enthaltene Produkte bleiben erhalten.</li>
+        <li>Die Vorschau gilt 30 Minuten, danach die Datei neu hochladen.</li>
+    </x-slot:help>
 
-    <section class="premium-card erp-list-card">
-        <h3>Preisdatei hochladen</h3>
-        <p class="premium-muted">Lade zuerst auf der Seite <a href="{{ route('prices.index') }}">Preise</a> eine aktuelle Vorlage für eine Kundengruppe oder alle Gruppen herunter. Im Standardformat nur die Spalte <strong>price</strong>, im Kompaktformat nur die hellen Preisfelder bearbeiten. Beide Formate werden automatisch erkannt.</p>
-        <p class="premium-muted">Nur im aktuellen signierten Kompaktexport deaktiviert ein geleertes Preisfeld den bisherigen Verkaufspreis nach Bestätigung. In leeren Importvorlagen, alten Dateien und im Standardformat werden leere Zellen ignoriert. Preise müssen größer als 0 sein. Mengenregeln und nicht enthaltene Produkte bleiben erhalten.</p>
-
-        <form method="POST" action="{{ route('prices.excel.import') }}" enctype="multipart/form-data">
-            @csrf
-            <div class="premium-toolbar erp-list-filter-form">
-                <label for="price-import-group">Kundengruppe</label>
-                <select name="customer_group_id" id="price-import-group" class="premium-select erp-list-select" required>
-                    <option value="all" @selected(old('customer_group_id', $preview['scope'] ?? 'all') === 'all')>Alle Kundengruppen</option>
-                    @foreach ($groups as $group)
-                        <option value="{{ $group->id }}" @selected((string) old('customer_group_id', $preview['scope'] ?? '') === (string) $group->id)>{{ $group->name }}</option>
-                    @endforeach
-                </select>
-                <input type="file" name="excel_file" accept=".xlsx,.xls" class="premium-input" required>
-                <button class="premium-btn gold" type="submit"><i class="bi bi-search"></i> Vorschau erstellen</button>
-            </div>
-        </form>
-    </section>
-
-    @isset($preview)
-        <section class="premium-card erp-list-card">
-            <h3>Importvorschau – {{ count($preview['rows']) }} geänderte Preise</h3>
-            <p class="premium-muted">Es wurde noch nichts gespeichert. Markiere die Zeilen, die übernommen werden sollen. Die Vorschau gilt 30 Minuten.</p>
-
-            @if (count($preview['rows']) === 0)
-                <div class="premium-placeholder">Keine Änderungen gefunden. Bitte die Preisfelder ausfüllen und erneut hochladen.</div>
+    @if ($showPreview)
+        <div class="stack">
+            <div class="note"><i class="bi bi-eye" aria-hidden="true"></i><span>Es wurde noch nichts gespeichert. Nur markierte Zeilen werden übernommen. Die Vorschau gilt 30 Minuten.</span></div>
+            @if ($rows === [])
+                <x-section title="Importvorschau"><div class="empty">Keine Änderungen gefunden. Bitte die Preisfelder ausfüllen und erneut hochladen.</div></x-section>
+                <div class="save"><a class="btn" href="{{ route('prices.excel.import.form') }}">Andere Datei</a></div>
             @else
                 <form method="POST" id="erp-price-import-confirm" action="{{ route('prices.excel.import.confirm') }}" data-begin-url="{{ route('prices.excel.import.begin') }}" data-batch-url="{{ route('prices.excel.import.batch') }}" data-success-url="{{ route('prices.index') }}">
                     @csrf
                     <input type="hidden" name="preview_token" value="{{ $previewToken }}">
-                    <div class="premium-table-wrap">
-                        <table class="premium-table">
-                            <thead>
-                                <tr>
-                                    <th>Übernehmen</th>
-                                    <th>Excel-Zelle / Zeile</th>
-                                    <th>Produkt</th>
-                                    <th>Kundengruppe</th>
-                                    <th>Preisbereich</th>
-                                    <th>Vorher</th>
-                                    <th>Neu</th>
-                                </tr>
-                            </thead>
+                    <x-section title="Importvorschau" :sub="count($rows).(count($rows) === 1 ? ' geänderter Preis' : ' geänderte Preise')">
+                        <table class="imp">
+                            <thead><tr><th class="ck"><span class="vh">Übernehmen</span></th><th>Produkt</th><th class="md">Kundengruppe</th><th class="md">Preisbereich</th><th class="right">Vorher</th><th class="right">Neu</th></tr></thead>
                             <tbody>
-                                @foreach ($preview['rows'] as $row)
+                                @foreach ($rows as $row)
                                     <tr>
-                                        <td><input type="checkbox" class="erp-price-import-row" value="{{ $row['line'] }}" checked aria-label="Zeile {{ $row['line'] }} übernehmen"></td>
-                                        <td>{{ $row['source_cell'] ?? $row['line'] }}</td>
-                                        <td>{{ $row['product'] }}</td>
-                                        <td>{{ $row['group'] }}</td>
-                                        <td>{{ $row['label'] }} ({{ $row['mode'] }})</td>
-                                        <td>{{ $row['old_price'] === null ? 'Nicht verkaufbar' : \App\Support\GermanNumber::format($row['old_price'], 5) . ' €' }}</td>
-                                        <td><strong>{{ $row['new_price'] === null ? 'Nicht verkaufbar' : \App\Support\GermanNumber::format($row['new_price'], 5) . ' €' }}</strong></td>
+                                        <td class="ck"><input type="checkbox" class="chk erp-price-import-row" value="{{ $row['line'] }}" checked aria-label="{{ $row['product'] }}, {{ $row['label'] }} übernehmen"></td>
+                                        <td><b>{{ $row['product'] }}</b><small>Zeile {{ $row['source_cell'] ?? $row['line'] }}</small><small class="sm">{{ $row['group'] }}, {{ $row['label'] }}</small></td>
+                                        <td class="md">{{ $row['group'] }}</td>
+                                        <td class="md num">{{ $row['label'] }} ({{ $row['mode'] }})</td>
+                                        <td class="right num">{{ $price($row['old_price']) }}</td>
+                                        <td class="right num"><b>{{ $price($row['new_price']) }}</b></td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
-                    </div>
-                    <p class="premium-muted" id="erp-price-import-progress" role="status" aria-live="polite">Große Importe werden in Paketen zu 100 Preisen gespeichert. Bei einem Fehler kann der Vorgang hier fortgesetzt werden; bereits gespeicherte Pakete bleiben erhalten.</p>
-                    <button type="submit" id="erp-price-import-submit" class="premium-btn gold" disabled><i class="bi bi-check-circle"></i> Ausgewählte Preise übernehmen</button>
-                    <noscript><p>Bitte JavaScript aktivieren, um die Preisänderungen sicher in Paketen zu übernehmen.</p></noscript>
+                    </x-section>
+                    <p class="hint" id="erp-price-import-progress" role="status" aria-live="polite">Große Importe werden in Paketen zu 100 Preisen gespeichert. Bei einem Fehler kann der Vorgang hier fortgesetzt werden, gespeicherte Pakete bleiben erhalten.</p>
+                    <div class="save"><a class="btn" href="{{ route('prices.excel.import.form') }}">Abbrechen</a><button type="submit" id="erp-price-import-submit" class="btn pri" disabled><i class="bi bi-check-lg" aria-hidden="true"></i>Auswahl übernehmen</button></div>
+                    <noscript><p class="note w">Bitte JavaScript aktivieren, um die Preisänderungen sicher in Paketen zu übernehmen.</p></noscript>
                 </form>
+                <script src="{{ \App\Support\AssetVersion::url(asset('js/price-excel-import.js')) }}" defer></script>
             @endif
-        </section>
-    @endisset
-    @isset($preview)
-        @if (count($preview['rows']) > 0)
-            <script src="{{ asset('js/price-excel-import.js') }}" defer></script>
-        @endif
-    @endisset
-</x-layouts.premium>
+        </div>
+    @endif
+</x-import-page>

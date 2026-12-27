@@ -1,82 +1,93 @@
-<x-layouts.premium title="Filialausgang {{ $withdrawal->withdrawal_number }}" subtitle="Filialausgang und Produktpositionen jederzeit einsehen.">
-    @php
-        $isSales = auth()->user()?->isSales();
-        $isManager = auth()->user()?->isManager();
-        $indexRoute = $isSales ? 'sales.branch-withdrawals.index' : 'branch-withdrawals.index';
-        $editRoute = $isSales ? 'sales.branch-withdrawals.edit' : 'branch-withdrawals.edit';
-        $canEdit = $isManager || ($isSales && $withdrawal->status === \App\Models\BranchWithdrawal::STATUS_OPEN);
-        $statusLabel = \App\Models\BranchWithdrawal::statusLabels()[$withdrawal->status] ?? $withdrawal->status;
-        $statusClass = match ($withdrawal->status) {
-            \App\Models\BranchWithdrawal::STATUS_OPEN => 'open',
-            \App\Models\BranchWithdrawal::STATUS_IN_PROGRESS => 'progress',
-            \App\Models\BranchWithdrawal::STATUS_ISSUED => 'issued',
-            \App\Models\BranchWithdrawal::STATUS_CANCELLED => 'cancelled',
-            default => '',
-        };
-    @endphp
+@php
+    use App\Models\BranchWithdrawal;
+    use App\Support\Ui;
 
-    <div class="branch-detail-actions">
-        <a href="{{ route($indexRoute) }}" class="premium-btn"><i class="bi bi-arrow-left"></i> Zurück zur Liste</a>
+    $isSales = (bool) auth()->user()?->isSales();
+    $isManager = (bool) auth()->user()?->isManager();
+    $isWarehouse = (bool) auth()->user()?->isWarehouse();
+    $routePrefix = $isSales ? 'sales.branch-withdrawals.' : 'branch-withdrawals.';
+    $canEdit = $isManager || ($isSales && $withdrawal->status === BranchWithdrawal::STATUS_OPEN);
+    $canChangeStatus = $isWarehouse && in_array($withdrawal->status, [BranchWithdrawal::STATUS_IN_PROGRESS, BranchWithdrawal::STATUS_ISSUED], true);
+@endphp
+
+<x-layouts.premium :title="$withdrawal->withdrawal_number" :subtitle="collect([$withdrawal->branch_name, $withdrawal->created_at?->format('d.m.Y')])->filter()->implode(', ')" :back="route($routePrefix.'index')" back-label="Filialausgang">
+    <x-slot:actions>
+        @if ($isManager)
+            <x-menu label="Weitere Aktionen" :plain="false">
+                <form method="POST" action="{{ route('branch-withdrawals.destroy', $withdrawal) }}" data-confirm="Filialausgang {{ $withdrawal->withdrawal_number }} wirklich löschen?|Bereits ausgegebene Mengen werden automatisch zurückgebucht.">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="bad"><i class="bi bi-trash" aria-hidden="true"></i>Löschen</button>
+                </form>
+            </x-menu>
+        @endif
         @if ($canEdit)
-            <a href="{{ route($editRoute, $withdrawal) }}" class="premium-btn"><i class="bi bi-pencil"></i> Bearbeiten</a>
+            <a @class(['btn', 'pri' => $isSales]) href="{{ route($routePrefix.'edit', $withdrawal) }}"><i class="bi bi-pencil" aria-hidden="true"></i>Bearbeiten</a>
         @endif
         @unless ($isSales)
-            <a href="{{ route('branch-withdrawals.delivery-note', $withdrawal) }}" class="premium-btn gold" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Filial-Lieferschein</a>
+            <a class="btn pri" href="{{ route('branch-withdrawals.delivery-note', $withdrawal) }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>Lieferschein</a>
         @endunless
+    </x-slot:actions>
+
+    @if ($isSales && $withdrawal->status !== BranchWithdrawal::STATUS_OPEN)
+        <div class="note"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>An das Lager übergeben, vom Verkauf nicht mehr bearbeitbar.</span></div>
+    @endif
+
+    <div class="g2">
+        <div class="stack">
+            <x-section title="Produktpositionen">
+                <table>
+                    <thead><tr><th class="tz">Pos.</th><th>Produkt</th><th class="right">Menge</th></tr></thead>
+                    <tbody>
+                        @forelse ($withdrawal->items as $item)
+                            <tr>
+                                <td class="num tz">{{ $loop->iteration }}</td>
+                                <td>@if ($item->product)<a class="rl" href="{{ Ui::productUrl($item->product) }}" data-row-link="{{ $item->product->name }} öffnen"><b>{{ $item->product->name }}</b></a><small>{{ Ui::productCode($item->product) }}</small>@else<b>Produkt nicht mehr vorhanden</b>@endif</td>
+                                <td class="right num"><b>{{ Ui::quantity($item->quantity, $item->product?->unit) }}</b></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="3">Keine Produktpositionen vorhanden.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </x-section>
+
+            <x-section title="Interne Filialnotiz">
+                <div class="row"><span @class(['g pw', 'v' => blank($withdrawal->note)])>{{ filled($withdrawal->note) ? $withdrawal->note : 'Keine Notiz hinterlegt.' }}</span></div>
+            </x-section>
+        </div>
+
+        <div class="stack">
+            @if ($canChangeStatus)
+                <x-section id="status" title="Status ändern">
+                    <form class="pad stack" method="POST" action="{{ route('branch-withdrawals.update', $withdrawal) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="f">
+                            <label for="branch-status">Status</label>
+                            <select id="branch-status" name="status" class="in no-tomselect">
+                                @foreach (BranchWithdrawal::statusLabels() as $statusKey => $statusText)
+                                    <option value="{{ $statusKey }}" @selected($withdrawal->status === $statusKey)>{{ $statusText }}</option>
+                                @endforeach
+                            </select>
+                            <p class="hint">„Ausgegeben“ bucht die Ware aus. Ein anderer Status bucht sie wieder zurück.</p>
+                        </div>
+                        <button class="btn pri" type="submit"><i class="bi bi-check-lg" aria-hidden="true"></i>Status speichern</button>
+                    </form>
+                </x-section>
+            @endif
+
+            <x-section title="Details">
+                <x-info label="Status"><x-branch-status :status="$withdrawal->status" /></x-info>
+                <x-info label="Filiale">{{ $withdrawal->branch_name }}</x-info>
+                <x-info label="Erstellt von">{{ $withdrawal->user?->name ?? 'System' }}</x-info>
+                <x-info label="Erstellt am">{{ $withdrawal->created_at?->format('d.m.Y, H:i') }}</x-info>
+                <x-info label="Zuletzt geändert">{{ $withdrawal->updated_at?->format('d.m.Y, H:i') }}</x-info>
+                @if ($withdrawal->processed_at || $withdrawal->processor)
+                    <x-info label="Ausgegeben von">{{ $withdrawal->processor?->name }}</x-info>
+                    <x-info label="Ausgegeben am">{{ $withdrawal->processed_at?->format('d.m.Y, H:i') }}</x-info>
+                @endif
+            </x-section>
+        </div>
     </div>
-
-    <section class="premium-card branch-detail-card">
-        <div class="branch-detail-heading">
-            <div>
-                <h2>{{ $withdrawal->withdrawal_number }}</h2>
-                <p class="premium-muted">Erstellt am {{ $withdrawal->created_at?->format('d.m.Y H:i') ?? '—' }} Uhr</p>
-            </div>
-            <span class="branch-status-badge {{ $statusClass }}">{{ $statusLabel }}</span>
-        </div>
-
-        <dl class="branch-detail-meta">
-            <div><dt>Filiale</dt><dd>{{ $withdrawal->branch_name ?: '—' }}</dd></div>
-            <div><dt>Erstellt von</dt><dd>{{ $withdrawal->user?->name ?? 'System' }}</dd></div>
-            <div><dt>Zuletzt bearbeitet</dt><dd>{{ $withdrawal->updated_at?->format('d.m.Y H:i') ?? '—' }}</dd></div>
-            <div><dt>Ausgegeben von</dt><dd>{{ $withdrawal->processor?->name ?? '—' }}</dd></div>
-            <div><dt>Ausgegeben am</dt><dd>{{ $withdrawal->processed_at?->format('d.m.Y H:i') ?? '—' }}</dd></div>
-        </dl>
-    </section>
-
-    <section class="premium-card branch-detail-card">
-        <h2>Produktpositionen</h2>
-        <div class="premium-table-wrap">
-            <table class="premium-table">
-                <thead>
-                    <tr>
-                        <th>Pos.</th>
-                        <th>Produkt</th>
-                        <th>Menge</th>
-                        <th>Einheit</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($withdrawal->items as $item)
-                        <tr>
-                            <td>{{ $loop->iteration }}</td>
-                            <td><strong>{{ $item->product?->name ?? 'Produkt nicht mehr vorhanden' }}</strong></td>
-                            <td>{{ \App\Support\GermanNumber::format($item->quantity) }}</td>
-                            <td>{{ $item->product?->unitLabel('de') ?? '—' }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4">Keine Produktpositionen vorhanden.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <section class="premium-card branch-detail-card">
-        <h2>Interne Filialnotiz</h2>
-        @if (filled($withdrawal->note))
-            <p class="branch-detail-note">{{ $withdrawal->note }}</p>
-        @else
-            <p class="premium-muted">Keine Notiz hinterlegt.</p>
-        @endif
-    </section>
 </x-layouts.premium>

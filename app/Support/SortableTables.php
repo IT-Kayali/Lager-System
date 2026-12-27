@@ -175,8 +175,8 @@ class SortableTables
 
     private static function headerAssets(): string
     {
-        $styleUrl = e(asset('css/sortable-tables.css'));
-        $scriptUrl = e(asset('js/sortable-tables.js'));
+        $styleUrl = e(AssetVersion::url(asset('css/sortable-tables.css')));
+        $scriptUrl = e(AssetVersion::url(asset('js/sortable-tables.js')));
 
         return <<<HTML
 <link rel="stylesheet" href="{$styleUrl}" data-sortable-table-styles>

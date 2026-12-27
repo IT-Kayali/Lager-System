@@ -191,63 +191,17 @@ function initOfferProductOnlyPositions() {
 
 function initOfferShippingCartonCount() {
     const form = document.getElementById('offer-main-form');
-    const shippingCard = document.getElementById('offer-shipping-card');
     const method = document.getElementById('shipping_method');
     const hiddenCartonCount = document.getElementById('carton_count_real');
 
-    if (!form || !shippingCard || !method || !hiddenCartonCount) {
+    if (!form || !method || !hiddenCartonCount) {
         return;
     }
 
-    const heading = shippingCard.querySelector('h3');
-    if (heading && heading.textContent.trim() === 'Versand') {
-        heading.textContent = 'Versandmethode';
-    }
+    const cartonField = document.getElementById('carton_count_field');
+    const cartonInput = document.getElementById('carton_count');
 
-    const grid = shippingCard.querySelector('.premium-form-grid');
-    if (!grid) {
-        return;
-    }
-
-    let cartonField = document.getElementById('carton_count_field');
-    let cartonInput = document.getElementById('carton_count');
-
-    if (!cartonField) {
-        cartonField = document.createElement('div');
-        cartonField.id = 'carton_count_field';
-        cartonField.className = 'premium-form-field full offer-shipping-carton-field';
-
-        const label = document.createElement('label');
-        label.setAttribute('for', 'carton_count');
-        label.textContent = 'Anzahl Kartons *';
-
-        cartonInput = document.createElement('input');
-        cartonInput.id = 'carton_count';
-        cartonInput.type = 'number';
-        cartonInput.step = '1';
-        cartonInput.min = '1';
-        cartonInput.max = '9999';
-        cartonInput.inputMode = 'numeric';
-        cartonInput.className = 'premium-input';
-        cartonInput.placeholder = 'z. B. 3';
-        cartonInput.setAttribute('form', 'offer-main-form');
-        cartonInput.value = hiddenCartonCount.value || '';
-
-        const help = document.createElement('div');
-        help.className = 'premium-muted csp-help-spacing';
-        help.textContent = 'Nur bei Lieferung. Hat keinen Einfluss auf Preis oder Versandkosten.';
-
-        cartonField.append(label, cartonInput, help);
-        grid.appendChild(cartonField);
-
-        const serverError = form.querySelector('[data-carton-count-error]');
-        if (serverError) {
-            serverError.hidden = false;
-            cartonField.appendChild(serverError);
-        }
-    }
-
-    if (!cartonInput) {
+    if (!cartonField || !cartonInput) {
         return;
     }
 
@@ -298,36 +252,19 @@ function initOfferShippingNetPrice() {
         return;
     }
 
-    let netInput = document.getElementById('shipping_price_net');
+    const netInput = document.getElementById('shipping_price_net');
 
     if (!netInput) {
-        const label = field.querySelector('label[for="shipping_price_gross"], label');
-        if (label) {
-            label.setAttribute('for', 'shipping_price_net');
-            label.textContent = 'Versandpreis netto';
-        }
+        return;
+    }
 
-        const grossValue = Number.parseFloat(grossInput.value);
+    // Gespeichert ist der Bruttopreis, eingegeben wird netto.
+    if (netInput.dataset.netShippingBound !== '1') {
+        const savedGross = window.parseGermanNumber(grossInput.value);
 
-        netInput = document.createElement('input');
-        netInput.id = 'shipping_price_net';
-        netInput.type = 'number';
-        netInput.step = '0.01';
-        netInput.min = '0';
-        netInput.className = grossInput.className || 'premium-input';
-        netInput.placeholder = 'z. B. 5.80';
-        netInput.value = Number.isFinite(grossValue)
-            ? (grossValue / 1.19).toFixed(2)
+        netInput.value = Number.isFinite(savedGross)
+            ? window.formatGermanNumber(String(Math.round(savedGross / 1.19 * 100) / 100))
             : '';
-
-        grossInput.type = 'hidden';
-        grossInput.removeAttribute('class');
-        grossInput.insertAdjacentElement('beforebegin', netInput);
-
-        const help = field.querySelector('.premium-muted');
-        if (help) {
-            help.textContent = 'Netto eingeben. 19 % MwSt. werden automatisch berechnet. Wird in Angebot und Rechnung angezeigt, nicht im Lieferschein.';
-        }
     }
 
     function syncNetToGross() {
@@ -343,7 +280,7 @@ function initOfferShippingNetPrice() {
             return;
         }
 
-        const netValue = Number.parseFloat(netInput.value);
+        const netValue = window.parseGermanNumber(netInput.value);
         const grossValue = Number.isFinite(netValue)
             ? (Math.round((netValue * 1.19 + Number.EPSILON) * 100) / 100).toFixed(2)
             : '';

@@ -1,54 +1,17 @@
-<x-layouts::auth :title="__('Reset password')">
-    <div class="flex flex-col gap-6">
-        <x-auth-header :title="__('Reset password')" :description="__('Please enter your new password below')" />
-
-        <!-- Session Status -->
-        <x-auth-session-status class="text-center" :status="session('status')" />
-
-        <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-6">
-            @csrf
-            <!-- Token -->
-            <input type="hidden" name="token" value="{{ request()->route('token') }}">
-
-            <!-- Email Address -->
-            <flux:input
-                name="email"
-                value="{{ request('email') }}"
-                :label="__('Email')"
-                type="email"
-                required
-                autocomplete="email"
-            />
-
-            <!-- Passwort -->
-            <flux:input
-                name="password"
-                :label="__('Passwort')"
-                type="password"
-                required
-                autocomplete="new-password"
-                :placeholder="__('Passwort')"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-
-            <!-- Confirm Passwort -->
-            <flux:input
-                name="password_confirmation"
-                :label="__('Confirm password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                :placeholder="__('Confirm password')"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-
-            <div class="flex items-center justify-end">
-                <flux:button type="submit" variant="primary" class="w-full" data-test="reset-password-button">
-                    {{ __('Reset password') }}
-                </flux:button>
-            </div>
-        </form>
-    </div>
-</x-layouts::auth>
+@php($passwordRules = \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString())
+<x-layouts.login heading="Neues Passwort">
+    <form method="POST" action="{{ route('password.update') }}">
+        @csrf
+        <input type="hidden" name="token" value="{{ request()->route('token') }}">
+        <input class="in" name="email" type="email" value="{{ old('email', request('email')) }}" placeholder="E-Mail" aria-label="E-Mail" autocomplete="email" required>
+        @error('email')
+            <p class="er" role="alert">{{ $message }}</p>
+        @enderror
+        <input class="in" name="password" type="password" placeholder="Neues Passwort" aria-label="Neues Passwort" autocomplete="new-password" passwordrules="{{ $passwordRules }}" required autofocus>
+        @error('password')
+            <p class="er" role="alert">{{ $message }}</p>
+        @enderror
+        <input class="in" name="password_confirmation" type="password" placeholder="Passwort wiederholen" aria-label="Passwort wiederholen" autocomplete="new-password" passwordrules="{{ $passwordRules }}" required>
+        <button type="submit" class="btn pri" data-test="reset-password-button">Passwort speichern</button>
+    </form>
+</x-layouts.login>

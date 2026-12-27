@@ -54,9 +54,10 @@ class StatisticsService
 
     public function filters(Request $request): array
     {
-        $priceBasis = (string) $request->query('price_basis', self::PRICE_BASIS_CURRENT);
+        // Die Statistik rechnet mit den Preisen aus den Angeboten; heutige Preise nur auf ausdrücklichen Aufruf.
+        $priceBasis = (string) $request->query('price_basis', self::PRICE_BASIS_AGREED);
         if (! array_key_exists($priceBasis, $this->priceBases())) {
-            $priceBasis = self::PRICE_BASIS_CURRENT;
+            $priceBasis = self::PRICE_BASIS_AGREED;
         }
 
         $period = (string) $request->query('period', 'year');
@@ -251,8 +252,8 @@ class StatisticsService
             $chips[] = ['key' => 'period', 'label' => 'Zeitraum: ' . $this->periodLabel($filters)];
         }
 
-        if (! $this->usesCurrentPrices($filters)) {
-            $chips[] = ['key' => 'price_basis', 'label' => 'Preisbasis: ' . $this->priceBases()[self::PRICE_BASIS_AGREED]];
+        if ($this->usesCurrentPrices($filters)) {
+            $chips[] = ['key' => 'price_basis', 'label' => 'Preisbasis: ' . $this->priceBases()[self::PRICE_BASIS_CURRENT]];
         }
 
         if ($filters['status']) {
@@ -1292,7 +1293,7 @@ class StatisticsService
 
     private function usesCurrentPrices(array $filters): bool
     {
-        return ($filters['price_basis'] ?? self::PRICE_BASIS_CURRENT) === self::PRICE_BASIS_CURRENT;
+        return ($filters['price_basis'] ?? self::PRICE_BASIS_AGREED) === self::PRICE_BASIS_CURRENT;
     }
 
     /**

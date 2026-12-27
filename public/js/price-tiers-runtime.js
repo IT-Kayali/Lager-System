@@ -47,13 +47,16 @@
 
             row.querySelector('[data-remove-price-tier]')?.addEventListener('click', () => {
                 if (rows.querySelectorAll('[data-price-tier-row]').length <= 1) {
-                    window.alert('Mindestens eine Preisstufe muss bestehen bleiben.');
+                    window.premiumToast('error', 'Nicht möglich', 'Mindestens eine Preisstufe muss bestehen bleiben.');
                     return;
                 }
 
-                if (window.confirm('Preisstufe wirklich entfernen? Die aktuellen Preisfelder dieser Stufe werden beim Speichern gelöscht.')) {
-                    row.remove();
-                }
+                window.erpAsk({
+                    title: 'Preisstufe wirklich entfernen?',
+                    text: 'Die aktuellen Preisfelder dieser Stufe werden beim Speichern gelöscht.',
+                    ok: 'Entfernen',
+                    danger: true,
+                }).then((confirmed) => confirmed && row.remove());
             });
 
             refreshRange(row);

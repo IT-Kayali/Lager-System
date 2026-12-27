@@ -367,11 +367,7 @@ function initSearchableSelects() {
         instance.on('dropdown_open', () => activateDropdownPosition(instance));
         instance.on('dropdown_close', () => deactivateDropdownPosition(instance));
 
-        instance.wrapper.classList.remove(
-            'premium-select',
-            'premium-input',
-            'premium-filter-select'
-        );
+        instance.wrapper.classList.remove('in');
     });
 }
 

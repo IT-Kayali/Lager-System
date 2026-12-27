@@ -31,27 +31,14 @@ test('premium layout loads CSP safe external style bundles from the head', funct
 
     expect($layout)
         ->not->toContain('<style')
-        ->toContain("asset('css/csp/premium-layout.css')")
-        ->toContain("route('application.theme.css')")
-        ->toContain("asset('css/csp/application-theme.css')")
-        ->toContain("asset('css/csp/unified-app-chrome.css')")
-        ->toContain("asset('css/csp/app-sidebar.css')")
-        ->toContain("asset('css/csp/inline-attributes.css')")
         ->toContain("asset('css/csp/dynamic-attributes.css')")
-        ->toContain("asset('css/csp/offers.css')")
-        ->toContain("asset('css/csp/products.css')")
-        ->toContain("asset('css/csp/suppliers.css')")
-        ->toContain("asset('css/csp/batches.css')")
-        ->toContain("asset('css/csp/branch-withdrawals.css')")
-        ->toContain("asset('css/csp/warehouse-offers.css')")
-        ->toContain("asset('css/csp/product-categories.css')")
-        ->toContain("asset('css/csp/settings-admin.css')")
-        ->toContain("asset('css/csp/security-users.css')")
-        ->toContain("asset('css/csp/account-security.css')")
-        ->toContain("asset('css/csp/document-templates.css')")
-        ->toContain("asset('css/csp/customers.css')")
-        ->toContain("asset('css/csp/warnings.css')")
-        ->toContain("asset('css/csp/prices.css')");
+        ->toContain("asset('css/erp.css')")
+        ->toContain("route('application.theme.css')")
+        ->toContain("route('erp.colors.css')");
+
+    foreach (["asset('css/csp/dynamic-attributes.css')", "asset('css/erp.css')", "route('application.theme.css')", "route('erp.colors.css')"] as $stylesheet) {
+        expect(strpos($layout, $stylesheet))->toBeLessThan(strpos($layout, '</head>'));
+    }
 });
 
 test('dynamic theme styles are delivered by same-origin stylesheet endpoints', function () {
@@ -70,10 +57,16 @@ test('dynamic theme styles are delivered by same-origin stylesheet endpoints', f
 
 test('login page loads its styles externally', function () {
     $view = File::get(resource_path('views/pages/auth/login.blade.php'));
+    $layout = File::get(resource_path('views/components/layouts/login.blade.php'));
 
     expect($view)
         ->not->toContain('<style')
-        ->toContain("route('login.styles')");
+        ->toContain('<x-layouts.login');
+
+    expect($layout)
+        ->not->toContain('<style')
+        ->not->toContain('<script')
+        ->toContain("asset('css/erp.css')");
 });
 
 test('productive browser views contain no inline style attributes', function () {
@@ -121,7 +114,7 @@ test('browser runtimes do not create inline styles or mutate element style prope
 
 test('dynamic style state is represented by data attributes and external CSS', function () {
     $styles = File::get(public_path('css/csp/dynamic-attributes.css'));
-    $customerForm = File::get(resource_path('views/pages/customers/_form.blade.php'));
+    $groupBadge = File::get(resource_path('views/components/customer-group-badge.blade.php'));
     $categoryForm = File::get(resource_path('views/pages/product-categories/_form.blade.php'));
     $twoFactor = File::get(resource_path('views/pages/settings/⚡two-factor-setup-modal.blade.php'));
 
@@ -132,12 +125,14 @@ test('dynamic style state is represented by data attributes and external CSS', f
         ->toContain('.csp-toast-out')
         ->toContain('.csp-hidden');
 
-    expect($customerForm)
-        ->toContain('data-csp-badge-bg=')
-        ->toContain('data-csp-badge-fg=');
+    // Farben kommen als Klasse aus /farben.css, nicht als style-Attribut.
+    expect($groupBadge)
+        ->toContain('colorClass()')
+        ->not->toContain('style=');
 
     expect($categoryForm)
-        ->toContain('data-csp-color=');
+        ->toContain('type="color"')
+        ->not->toContain('style=');
 
     expect($twoFactor)
         ->toContain('csp-qr-dark')
@@ -145,7 +140,7 @@ test('dynamic style state is represented by data attributes and external CSS', f
 });
 
 test('every extracted static style key has a matching external CSS rule', function () {
-    $styles = File::get(public_path('css/csp/inline-attributes.css'));
+    $styles = File::get(public_path('css/erp.css'));
     $missing = [];
 
     foreach (File::allFiles(resource_path('views')) as $view) {
@@ -165,4 +160,14 @@ test('every extracted static style key has a matching external CSS rule', functi
     }
 
     expect(array_values(array_unique($missing)))->toBe([]);
+});
+
+test('customer group and category colors are delivered by a same-origin stylesheet', function () {
+    $group = App\Models\CustomerGroup::query()->create(['name' => 'Farbtest', 'slug' => 'farbtest', 'color' => '#009D27']);
+    $user = App\Models\User::factory()->create(['role' => App\Models\User::ROLE_SALES, 'is_active' => true]);
+
+    $this->actingAs($user)->get(route('erp.colors.css'))
+        ->assertOk()
+        ->assertHeader('content-type', 'text/css; charset=UTF-8')
+        ->assertSee('.kg-'.$group->id.'{', false);
 });

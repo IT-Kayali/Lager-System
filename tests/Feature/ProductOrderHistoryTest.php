@@ -55,7 +55,7 @@ function historyTestRows(TestResponse $response): array
     $xpath = new DOMXPath($document);
 
     $nodes = $xpath->query(
-        "//table[contains(concat(' ', normalize-space(@class), ' '), ' offers-modern-table ')]/tbody/tr"
+        "//table[contains(concat(' ', normalize-space(@class), ' '), ' order-history ')]/tbody/tr"
     );
 
     if ($nodes === false) {
@@ -69,11 +69,11 @@ function historyTestRows(TestResponse $response): array
     foreach ($nodes as $node) {
         $rows[] = [
             'number' => (string) $xpath->evaluate(
-                'normalize-space(td[1]/a/strong)',
+                'normalize-space(td[1]/a/b)',
                 $node
             ),
             'quantity' => (string) $xpath->evaluate(
-                'normalize-space(td[3])',
+                'normalize-space(td[2])',
                 $node
             ),
         ];
@@ -185,11 +185,11 @@ it('combines matching positions without duplicating orders', function () {
     expect(historyTestRows($response))->toBe([
         [
             'number' => $offer->offer_number,
-            'quantity' => '375,000 Gramm',
+            'quantity' => '375 g',
         ],
     ]);
 
-    $response->assertSee('375,000');
+    $response->assertSee('375 g');
 });
 
 it('displays an empty history for products without orders', function () {

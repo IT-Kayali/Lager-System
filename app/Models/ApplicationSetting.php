@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class ApplicationSetting extends Model
 {
     public const DEFAULT_BUTTON_THEME = [
-        'primary_button_background' => '#D4AA20',
-        'primary_button_text' => '#171716',
+        'primary_button_background' => '#D4B65C',
+        'primary_button_text' => '#1F1804',
         'secondary_button_background' => '#111111',
         'secondary_button_text' => '#FFFFFF',
     ];

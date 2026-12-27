@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\UserSessionService;
+use App\Support\ActivityLogPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -49,6 +50,22 @@ class SystemUserController extends Controller
         return redirect()
             ->route('security.index')
             ->with('success', 'Benutzer wurde erstellt.');
+    }
+
+    public function show(User $user): View
+    {
+        $activities = ActivityLog::query()
+            ->with('user')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get();
+
+        return view('pages.security.users.show', [
+            'user' => $user,
+            'activities' => app(ActivityLogPresenter::class)->present($activities),
+        ]);
     }
 
     public function edit(User $user): View

@@ -314,14 +314,14 @@ it('offers all customer groups in the group dropdown with its CSP safe runtime',
     $this->actingAs(applyAllUser())
         ->get(route('prices.index', ['product_id' => $product->id, 'customer_group_id' => $source->id]))
         ->assertOk()
-        ->assertSee('<option value="all"', false)
+        ->assertSee('Alle Gruppen</a>', false)
         ->assertDontSee('name="apply_to_all_groups"', false)
         ->assertDontSee('js/price-apply-all-runtime.js', false);
 
     $this->actingAs(applyAllUser())
         ->get(route('prices.index', ['product_id' => $product->id, 'customer_group_id' => 'all']))
         ->assertOk()
-        ->assertSee('<option value="all" selected', false)
+        ->assertSee('name="customer_group_id" value="all"', false)
         ->assertSee('Alle Kundengruppen')
         ->assertSee('name="apply_to_all_groups" value="1"', false)
         ->assertSee('data-apply-all-groups', false)

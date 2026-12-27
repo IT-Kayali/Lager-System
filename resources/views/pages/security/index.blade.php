@@ -1,175 +1,95 @@
-<x-layouts.premium title="Rechte & Sicherheit" subtitle="Benutzerverwaltung, Rollen und Aktivitätsprotokoll.">
-    @if (session('success'))
-        <div class="premium-alert">{{ session('success') }}</div>
-    @endif
+@php
+    use App\Models\User;
+    use App\Support\ActivityLogPresenter;
+    use App\Support\ListFilters;
 
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-0b92fcc8">
-            {{ session('error') }}
-        </div>
-    @endif
+    $userFilterActive = $userFilters['search'] !== '' || $userFilters['field'] !== 'all' || $userFilters['exact'] || $userFilters['role'] !== '' || $userFilters['status'] !== '';
+    $logFilterActive = collect($filters)->contains(fn ($value) => $value !== '');
+@endphp
 
-    <section class="premium-card" data-csp-style="s-5a64b1be">
-        <div class="premium-toolbar">
-            <div>
-                <h2 data-csp-style="s-0a51f0a6">Benutzer & Rollen</h2>
-                <p class="premium-muted" data-csp-style="s-3ca59c3a">
-                    Admin hat Vollzugriff. Manager, Lager und Verkauf sehen nur die für ihre Rolle freigegebenen Bereiche.
-                </p>
-            </div>
+<x-layouts.premium title="Rechte & Sicherheit">
+    <x-slot:actions>
+        <a class="btn pri" href="{{ route('security.users.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Benutzer</a>
+    </x-slot:actions>
 
-            <a href="{{ route('security.users.create') }}" class="premium-btn gold">
-                <i class="bi bi-person-plus"></i>
-                Benutzer erstellen
-            </a>
-        </div>
+    <x-list-tools
+        :action="route('security.index')"
+        placeholder="Name, Benutzername oder E-Mail"
+        :search="$userFilters['search']"
+        :fields="['all' => 'Alle Felder', 'name' => 'Name', 'username' => 'Benutzername', 'email' => 'E-Mail']"
+        :field="$userFilters['field']"
+        :exact="$userFilters['exact']"
+        :segment="$userFilters['status']"
+        :segments="[
+            ['value' => '', 'label' => 'Alle', 'count' => array_sum($statusCounts)],
+            ['value' => 'active', 'label' => 'Aktiv', 'count' => $statusCounts['active'], 'tone' => 'ok'],
+            ['value' => 'inactive', 'label' => 'Gesperrt', 'count' => $statusCounts['inactive'], 'tone' => 'mute'],
+        ]"
+        :active="$userFilterActive || $logFilterActive"
+    >
+        <x-filter-select name="role" all="Alle Rollen" :options="User::ROLE_LABELS" :value="$userFilters['role']" />
+    </x-list-tools>
 
-        <div class="premium-table-wrap">
-            <table class="premium-table">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Benutzername</th>
-                        <th>E-Mail</th>
-                        <th>Rolle</th>
-                        <th>Status</th>
-                        <th>Erstellt</th>
-                        <th>Aktionen</th>
-                    </tr>
-                </thead>
+    <div class="panel" data-live>
+        @if ($userList['rows']->isNotEmpty())
+            <table class="list">
+                <thead><tr><th>Benutzer</th><th>Rolle</th><th class="md">Erstellt</th><th class="md">Status</th><th><span class="vh">Aktionen</span></th></tr></thead>
                 <tbody>
-                    @foreach ($users as $user)
-                        <tr>
-                            <td><strong>{{ $user->name }}</strong></td>
-                            <td><strong>{{ $user->username ?? '–' }}</strong></td>
-                            <td>{{ $user->email ?: '–' }}</td>
-                            <td><span class="premium-badge ok">{{ $user->roleLabel() }}</span></td>
-                            <td>
-                                @if ($user->is_active)
-                                    <span class="premium-badge ok">Aktiv</span>
-                                @else
-                                    <span class="premium-badge critical">Inaktiv</span>
-                                @endif
-                            </td>
-                            <td>{{ $user->created_at?->format('d.m.Y') }}</td>
-                            <td>
-                                <div class="premium-actions">
-                                    <a class="premium-icon-btn" href="{{ route('security.users.edit', $user) }}" title="Bearbeiten">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-
+                    @foreach ($userList['rows'] as $user)
+                        <tr @class(['aus' => ! $user->is_active])>
+                            <td class="m"><a class="rl" href="{{ route('security.users.show', $user) }}" data-row-link="{{ $user->name }} öffnen"><b>{{ $user->name }}</b></a><small>{{ collect([$user->username, $user->email])->filter()->implode(', ') }}</small></td>
+                            <td>{{ $user->roleLabel() }}</td>
+                            <td class="md num">{{ $user->created_at?->format('d.m.Y') }}</td>
+                            <td class="md"><x-status :tone="$user->is_active ? 'ok' : 'mute'">{{ $user->is_active ? 'Aktiv' : 'Gesperrt' }}</x-status></td>
+                            <td class="act">
+                                <x-menu label="Aktionen für {{ $user->name }}">
+                                    <a href="{{ route('security.users.show', $user) }}"><i class="bi bi-eye" aria-hidden="true"></i>Ansehen</a>
+                                    <a href="{{ route('security.users.edit', $user) }}"><i class="bi bi-pencil" aria-hidden="true"></i>Bearbeiten</a>
                                     @if ($user->id !== auth()->id())
-                                        <form method="POST" action="{{ route('security.users.destroy', $user) }}" data-confirm="Benutzer wirklich löschen?">
+                                        <hr>
+                                        <form method="POST" action="{{ route('security.users.destroy', $user) }}" data-confirm="Benutzer „{{ $user->name }}“ wirklich löschen?|Das lässt sich nicht rückgängig machen.">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="premium-icon-btn premium-danger" type="submit" title="Löschen">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
+                                            <button class="bad" type="submit"><i class="bi bi-trash" aria-hidden="true"></i>Löschen</button>
                                         </form>
                                     @endif
-                                </div>
+                                </x-menu>
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
-        </div>
-    </section>
+        @else
+            <x-no-results active :action="route('security.index')" />
+        @endif
+    </div>
 
-    <section class="premium-card">
-        <div class="premium-toolbar">
-            <div>
-                <h2 data-csp-style="s-0a51f0a6">Aktivitätsprotokoll</h2>
-                <p class="premium-muted" data-csp-style="s-3ca59c3a">
-                    Benutzeraktionen, Preisänderungen, PDF-Erzeugungen, Angebote und Lagerereignisse.
-                </p>
-            </div>
-        </div>
-
-        <form method="GET" action="{{ route('security.index') }}" class="premium-search" data-csp-style="s-d9fcbe51">
-            <input
-                name="action"
-                value="{{ $filters['action'] }}"
-                class="premium-input"
-                data-csp-style="s-196e5ceb"
-                placeholder="Aktion suchen, z. B. offer"
-            >
-
-            <select name="entity" class="premium-select" data-csp-style="s-fd551037">
-                <option value="">Alle Entities</option>
-                @foreach ($entities as $entity)
-                    <option value="{{ $entity }}" @selected($filters['entity'] === $entity)>
-                        {{ $entity }}
-                    </option>
-                @endforeach
-            </select>
-
-            <select name="user_id" class="premium-select" data-csp-style="s-fd551037">
-                <option value="">Alle Benutzer</option>
-                @foreach ($users as $user)
-                    <option value="{{ $user->id }}" @selected((string) $filters['user_id'] === (string) $user->id)>
-                        {{ $user->name }}
-                    </option>
-                @endforeach
-            </select>
-
-            <button class="premium-btn" type="submit">
-                <i class="bi bi-search"></i>
-                Filtern
-            </button>
-
-            @if ($filters['action'] || $filters['entity'] || $filters['user_id'])
-                <a href="{{ route('security.index', ['reset' => 1]) }}" class="premium-btn">
-                    <i class="bi bi-x-lg"></i>
-                    Zurücksetzen
-                </a>
-            @endif
+    <x-section class="mt" title="Aktivitätsprotokoll" sub="Zeile antippen zeigt alle Details">
+        <form class="pad fgrid" method="GET" action="{{ route('security.index') }}" role="search" aria-label="Protokoll filtern" data-live-form>
+            <input class="in" type="search" name="action" value="{{ $filters['action'] }}" placeholder="Aktion suchen" aria-label="Aktion suchen" autocomplete="off" maxlength="255">
+            <x-filter-select name="entity" all="Alle Bereiche" :options="$entities->mapWithKeys(fn ($entity) => [$entity => ActivityLogPresenter::ENTITY_LABELS[$entity] ?? $entity])" :value="$filters['entity']" />
+            <x-filter-select name="user_id" all="Alle Benutzer" :options="$users->pluck('name', 'id')" :value="$filters['user_id']" />
+            <x-filter-select name="period" all="Alle Zeiten" :options="ListFilters::PERIODS" :value="$filters['period']" />
         </form>
-
-        <div class="premium-table-wrap">
-            <table class="premium-table">
-                <thead>
-                    <tr>
-                        <th>Zeit</th>
-                        <th>Benutzer</th>
-                        <th>Aktion</th>
-                        <th>Entity</th>
-                        <th>IP-Adresse</th>
-                        <th>Details</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($logs as $log)
-                        <tr>
-                            <td>{{ $log->created_at?->format('d.m.Y H:i:s') }}</td>
-                            <td>{{ $log->user?->name ?? 'System' }}</td>
-                            <td><span class="premium-code">{{ $log->action }}</span></td>
-                            <td>{{ $log->entity ?: '—' }} #{{ $log->entity_id ?: '—' }}</td>
-                            <td>{{ $log->ip_address ?: '—' }}</td>
-                            <td>
-                                @if ($log->properties)
-                                    <details>
-                                        <summary>anzeigen</summary>
-                                        <pre data-csp-style="s-fcccb10a">{{ json_encode($log->properties, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                    </details>
-                                @else
-                                    —
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6">
-                                <div class="premium-muted">Keine Logs gefunden.</div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        <div data-csp-style="s-e9f7b175">
+        <div class="lv" data-live>
+            @if ($logs->isNotEmpty())
+                <table>
+                    <thead><tr><th>Aktion</th><th class="md">Benutzer</th><th class="lg">IP-Adresse</th><th class="right">Zeit</th></tr></thead>
+                    <tbody>
+                        @foreach ($logRows as $index => $row)
+                            <tr data-pv="{{ json_encode($row['preview'], JSON_UNESCAPED_UNICODE) }}" tabindex="0">
+                                <td><b>{{ $row['action'] }}</b><small>{{ $row['subject'] }}</small></td>
+                                <td class="md">{{ $row['user'] }}</td>
+                                <td class="lg num">{{ $logs[$index]->ip_address ?: '—' }}</td>
+                                <td class="right num nowrap">{{ $row['time'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <x-no-results :active="$logFilterActive" :action="route('security.index')" title="Noch keine Einträge." />
+            @endif
             {{ $logs->links() }}
         </div>
-    </section>
+    </x-section>
 </x-layouts.premium>

@@ -8,6 +8,42 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 
 **Repository:** `IT-Kayali/Lager-System`
 
+## Versionen und Wiederherstellung
+
+| Version | Inhalt | Stand |
+| --- | --- | --- |
+| `v1.2.0` | Produktivstand vor dem neuen Design (`main` nach PR #202, Commit `ed3043c`) | Sicherungspunkt vom 27.12.2026 |
+| `v2.0.0` | Neues einheitliches Design für alle Rollen | Fachliche Abnahme und Installation auf dem Produktivserver ausstehend |
+
+**Was die Versionen sichern:** nur den Programmcode. Datenbank, `.env` und hochgeladene Dateien liegen nicht auf GitHub. Vor der Installation von `v2.0.0` wird deshalb zusätzlich ein geprüftes Datenbank-Backup auf dem Server erstellt.
+
+**Zurück von `v2.0.0` auf `v1.2.0`** (Wartungsmodus, sauberer Git-Stand):
+
+```bash
+cd /var/www/lager-system
+php artisan down
+php artisan migrate:rollback --force --path=database/migrations/2026_12_27_210000_add_theme_to_users_table.php --path=database/migrations/2026_12_27_200000_set_primary_buttons_to_logo_gold.php
+git switch --detach v1.2.0
+npm run build
+php artisan optimize:clear
+php artisan up
+```
+
+Die Migrationen werden vor dem Codewechsel zurückgenommen, weil ihre Dateien in `v1.2.0` fehlen. Beide betreffen nur die Darstellung (Spalte `users.theme`, Knopffarbe); Bestände, Preise, Angebote und Guthaben ändern sie nicht. Ein Zurückspielen der Datenbank ist für diesen Weg nicht nötig und würde neue produktive Daten überschreiben. Anschließend PHP-FPM neu laden und den Server wieder mit `main` abgleichen, sobald die Ursache behoben ist.
+
+### Neues Design (`v2.0.0`)
+
+- Eine gemeinsame Gestaltung für alle Seiten und Rollen: `public/css/erp.css`, `public/js/erp.js` und Blade-Bausteine unter `resources/views/components`. Die bisherigen einzelnen Seiten-Stylesheets entfallen.
+- Dunkles Design ist Standard; jeder Benutzer kann unter „Mein Konto“ auf hell umstellen (`users.theme`). Menü und Anmeldung bleiben immer dunkel.
+- Eigene Darstellung für Handy und Tablet mit unterer Menüleiste und fester Speicherleiste.
+- Die ganze Zeile öffnet in allen Listen die Vorschau; neue Vorschauseiten für Chargen und Benutzer.
+- Die Anmeldeseite zeigt nur Logo und Formular.
+- Die Statistik rechnet standardmäßig mit den vereinbarten Angebotspreisen. Die Auswertung mit heutigen Preisen ist über `price_basis=current` weiterhin möglich.
+- PDF-Vorlagen: „Logo entfernen“ wirkt jetzt, zuvor lag das Feld außerhalb des Formulars.
+- Eigene CSS- und JavaScript-Dateien tragen den Dateistand in der Adresse (`App\Support\AssetVersion`), damit Browser nach Updates keine alte Ansicht zeigen.
+- Rechte, Feldnamen, FIFO, Reservierungen und Preisberechnung bleiben unverändert. Keine neuen Pakete.
+- Bekannte Einschränkung (unverändert): „2.000“ ohne Komma wird in Mengen- und Mindestbestandsfeldern als 2 gelesen.
+
 ## Aktueller Projekt- und Produktionsstand – 26.12.2026
 
 **Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #202 (Statistik: Jahresübersicht Verkauf als Excel und PDF, 26.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
@@ -647,7 +683,7 @@ Die bestehende Dokumentstruktur wird möglichst unverändert gelassen; zusätzli
 
 **Statistik (Standardverhalten, jederzeit umschaltbar):**
 
-- Neues Filterfeld **Preisbasis** auf der Statistikseite: „Heutige Preise“ (Standard) oder „Vereinbarte Preise“.
+- Neues Filterfeld **Preisbasis** auf der Statistikseite: „Heutige Preise“ (Standard) oder „Vereinbarte Preise“. Ab `v2.0.0` entfällt das Feld, Standard sind die vereinbarten Preise; heutige Preise über `price_basis=current`.
 - Mit „Heutige Preise“ werden Umsatz, Ø Auftragswert, Angebots-/Reservierungswert, Umsatzentwicklung, Top-Produkte, Top-Kunden, Mitarbeiterumsatz und die letzten Verkäufe mit den aktuell gültigen Preisregeln (Kundengruppe des Kunden, Preisstaffel bzw. manueller Mengenpreis) neu bewertet. Die Bewertungslogik entspricht exakt `OfferController::resolvePrice()` (neuer Dienst `App\Services\CurrentPriceValuationService`, keine Dopplung der Preisregeln).
 - Positionen ohne heute gültigen Preis werden **nicht** mit 0 € in den Umsatz gerechnet; ein Hinweis nennt Anzahl und betroffene Angebotsnummern.
 - Der Kundenguthaben-Bereich der Statistik zeigt weiterhin die tatsächlichen Buchungen und ist von der Preisbasis nicht betroffen.
