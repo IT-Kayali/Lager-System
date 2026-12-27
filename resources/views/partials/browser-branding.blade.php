@@ -18,5 +18,5 @@
 @endif
 
 @if ($browserPageTitle === 'Login')
-    <link rel="stylesheet" href="{{ asset('css/browser-branding.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\AssetVersion::url(asset('css/browser-branding.css')) }}">
 @endif

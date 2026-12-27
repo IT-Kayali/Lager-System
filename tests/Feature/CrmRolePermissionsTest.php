@@ -37,9 +37,9 @@ it('allows CRM to list create and edit customers', function () {
         ->get(route('customers.index'))
         ->assertOk()
         ->assertSee('CRM Testkunde')
-        ->assertSee('Kunde hinzufügen')
-        ->assertDontSee('Kundenprofil anzeigen')
-        ->assertDontSee('Kunde wirklich löschen?');
+        ->assertSee(route('customers.create'), false)
+        ->assertDontSee(route('customers.show', $this->customer).'"', false)
+        ->assertDontSee('data-confirm=', false);
 
     $this->actingAs($this->crm)
         ->get(route('customers.create'))

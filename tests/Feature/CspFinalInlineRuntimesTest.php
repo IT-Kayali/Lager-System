@@ -9,6 +9,10 @@ test('premium layout and warehouse sidebar use external runtimes', function () {
         resource_path('views/partials/app-sidebar.blade.php')
     );
 
+    $bell = file_get_contents(
+        resource_path('views/partials/warehouse-bell.blade.php')
+    );
+
     $premiumRuntime = file_get_contents(
         public_path('js/premium-layout-runtime.js')
     );
@@ -20,6 +24,7 @@ test('premium layout and warehouse sidebar use external runtimes', function () {
     foreach ([
         'premium' => $premium,
         'sidebar' => $sidebar,
+        'bell' => $bell,
     ] as $name => $view) {
         preg_match_all(
             '/<script\b(?![^>]*\bsrc\s*=)[^>]*>/i',
@@ -51,6 +56,11 @@ test('premium layout and warehouse sidebar use external runtimes', function () {
         ->toContain(
             "asset('js/warehouse-notifications-runtime.js')"
         )
+        ->not->toContain(
+            "@json(route('warehouse.notifications.index'))"
+        );
+
+    expect($bell)
         ->toContain(
             'data-notifications-endpoint='
         )

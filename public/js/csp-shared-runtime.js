@@ -90,6 +90,15 @@
         }).observe(document.body, { childList: true, subtree: true });
     }
 
+    /** Rückfrage im Design der Anwendung; ohne erp.js fragt der Browser selbst. */
+    function askUser(message) {
+        const text = message || 'Aktion wirklich ausführen?';
+
+        return typeof window.erpConfirm === 'function'
+            ? window.erpConfirm(text)
+            : Promise.resolve(window.confirm(text.split('|').filter(Boolean).slice(0, 2).join('\n\n')));
+    }
+
     function initCspEventHandlers() {
         document.addEventListener('click', (event) => {
             const openTrigger = event.target.closest?.('[data-dialog-open]');
@@ -124,12 +133,20 @@
                 return;
             }
 
-            const message = confirmTrigger.dataset.confirm || 'Aktion wirklich ausführen?';
-
-            if (!window.confirm(message)) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
+            if (confirmTrigger.dataset.confirmed === '1') {
+                delete confirmTrigger.dataset.confirmed;
+                return;
             }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            askUser(confirmTrigger.dataset.confirm).then((confirmed) => {
+                if (confirmed) {
+                    confirmTrigger.dataset.confirmed = '1';
+                    confirmTrigger.click();
+                }
+            });
         });
 
         document.addEventListener('submit', (event) => {
@@ -139,12 +156,21 @@
                 return;
             }
 
-            const message = form.dataset.confirm || 'Aktion wirklich ausführen?';
-
-            if (!window.confirm(message)) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
+            if (form.dataset.confirmed === '1') {
+                delete form.dataset.confirmed;
+                return;
             }
+
+            const submitter = event.submitter || undefined;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            askUser(form.dataset.confirm).then((confirmed) => {
+                if (confirmed) {
+                    form.dataset.confirmed = '1';
+                    form.requestSubmit(submitter);
+                }
+            });
         });
 
         document.addEventListener('change', (event) => {

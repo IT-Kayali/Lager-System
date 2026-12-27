@@ -137,6 +137,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/security', [SecurityController::class, 'index'])->middleware('role:' . User::ROLE_ADMIN)->name('security.index');
     Route::get('/security/users/create', [SystemUserController::class, 'create'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.create');
     Route::post('/security/users', [SystemUserController::class, 'store'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.store');
+    Route::get('/security/users/{user}', [SystemUserController::class, 'show'])->whereNumber('user')->middleware('role:' . User::ROLE_ADMIN)->name('security.users.show');
     Route::get('/security/users/{user}/edit', [SystemUserController::class, 'edit'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.edit');
     Route::put('/security/users/{user}', [SystemUserController::class, 'update'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.update');
     Route::delete('/security/users/{user}', [SystemUserController::class, 'destroy'])->middleware('role:' . User::ROLE_ADMIN)->name('security.users.destroy');

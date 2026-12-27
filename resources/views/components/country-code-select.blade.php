@@ -27,7 +27,7 @@
 <select
     id="{{ $id }}"
     name="{{ $name }}"
-    class="premium-select phone-country-select"
+    class="in phone-country-select"
     data-search="true"
     data-placeholder="Land / Vorwahl suchen"
     required

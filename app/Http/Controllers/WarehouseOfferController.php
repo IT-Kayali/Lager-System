@@ -6,6 +6,7 @@ use App\Models\Offer;
 use App\Services\OfferFulfillmentService;
 use App\Services\ReservationReleaseService;
 use App\Services\WarehouseNotificationService;
+use App\Support\ListFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +29,8 @@ class WarehouseOfferController extends Controller
         $status = trim((string) $request->query('status'));
         $searchField = (string) $request->query('search_field', 'all');
         $exact = $request->boolean('exact');
+        $period = ListFilters::periodKey($request->query('period'));
+        $shipping = in_array($request->query('shipping'), ['Abholung', 'Lieferung'], true) ? $request->query('shipping') : '';
 
         $allowedSearchFields = ['all', 'number', 'customer', 'customer_number', 'product'];
         if (! in_array($searchField, $allowedSearchFields, true)) {
@@ -38,8 +41,7 @@ class WarehouseOfferController extends Controller
             $status = '';
         }
 
-        $offers = Offer::query()
-            ->with(['customer.group', 'items'])
+        $matching = Offer::query()
             ->whereIn('status', self::VISIBLE_STATUSES)
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
@@ -62,6 +64,13 @@ class WarehouseOfferController extends Controller
                     };
                 });
             })
+            ->when($shipping !== '', fn ($query) => $query->where('shipping_method', $shipping))
+            ->when($period !== '', fn ($query) => ListFilters::period($query, $period));
+
+        $statusCounts = ListFilters::counts($matching);
+
+        $offers = (clone $matching)
+            ->with(['customer.group'])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->latestStatusChange()
             ->paginate(15)
@@ -74,6 +83,9 @@ class WarehouseOfferController extends Controller
             'exact' => $exact,
             'selectedStatus' => $status,
             'statuses' => $this->statusLabels(),
+            'statusCounts' => $statusCounts,
+            'period' => $period,
+            'shipping' => $shipping,
         ]);
     }
 

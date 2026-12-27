@@ -1,145 +1,57 @@
-<x-layouts.premium title="Angebote & Rechnungen" subtitle="Lageransicht für Bestellungen ab dem Status In Bearbeitung.">
-    @if (session('success'))
-        <div class="premium-alert">{{ session('success') }}</div>
-    @endif
+@php
+    use App\Support\Ui;
 
-    @if (session('error'))
-        <div class="premium-alert" data-csp-style="s-0b92fcc8">
-            {{ session('error') }}
-        </div>
-    @endif
+    $filterActive = $search !== '' || $selectedStatus !== '' || $searchField !== 'all' || $exact || $period !== '' || $shipping !== '';
+    $segments = [['value' => '', 'label' => 'Alle', 'count' => $statusCounts->sum()]];
+    foreach (array_keys($statuses) as $statusKey) {
+        $segments[] = ['value' => $statusKey, 'label' => Ui::offerLabel($statusKey), 'count' => $statusCounts[$statusKey] ?? 0, 'tone' => Ui::offerTone($statusKey)];
+    }
+@endphp
 
-    <div class="premium-alert" data-csp-style="s-d9fcbe51">
-        <strong>Lager-Arbeitsansicht:</strong>
-        Hier werden nur Bestellungen ab „In Bearbeitung“ angezeigt. Du kannst die Bestellung ansehen, den Status im Lagerprozess weiterführen und den Lieferschein öffnen.
-    </div>
+<x-layouts.premium title="Angebote & Rechnungen">
+    <x-list-tools
+        :action="route('warehouse.offers.index')"
+        placeholder="Nummer, Kunde oder Produkt"
+        :search="$search"
+        :fields="['all' => 'Alle Felder', 'number' => 'Angebotsnummer', 'customer' => 'Kunde', 'customer_number' => 'Kundennummer', 'product' => 'Produkt']"
+        :field="$searchField"
+        :exact="$exact"
+        :segment="$selectedStatus"
+        :segments="$segments"
+        :active="$filterActive"
+    >
+        <x-filter-select name="period" all="Alle Zeiten" :options="\App\Support\ListFilters::PERIODS" :value="$period" />
+        <x-filter-select name="shipping" all="Alle Versandarten" :options="['Abholung' => 'Abholung', 'Lieferung' => 'Lieferung']" :value="$shipping" />
+    </x-list-tools>
 
-    @php
-        $hasWarehouseOfferFilters = ! empty($search)
-            || ($searchField ?? 'all') !== 'all'
-            || ($exact ?? false)
-            || ! empty($selectedStatus);
-    @endphp
-
-    <section class="erp-list-toolbar">
-        <div class="erp-list-filter-card">
-            <form method="GET" action="{{ route('warehouse.offers.index') }}" class="erp-list-filter-form">
-                <div class="erp-list-search">
-                    <i class="bi bi-search"></i>
-                    <input name="search" value="{{ $search ?? '' }}" class="premium-input" placeholder="Angebot, Kunde oder Produkt suchen...">
-                </div>
-
-                <select name="search_field" class="premium-select erp-list-select" aria-label="Suchfeld auswählen">
-                    <option value="all" @selected(($searchField ?? 'all') === 'all')>Alle</option>
-                    <option value="number" @selected(($searchField ?? 'all') === 'number')>Angebotsnummer</option>
-                    <option value="customer" @selected(($searchField ?? 'all') === 'customer')>Kunde</option>
-                    <option value="customer_number" @selected(($searchField ?? 'all') === 'customer_number')>Kundennummer</option>
-                    <option value="product" @selected(($searchField ?? 'all') === 'product')>Produkt</option>
-                </select>
-
-                <select name="status" class="premium-select erp-list-select" aria-label="Lagerstatus filtern">
-                    <option value="">Alle Lagerstatus</option>
-                    @foreach ($statuses as $value => $label)
-                        <option value="{{ $value }}" @selected(($selectedStatus ?? '') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-
-                <label class="erp-list-exact">
-                    <input type="checkbox" name="exact" value="1" @checked($exact ?? false)>
-                    <span>Exakter Wert</span>
-                </label>
-
-                <button class="premium-btn" type="submit"><i class="bi bi-search"></i> Suchen</button>
-
-                @if ($hasWarehouseOfferFilters)
-                    <a href="{{ route('warehouse.offers.index', ['reset' => 1]) }}" class="premium-btn"><i class="bi bi-x-lg"></i> Zurücksetzen</a>
-                @endif
-            </form>
-        </div>
-    </section>
-
-    <section class="erp-list-card">
-        <div class="premium-table-wrap erp-list-table-shell">
-            <table class="premium-table warehouse-offers-table">
-                <thead>
-                    <tr>
-                        <th>Angebot</th>
-                        <th>Kunde</th>
-                        <th>Status</th>
-                        <th>Positionen</th>
-                        <th>Versandart</th>
-                        <th>Aktionen</th>
-                    </tr>
-                </thead>
+    <div class="panel" data-live>
+        @if ($offers->isNotEmpty())
+            <table class="list">
+                <thead><tr><th>Angebot</th><th class="md">Datum</th><th>Status</th><th class="lg">Versand</th><th class="dc">Dokumente</th><th><span class="vh">Aktionen</span></th></tr></thead>
                 <tbody>
-                    @forelse ($offers as $offer)
-                        @php
-                            $statusClass = match ($offer->status) {
-                                \App\Models\Offer::STATUS_IN_PROGRESS => 'progress',
-                                \App\Models\Offer::STATUS_READY => 'ready',
-                                \App\Models\Offer::STATUS_COMPLETED => 'completed',
-                                default => 'neutral',
-                            };
-
-                            $unifiedStatusClass = match ($offer->status) {
-                                \App\Models\Offer::STATUS_IN_PROGRESS => 'status-unified-progress',
-                                \App\Models\Offer::STATUS_READY => 'status-unified-ready',
-                                \App\Models\Offer::STATUS_COMPLETED => 'status-unified-completed',
-                                default => '',
-                            };
-                        @endphp
+                    @foreach ($offers as $offer)
+                        @php($showUrl = route('warehouse.offers.show', $offer))
                         <tr>
-                            <td>
-                                <a href="{{ route('warehouse.offers.show', $offer) }}" class="warehouse-offer-link">
-                                    <i class="bi bi-receipt-cutoff"></i>
-                                    {{ $offer->offer_number }}
-                                </a>
-                                <div class="premium-muted">{{ $offer->created_at?->format('d.m.Y H:i') }}</div>
-                            </td>
-
-                            <td>
-                                <strong>{{ $offer->customer?->company_name ?: '—' }}</strong>
-                                <div class="premium-muted">
-                                    {{ $offer->customer?->customer_number ?: '—' }}
-                                    @if ($offer->customer?->delivery_city || $offer->customer?->billing_city)
-                                        · {{ $offer->customer?->delivery_city ?: $offer->customer?->billing_city }}
-                                    @endif
-                                </div>
-                            </td>
-
-                            <td><span class="warehouse-status-badge {{ $statusClass }} {{ $unifiedStatusClass }}">{{ $offer->statusLabel() }}</span></td>
-                            <td><span class="premium-code">{{ $offer->items->count() }}</span></td>
-                            <td>
-                                <strong>{{ $offer->shipping_method ?: '—' }}</strong>
-                                @if ($offer->shipping_method === 'Lieferung' && $offer->carton_count)
-                                    <div class="premium-muted">{{ $offer->carton_count }} Kartons</div>
-                                @endif
-                            </td>
-                            <td>
-                                <div class="premium-actions">
-                                    <a class="premium-icon-btn" href="{{ route('warehouse.offers.show', $offer) }}" title="Bestellung ansehen"><i class="bi bi-eye"></i></a>
-                                    <a class="premium-icon-btn" href="{{ route('warehouse.offers.delivery-note', $offer) }}" target="_blank" title="Lieferschein öffnen"><i class="bi bi-truck"></i></a>
-                                    <a class="premium-icon-btn" href="{{ route('warehouse.offers.customer-delivery-note', $offer) }}" target="_blank" title="Kundenlieferschein öffnen (ohne interne Angaben)"><i class="bi bi-file-earmark-person"></i></a>
-                                </div>
+                            <td class="m"><a class="rl" href="{{ $showUrl }}" data-row-link="Bestellung {{ $offer->offer_number }} öffnen"><b>{{ $offer->customer?->company_name ?: '—' }}</b></a><small class="num">{{ $offer->offer_number }}@if ($offer->customer?->customer_number), {{ $offer->customer->customer_number }}@endif</small></td>
+                            <td class="md num" title="{{ $offer->created_at?->format('d.m.Y H:i') }}">{{ $offer->created_at?->format('d.m.Y') }}</td>
+                            <td><x-offer-status :status="$offer->status" /></td>
+                            <td class="lg">{{ $offer->shipping_method ?: '—' }}@if ($offer->shipping_method === 'Lieferung' && $offer->carton_count)<small>{{ $offer->carton_count }} {{ $offer->carton_count === 1 ? 'Karton' : 'Kartons' }}</small>@endif</td>
+                            <td class="dc"><span>@foreach (\App\Support\OfferDocuments::for($offer) as $document)<a class="btn ic plain" href="{{ $document['url'] }}" target="_blank" rel="noopener" title="{{ $document['label'] }} PDF" aria-label="{{ $document['label'] }} PDF zu {{ $offer->offer_number }}"><i class="bi bi-{{ $document['icon'] }}" aria-hidden="true"></i></a>@endforeach</span></td>
+                            <td class="act">
+                                <x-menu label="Aktionen für {{ $offer->offer_number }}">
+                                    <a href="{{ $showUrl }}"><i class="bi bi-eye" aria-hidden="true"></i>Ansehen</a>
+                                    @foreach (\App\Support\OfferDocuments::for($offer) as $document)
+                                        <a class="nurh" href="{{ $document['url'] }}" target="_blank" rel="noopener"><i class="bi bi-{{ $document['icon'] }}" aria-hidden="true"></i>{{ $document['label'] }} PDF</a>
+                                    @endforeach
+                                </x-menu>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6">
-                                <div class="erp-list-empty">
-                                    <i class="bi bi-box-seam"></i>
-                                    <strong>Keine Lagerangebote gefunden.</strong>
-                                    <span>Passe die Filter an oder warte auf eine Übergabe aus dem Verkauf.</span>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
-        </div>
-
-        <div class="erp-list-pagination">{{ $offers->links() }}</div>
-    </section>
-
-
+        @else
+            <x-no-results :active="$filterActive" :action="route('warehouse.offers.index')" title="Noch keine Bestellungen für das Lager."><br>Sie erscheinen hier, sobald der Verkauf sie übergibt.</x-no-results>
+        @endif
+        {{ $offers->links() }}
+    </div>
 </x-layouts.premium>

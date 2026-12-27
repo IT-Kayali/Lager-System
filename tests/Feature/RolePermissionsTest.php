@@ -140,13 +140,17 @@ it('warehouse offer view contains only operational information and delivery note
     $this->actingAs($this->warehouse)
         ->get(route('warehouse.offers.show', $offer))
         ->assertOk()
-        ->assertSee('Lieferschein PDF')
-        ->assertSee('Lagerstatus')
-        ->assertSee('Positionen vorbereiten')
+        ->assertSeeText('Lieferschein')
+        ->assertSee(route('warehouse.offers.delivery-note', $offer), false)
+        ->assertSee('Als abholbereit melden')
+        ->assertSee('Positionen')
         ->assertDontSee('Angebot PDF')
+        ->assertDontSee('/pdf/offer', false)
+        ->assertDontSee('/pdf/invoice', false)
         ->assertDontSee('Rechnung PDF')
         ->assertDontSee('Einzelpreis')
-        ->assertDontSee('Gesamt:');
+        ->assertDontSee('Gesamtbetrag')
+        ->assertDontSee('Warensumme');
 });
 
 it('allows warehouse only forward status transitions', function () {

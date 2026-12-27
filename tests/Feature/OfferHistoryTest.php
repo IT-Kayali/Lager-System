@@ -90,7 +90,7 @@ it('protokolliert beim Bearbeiten geänderte Felder und Positionen und setzt das
         ->assertOk()
         ->assertSee('Verlauf')
         ->assertSee('Angebot bearbeitet')
-        ->assertSee('03.12.2026 · 14:25 Uhr')
+        ->assertSee('03.12.2026, 14:25 Uhr')
         ->assertSee('Vera Verkauf')
         ->assertSee('MwSt.: ohne → 19 %')
         ->assertSee('Menge Verlauf Duft A: 10 → 25')
@@ -112,12 +112,12 @@ it('zeigt Übergabe an das Lager und Rückgabe an den Verkauf mit Benutzer und R
     $html = $this->actingAs($this->sales)->get(route('offers.show', $offer))->assertOk()->getContent();
     expect($html)
         ->toContain('Vom Verkauf an das Lager übergeben')
-        ->toContain('02.12.2026 · 10:15 Uhr')
+        ->toContain('02.12.2026, 10:15 Uhr')
         ->toContain('Vom Lager an den Verkauf zurückgegeben')
-        ->toContain('02.12.2026 · 16:40 Uhr')
+        ->toContain('02.12.2026, 16:40 Uhr')
         ->toContain('Status: In Bearbeitung → Angebot')
         ->toContain('Lars Lager')
-        ->toContain('<span class="offer-history-role">Lager</span>');
+        ->toContain('Lars Lager (Lager)');
 
     // Neueste Einträge zuerst.
     expect(strpos($html, 'Vom Lager an den Verkauf zurückgegeben'))->toBeLessThan(strpos($html, 'Vom Verkauf an das Lager übergeben'));

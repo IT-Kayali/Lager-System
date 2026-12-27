@@ -6,7 +6,9 @@ use App\Models\ActivityLog;
 use App\Models\ApplicationSetting;
 use App\Models\Product;
 use App\Models\ProductBatch;
+use App\Models\ProductCategory;
 use App\Models\StockMovement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -25,13 +27,17 @@ class BatchController extends Controller
         $direction = strtolower(trim((string) $request->query('direction', 'asc')));
         $direction = in_array($direction, ['asc', 'desc'], true) ? $direction : 'asc';
 
+        $category = filter_var($request->query('category'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
+        $state = (string) $request->query('status');
+        $state = in_array($state, ['soon', 'expired', 'empty'], true) ? $state : '';
+
         $allowedSearchFields = ['all', 'batch', 'product', 'code', 'manufacturer'];
         if (! in_array($searchField, $allowedSearchFields, true)) {
             $searchField = 'all';
         }
 
-        $batches = ProductBatch::query()
-            ->with('product')
+        $matching = ProductBatch::query()
+            ->when($category, fn ($query) => $query->whereHas('product.categories', fn ($categoryQuery) => $categoryQuery->where('product_categories.id', $category)))
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
@@ -69,7 +75,15 @@ class BatchController extends Controller
                             break;
                     }
                 });
-            })
+            });
+
+        $stateCounts = ['' => (clone $matching)->count()];
+        foreach (['soon', 'expired', 'empty'] as $key) {
+            $stateCounts[$key] = $this->whereState(clone $matching, $key)->count();
+        }
+
+        $batches = $this->whereState(clone $matching, $state)
+            ->with('product')
             ->when(
                 $sort === 'product',
                 fn ($query) => $this->orderBatchesByProductName($query, $direction),
@@ -80,7 +94,39 @@ class BatchController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('pages.batches.index', compact('batches', 'search', 'searchField', 'exact'));
+        return view('pages.batches.index', compact('batches', 'search', 'searchField', 'exact', 'category', 'state', 'stateCounts') + [
+            'categories' => ProductCategory::query()->orderByRaw('LOWER(name) ASC')->orderBy('id')->pluck('name', 'id'),
+        ]);
+    }
+
+    /** Ablauf und Menge der Charge; dieselben Grenzen wie die Farben in der Liste. */
+    private function whereState(Builder $query, string $state): Builder
+    {
+        return match ($state) {
+            'soon' => $query->where('product_batches.quantity', '>', 0)
+                ->whereDate('product_batches.expires_at', '>', now()->toDateString())
+                ->whereDate('product_batches.expires_at', '<=', now()->addDays(ProductBatch::EXPIRES_SOON_DAYS)->toDateString()),
+            'expired' => $query->where('product_batches.quantity', '>', 0)
+                ->whereDate('product_batches.expires_at', '<=', now()->toDateString()),
+            'empty' => $query->where('product_batches.quantity', '<=', 0),
+            default => $query,
+        };
+    }
+
+    /** Vorschau einer Charge mit allen Chargen desselben Produkts, älteste zuerst. */
+    public function show(ProductBatch $batch): View
+    {
+        $batch->load(['product.categories', 'product.supplierRecord']);
+
+        return view('pages.batches.show', [
+            'batch' => $batch,
+            'productBatches' => ProductBatch::query()
+                ->withoutGlobalScope('table_sort')
+                ->where('product_id', $batch->product_id)
+                ->orderBy('received_at')
+                ->orderBy('id')
+                ->get(),
+        ]);
     }
 
     public function create(Request $request): View

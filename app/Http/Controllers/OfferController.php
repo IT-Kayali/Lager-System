@@ -13,6 +13,7 @@ use App\Models\StockMovement;
 use App\Services\InventoryAvailability;
 use App\Services\OfferFulfillmentService;
 use App\Services\ReservationReleaseService;
+use App\Support\ListFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,9 @@ use Illuminate\View\View;
 
 class OfferController extends Controller
 {
+    /** Sammelfilter der Liste: Angebot, In Bearbeitung und Abholbereit. */
+    public const FILTER_RESERVED = 'reserved';
+
     public function index(Request $request): View
     {
         app(\App\Services\ReservationReleaseService::class)->releaseExpired();
@@ -31,14 +35,19 @@ class OfferController extends Controller
         $status = trim((string) $request->query('status'));
         $searchField = (string) $request->query('search_field', 'all');
         $exact = $request->boolean('exact');
+        $period = ListFilters::periodKey($request->query('period'));
+        $shipping = in_array($request->query('shipping'), ['Abholung', 'Lieferung'], true) ? $request->query('shipping') : '';
+
+        if ($status !== self::FILTER_RESERVED && ! array_key_exists($status, Offer::STATUS_LABELS)) {
+            $status = '';
+        }
 
         $allowedSearchFields = ['all', 'number', 'customer', 'customer_number', 'product'];
         if (! in_array($searchField, $allowedSearchFields, true)) {
             $searchField = 'all';
         }
 
-        $offers = Offer::query()
-            ->with(['customer.group', 'items'])
+        $matching = Offer::query()
             ->when($search !== '', function ($query) use ($search, $searchField, $exact) {
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
@@ -74,7 +83,16 @@ class OfferController extends Controller
                     }
                 });
             })
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($shipping !== '', fn ($query) => $query->where('shipping_method', $shipping))
+            ->when($period !== '', fn ($query) => ListFilters::period($query, $period));
+
+        $statusCounts = ListFilters::counts($matching);
+
+        $offers = (clone $matching)
+            ->with(['customer.group'])
+            // „Reserviert“ fasst alle Angebote zusammen, deren Ware noch reserviert ist.
+            ->when($status === self::FILTER_RESERVED, fn ($query) => $query->whereIn('status', Offer::RESERVING_STATUSES))
+            ->when($status !== '' && $status !== self::FILTER_RESERVED, fn ($query) => $query->where('status', $status))
             ->latestStatusChange()
             ->paginate(15)
             ->withQueryString();
@@ -86,6 +104,9 @@ class OfferController extends Controller
             'exact' => $exact,
             'selectedStatus' => $status,
             'statuses' => $this->statuses(),
+            'statusCounts' => $statusCounts,
+            'period' => $period,
+            'shipping' => $shipping,
         ]);
     }
 

@@ -50,7 +50,7 @@ it('shows a simplified branch withdrawal table with the creator and delivery not
     $this->actingAs($this->manager)
         ->get(route('branch-withdrawals.index'))
         ->assertOk()
-        ->assertSee('class="premium-table branch-table"', false)
+        ->assertSee('class="list"', false)
         ->assertSee(route('branch-withdrawals.delivery-note', $withdrawal), false)
         ->assertSee($this->manager->name)
         ->assertDontSee('Produkte und Mengen')

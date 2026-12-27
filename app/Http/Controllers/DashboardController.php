@@ -80,10 +80,11 @@ class DashboardController extends Controller
                 ->select([
                     'products.id',
                     'products.name',
+                    'products.unit',
                     'products.created_at',
                     DB::raw('COALESCE(SUM(CASE WHEN offers.id IS NOT NULL THEN offer_items.quantity ELSE 0 END), 0) as sold_quantity'),
                 ])
-                ->groupBy('products.id', 'products.name', 'products.created_at')
+                ->groupBy('products.id', 'products.name', 'products.unit', 'products.created_at')
                 ->get();
         }
 

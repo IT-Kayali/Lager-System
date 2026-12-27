@@ -13,6 +13,14 @@ class CustomerWalletTransaction extends Model
     public const TYPE_MANUAL_CREDIT = 'manual_credit';
     public const TYPE_MANUAL_DEBIT = 'manual_debit';
 
+    public const LABELS = [
+        self::TYPE_OFFER_DEBIT => 'Angebot abgezogen',
+        self::TYPE_OFFER_PAYMENT_CREDIT => 'Zahlung gutgeschrieben',
+        self::TYPE_OFFER_CANCEL_ADJUSTMENT => 'Storno-Korrektur',
+        self::TYPE_MANUAL_CREDIT => 'Manuelle Gutschrift',
+        self::TYPE_MANUAL_DEBIT => 'Manueller Abzug',
+    ];
+
     protected $fillable = [
         'customer_id',
         'offer_id',

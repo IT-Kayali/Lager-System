@@ -137,7 +137,8 @@ class RememberListFilters
 
         $destination = $request->headers->get('Sec-Fetch-Dest');
 
-        return $destination === null || $destination === 'document';
+        // Suche ohne Neuladen (erp.js) zählt wie ein Seitenaufruf der Liste.
+        return $destination === null || $destination === 'document' || $request->headers->get('X-Erp-Liste') === '1';
     }
 
     private function withoutEmptyValues(array $query): array

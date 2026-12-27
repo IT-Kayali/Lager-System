@@ -20,6 +20,9 @@ test('sortable table enhancer uses external CSP safe assets', function () {
         ->not->toContain('document.createElement(\'style\')');
 
     expect($styles)
-        ->toContain('.table-sort-link')
-        ->toContain('.table-sort-arrow');
+        ->toContain('.so');
+
+    expect(file_get_contents(public_path('css/erp.css')))
+        ->toContain('[aria-sort] .so')
+        ->toContain('[aria-sort=ascending] .so');
 });

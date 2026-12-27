@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountThemeController;
 use App\Http\Controllers\BranchWithdrawalController;
 use App\Http\Controllers\BranchWithdrawalPdfController;
 use App\Http\Controllers\OfferInternalNoteController;
@@ -12,6 +13,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
+    // Darstellung hell/dunkel des eigenen Kontos, für alle Rollen.
+    Route::put('konto/darstellung', [AccountThemeController::class, 'update'])->name('account.theme.update');
+    Route::get('farben.css', [SettingsController::class, 'colorStyles'])->name('erp.colors.css');
+
     Route::put('settings/price-tiers', [PriceTierDefinitionController::class, 'updateAll'])
         ->name('price-tiers.update')
         ->middleware('role:'.User::ROLE_ADMIN);

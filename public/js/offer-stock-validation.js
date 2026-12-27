@@ -49,7 +49,9 @@
         let timer;
         let pending;
         let sequence = 0;
+        let hadError = false;
 
+        const shortUnits = { Gramm: 'g', Liter: 'L', 'Stück': 'Stk.' };
         const fmt = new Intl.NumberFormat('de-DE', {
             maximumFractionDigits: 3
         });
@@ -93,7 +95,7 @@
                         const other = (sums.get(id) || 0) - (quantity || 0);
                         const allowed = Math.max(0, limit - other);
 
-                        message = `Maximal verkaufbar: ${fmt.format(allowed / 1000)} ${info.unit}`;
+                        message = `Maximal verkaufbar: ${fmt.format(allowed / 1000)} ${shortUnits[info.unit] || info.unit}`;
 
                         if (input.value.trim() &&
                             (quantity === null || quantity <= 0)) {
@@ -115,28 +117,20 @@
                     input.removeAttribute('aria-invalid');
                 }
 
-                const field = input.closest('.premium-form-field');
-
-                let hint = field?.querySelector('.offer-stock-message');
-
-                if (!message) {
-                    hint?.remove();
-                    continue;
-                }
-
-                if (!hint && field) {
-                    hint = document.createElement('div');
-                    hint.className = 'offer-stock-message';
-                    hint.setAttribute('aria-live', 'polite');
-                    field.appendChild(hint);
-                }
+                const hint = input.closest('.offer-item-row')?.querySelector('.offer-stock-message');
 
                 if (hint) {
-                    hint.classList.toggle('is-error', error);
+                    hint.classList.toggle('bad', error);
                     if (hint.textContent !== message) {
                         hint.textContent = message;
                     }
                 }
+            }
+
+            // Eingeklappte Zeilen und Summenleiste kennen damit den Bestandsfehler.
+            if (Boolean(firstInvalid) !== hadError) {
+                hadError = Boolean(firstInvalid);
+                wrapper.dispatchEvent(new Event('offer:stock'));
             }
 
             return firstInvalid;

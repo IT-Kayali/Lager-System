@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Offer;
+use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
@@ -67,9 +68,70 @@ final class ActivityLogPresenter
         'DocumentTemplate' => 'Dokumentvorlage',
     ];
 
+    /** Lesbare Namen der gespeicherten Angaben für die Detailansicht im Protokoll. */
+    private const PROPERTY_LABELS = [
+        'offer_number' => 'Angebotsnummer', 'customer' => 'Kunde', 'customer_number' => 'Kundennummer', 'customer_group' => 'Kundengruppe',
+        'product_name' => 'Produkt', 'product' => 'Produkt', 'product_code' => 'Code-Nummer', 'batch_number' => 'Charge', 'quantity' => 'Menge',
+        'supplier_number' => 'Lieferantennummer', 'company_name' => 'Firma', 'username' => 'Benutzername', 'email' => 'E-Mail', 'role' => 'Rolle',
+        'total' => 'Gesamt', 'old_total' => 'Gesamt vorher', 'new_total' => 'Gesamt nachher', 'old_price' => 'Preis vorher', 'new_price' => 'Preis nachher',
+        'old_status' => 'Status vorher', 'new_status' => 'Status nachher', 'old_role' => 'Rolle vorher', 'new_role' => 'Rolle nachher',
+        'old_active' => 'Aktiv vorher', 'new_active' => 'Aktiv nachher', 'sessions_revoked' => 'Abgemeldete Sitzungen', 'balance_old' => 'Guthaben vorher',
+        'balance_new' => 'Guthaben nachher', 'changed_items' => 'Geänderte Positionen', 'tier' => 'Preisstufe', 'rules_count' => 'Anzahl Regeln',
+        'template' => 'Vorlage', 'format' => 'Dateiformat', 'filename' => 'Datei', 'size' => 'Größe', 'type' => 'Art', 'mode' => 'Modus', 'source' => 'Quelle',
+        'from' => 'Von', 'to' => 'Bis', 'year' => 'Jahr', 'orders' => 'Bestellungen', 'customers' => 'Kunden', 'created' => 'Neu', 'updated' => 'Aktualisiert',
+        'deleted' => 'Gelöscht', 'interval' => 'Intervall', 'retention' => 'Aufbewahrung', 'enabled' => 'Aktiv', 'sum' => 'Summe', 'sections' => 'Bereiche',
+        'statuses' => 'Status', 'copied_from_group' => 'Übernommen von Gruppe', 'show_logo' => 'Logo anzeigen', 'manual_rebalanced' => 'Manuell angeglichen',
+        'product_id' => 'Produkt-ID', 'offer_item_id' => 'Positions-ID', 'note_id' => 'Notiz-ID',
+    ];
+
+    /**
+     * Aktionsschlüssel, deren deutscher Text zum Suchwort passt.
+     *
+     * @return list<string>
+     */
+    public static function actionsMatching(string $search): array
+    {
+        $needle = mb_strtolower($search);
+
+        return array_keys(array_filter(self::LABELS, fn (string $label) => str_contains(mb_strtolower($label), $needle)));
+    }
+
+    /** Alle Angaben eines Eintrags für das Fenster „Protokolleintrag“ (data-pv in erp.js). */
+    public function preview(ActivityLog $activity, string $subject): array
+    {
+        $rows = [
+            ['Aktion', $this->action($activity)],
+            ['Betrifft', $subject],
+            ['Bereich', $activity->entity ? (self::ENTITY_LABELS[$activity->entity] ?? $activity->entity) : 'System'],
+            ['Benutzer', $activity->user?->name ?? 'System'],
+            ['Zeit', (string) $activity->created_at?->format('d.m.Y, H:i:s')],
+            ['IP-Adresse', $activity->ip_address ?: '—'],
+        ];
+
+        foreach ((array) ($activity->properties ?? []) as $key => $value) {
+            $rows[] = [self::PROPERTY_LABELS[$key] ?? (string) $key, $this->propertyValue((string) $key, $value)];
+        }
+
+        return ['t' => 'Protokolleintrag', 'r' => $rows];
+    }
+
+    private function propertyValue(string $key, mixed $value): string
+    {
+        return match (true) {
+            $value === null || $value === '' || $value === [] => '—',
+            is_bool($value) => $value ? 'Ja' : 'Nein',
+            is_array($value) => (string) json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            in_array($key, ['old_active', 'new_active'], true) => $value ? 'Ja' : 'Nein',
+            in_array($key, ['old_status', 'new_status'], true) => $this->status((string) $value),
+            in_array($key, ['role', 'old_role', 'new_role'], true) => User::ROLE_LABELS[$value] ?? (string) $value,
+            is_numeric($value) && preg_match('/total|price|balance|sum/', $key) === 1 => Ui::money($value),
+            default => (string) $value,
+        };
+    }
+
     /**
      * @param  Collection<int, ActivityLog>  $activities
-     * @return Collection<int, array{date: string, time: string, user: string, action: string, subject: string}>
+     * @return Collection<int, array{date: string, time: string, user: string, action: string, subject: string, preview: array}>
      */
     public function present(Collection $activities): Collection
     {
@@ -80,7 +142,8 @@ final class ActivityLogPresenter
             'time' => (string) $activity->created_at?->format('d.m. H:i'),
             'user' => $activity->user?->name ?? 'System',
             'action' => $this->action($activity),
-            'subject' => $this->subject($activity, $customers),
+            'subject' => $subject = $this->subject($activity, $customers),
+            'preview' => $this->preview($activity, $subject),
         ])->values();
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ApplicationSetting;
 use App\Models\CustomerGroup;
+use App\Models\ProductCategory;
 use App\Services\SystemBackupService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -169,10 +170,45 @@ class SettingsController extends Controller
             $theme['secondary_button_text'],
         );
 
+        // Der Hauptknopf übernimmt immer die eingestellte Farbe, der zweite Knopf nur eine
+        // eigene Farbe; ohne eigene Farbe passt er sich dem hellen oder dunklen Design an.
+        $css .= sprintf(':root{--btn1:%s;--btn1t:%s;}', $theme['primary_button_background'], $theme['primary_button_text']);
+
+        $defaults = ApplicationSetting::buttonThemeDefaults();
+        if ($theme['secondary_button_background'] !== $defaults['secondary_button_background']
+            || $theme['secondary_button_text'] !== $defaults['secondary_button_text']) {
+            $css .= sprintf(':root{--btn2:%s;--btn2t:%s;}', $theme['secondary_button_background'], $theme['secondary_button_text']);
+        }
+
         return response($css, 200, [
             'Content-Type' => 'text/css; charset=UTF-8',
             'Cache-Control' => 'no-store, private',
         ]);
+    }
+
+    /** Farben der Kundengruppen und Kategorien als eigene Klassen (keine Inline-Styles nötig). */
+    public function colorStyles(Request $request): Response
+    {
+        $css = CustomerGroup::query()->get()
+            ->map(fn (CustomerGroup $group) => vsprintf('.kg-%d{--gh:%d;--gs:%d%%}', [$group->getKey(), ...$group->hueSaturation()]))
+            ->implode('');
+
+        $css .= ProductCategory::query()->withoutGlobalScopes()->get(['id', 'color'])
+            ->map(fn (ProductCategory $category) => sprintf(
+                '.kat-%d{--tc:%s}',
+                $category->getKey(),
+                preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $category->color) === 1 ? $category->color : '#94710f'
+            ))
+            ->implode('');
+
+        $response = response($css, 200, [
+            'Content-Type' => 'text/css; charset=UTF-8',
+            'Cache-Control' => 'private, no-cache',
+        ])->setEtag(md5($css));
+
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     public function loginBackground()

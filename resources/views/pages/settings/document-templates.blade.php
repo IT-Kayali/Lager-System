@@ -1,341 +1,100 @@
-<x-layouts.premium title="PDF-Vorlagen" subtitle="Firmendaten, Logo, Footer und Lieferschein-Texte bearbeiten.">
-    @if (session('success'))
-        <div class="premium-alert">{{ session('success') }}</div>
-    @endif
+@php
+    $template = $templates->firstWhere('id', (int) request('vorlage')) ?? $templates->first();
+    $files = 'image/png,image/jpeg,image/webp';
+@endphp
 
-    <div class="premium-grid" data-csp-style="s-bbf48053">
-        @foreach ($templates as $template)
-            <section class="premium-card">
-                <h2 data-csp-style="s-ff8f5dcf">
-                    {{ $template->name }}
-                </h2>
+<x-layouts.premium title="PDF-Vorlagen" subtitle="Angebot, Rechnung und Lieferschein" :back="auth()->user()->isAdmin() ? route('settings.index') : null" back-label="Einstellungen">
+    @if ($template)
+        <form class="frm" method="POST" action="{{ route('document-templates.update', $template) }}" enctype="multipart/form-data" data-dirty>
+            @csrf
+            @method('PUT')
+            <div class="one stack">
+                <nav class="seg" aria-label="Vorlage">
+                    @foreach ($templates as $item)
+                        <a href="{{ route('document-templates.index', ['vorlage' => $item->id]) }}" @if ($item->is($template)) aria-current="page" @endif>{{ $item->name }}</a>
+                    @endforeach
+                </nav>
 
-                @if ($template->logo_path)
-                    <div data-csp-style="s-3914ce83">
-                        <div class="premium-muted" data-csp-style="s-3718cd60">Aktuelles Logo</div>
-                        <div data-csp-style="s-687c0397">
-                            <img src="{{ asset('storage/' . $template->logo_path) }}" alt="Logo" data-csp-style="s-9933956c">
-                        </div>
-                    </div>
-                @endif
-                                        @if ($template->logo_path)
-                                            <label class="pdf-asset-remove-box">
-                                                <input type="checkbox" name="remove_logo" value="1">
-                                                Logo Angebot/Rechnung entfernen
-                                            </label>
-                                        @endif
-
-
-                <form method="POST" action="{{ route('document-templates.update', $template) }}" enctype="multipart/form-data">
-                    @csrf
-                    @method('PUT')
-
-                    <div class="premium-form-grid" data-csp-style="s-98d53286">
-                        <div class="premium-form-field">
-                            <label>Name der Vorlage *</label>
-                            <input name="name" class="premium-input" value="{{ old('name', $template->name) }}" required>
-                            @error('name') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>Firmenname</label>
-                            <input name="company_name" class="premium-input" value="{{ old('company_name', $template->company_name) }}">
-                            @error('company_name') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-card" data-csp-style="s-eb898a5c">
-                            <h3 data-csp-style="s-07abc06a">Firmenadresse</h3>
-
-                            <div class="premium-form-grid">
-                                <div class="premium-form-field">
-                                    <label>Straße</label>
-                                    <input name="company_street" class="premium-input" value="{{ old('company_street', $template->company_street) }}">
-                                    @error('company_street') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Hausnummer</label>
-                                    <input name="company_house_number" class="premium-input" value="{{ old('company_house_number', $template->company_house_number) }}">
-                                    @error('company_house_number') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>PLZ</label>
-                                    <input name="company_postal_code" class="premium-input" value="{{ old('company_postal_code', $template->company_postal_code) }}">
-                                    @error('company_postal_code') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Stadt</label>
-                                    <input name="company_city" class="premium-input" value="{{ old('company_city', $template->company_city) }}">
-                                    @error('company_city') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field full">
-                                    <label>Land</label>
-                                    <input name="company_country" class="premium-input" value="{{ old('company_country', $template->company_country ?: 'Deutschland') }}">
-                                    @error('company_country') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>Telefon</label>
-                            <input name="company_phone" class="premium-input" value="{{ old('company_phone', $template->company_phone) }}">
-                            @error('company_phone') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>E-Mail</label>
-                            <input name="company_email" type="email" class="premium-input" value="{{ old('company_email', $template->company_email) }}">
-                            @error('company_email') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>USt-ID</label>
-                            <input name="company_vat_id" class="premium-input" value="{{ old('company_vat_id', $template->company_vat_id) }}" placeholder="z. B. DE319000676">
-                            @error('company_vat_id') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>Website</label>
-                            <input name="company_website" class="premium-input" value="{{ old('company_website', $template->company_website) }}" placeholder="z. B. www.alowidat.de">
-                            @error('company_website') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>Logo Angebot/Rechnung hochladen</label>
-                            <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="premium-input">
-                            <div class="premium-muted" data-csp-style="s-4ca4648e">
-                                Empfohlen: PNG oder JPG, transparente Logos funktionieren gut.
-                            </div>
-                            @error('logo') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <div class="premium-form-field">
-                            <label>PDF-Hintergrund Angebot/Rechnung hochladen</label>
-                            <input name="background_image" type="file" accept="image/png,image/jpeg,image/webp" class="premium-input">
-
-                            @if ($template->background_image_path)
-                                <div data-csp-style="s-6751b8f3">
-                                    <div class="premium-muted" data-csp-style="s-3718cd60">Aktueller Hintergrund</div>
-                                    <div data-csp-style="s-687c0397">
-                                        <img src="{{ asset('storage/' . $template->background_image_path) }}" alt="PDF Hintergrund" data-csp-style="s-bac03404">
-                                    </div>
-                                </div>
-                            @endif
-                                        @if ($template->background_image_path)
-                                            <label class="pdf-asset-remove-box">
-                                                <input type="checkbox" name="remove_background_image" value="1">
-                                                Hintergrund Angebot/Rechnung entfernen
-                                            </label>
-                                        @endif
-
-
-                            <div class="premium-muted" data-csp-style="s-4ca4648e">
-                                Empfohlen: A4 Hochformat als JPG oder PNG. Dieses Bild wird im PDF als fixer Hintergrund verwendet.
-                            </div>
-
-                            @error('background_image') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
+                <x-section title="Vorlage">
+                    <div class="pad fg">
+                        <x-field label="Name der Vorlage" for="name" name="name" :full="! $template->show_logo" required>
+                            <input id="name" name="name" class="in" value="{{ old('name', $template->name) }}" required>
+                        </x-field>
                         @if ($template->show_logo)
-                            <div class="premium-form-field">
-                                <label>MwSt. (%)</label>
-                                <input name="tax_rate" type="number" step="0.01" min="0" max="100" class="premium-input" value="{{ old('tax_rate', $template->tax_rate ?? 19) }}">
-                                @error('tax_rate') <div class="premium-error">{{ $message }}</div> @enderror
-                            </div>
+                            <x-field label="MwSt." for="tax_rate" name="tax_rate">
+                                <div class="uni"><input id="tax_rate" name="tax_rate" type="number" step="0.01" min="0" max="100" class="in num" value="{{ old('tax_rate', $template->tax_rate ?? 19) }}"><em>%</em></div>
+                            </x-field>
                         @endif
-
-
-
-
-
-
-
-                        {{-- DELIVERY_NOTE_ASSETS_SETTINGS_START --}}
-                        <div class="premium-card" data-csp-style="s-eb898a5c">
-                            <h3 data-csp-style="s-53ffef61">Lieferschein Logo & Hintergrund</h3>
-                            <div class="premium-muted" data-csp-style="s-a42dc5bd">
-                                Diese Dateien gelten nur für den Lieferschein. Angebot und Rechnung bleiben davon getrennt.
-                            </div>
-
-                            <div class="premium-form-grid">
-                                <div class="premium-form-field">
-                                    <label>Logo Lieferschein hochladen</label>
-                                    <input name="delivery_logo" type="file" accept="image/png,image/jpeg,image/webp" class="premium-input">
-
-                                    @if ($template->delivery_logo_path)
-                                        <div data-csp-style="s-6751b8f3">
-                                            <div class="premium-muted" data-csp-style="s-3718cd60">Aktuelles Lieferschein-Logo</div>
-                                            <div data-csp-style="s-687c0397">
-                                                <img src="{{ asset('storage/' . $template->delivery_logo_path) }}" alt="Lieferschein Logo" data-csp-style="s-9933956c">
-                                            </div>
-                                        </div>
-                                    @endif
-                                        @if ($template->delivery_logo_path)
-                                            <label class="pdf-asset-remove-box">
-                                                <input type="checkbox" name="remove_delivery_logo" value="1">
-                                                Logo Lieferschein entfernen
-                                            </label>
-                                        @endif
-
-
-                                    @error('delivery_logo') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>PDF-Hintergrund Lieferschein hochladen</label>
-                                    <input name="delivery_background_image" type="file" accept="image/png,image/jpeg,image/webp" class="premium-input">
-
-                                    @if ($template->delivery_background_image_path)
-                                        <div data-csp-style="s-6751b8f3">
-                                            <div class="premium-muted" data-csp-style="s-3718cd60">Aktueller Lieferschein-Hintergrund</div>
-                                            <div data-csp-style="s-687c0397">
-                                                <img src="{{ asset('storage/' . $template->delivery_background_image_path) }}" alt="Lieferschein Hintergrund" data-csp-style="s-bac03404">
-                                            </div>
-                                        </div>
-                                    @endif
-                                        @if ($template->delivery_background_image_path)
-                                            <label class="pdf-asset-remove-box">
-                                                <input type="checkbox" name="remove_delivery_background_image" value="1">
-                                                Hintergrund Lieferschein entfernen
-                                            </label>
-                                        @endif
-
-
-                                    <div class="premium-muted" data-csp-style="s-4ca4648e">
-                                        Empfohlen: A4 Hochformat als JPG oder PNG. Dieser Hintergrund wird nur im Lieferschein verwendet.
-                                    </div>
-
-                                    @error('delivery_background_image') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-                            </div>
-                        </div>
-                        {{-- DELIVERY_NOTE_ASSETS_SETTINGS_END --}}
-
-                        {{-- DELIVERY_NOTE_TEMPLATE_SETTINGS_START --}}
-                        <div class="premium-card" data-csp-style="s-eb898a5c">
-                            <h3 data-csp-style="s-53ffef61">Lieferschein</h3>
-                            <div class="premium-muted" data-csp-style="s-a42dc5bd">
-                                Texte und Spalten für den Lieferschein dieser Vorlage.
-                            </div>
-
-                            <div class="premium-form-grid">
-                                <div class="premium-form-field">
-                                    <label>Titel</label>
-                                    <input name="delivery_title" class="premium-input" value="{{ old('delivery_title', $template->delivery_title ?: ($template->show_logo ? 'Lieferschein' : 'Delivery Notice')) }}">
-                                    @error('delivery_title') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Datum-Label</label>
-                                    <input name="delivery_date_label" class="premium-input" value="{{ old('delivery_date_label', $template->delivery_date_label ?: ($template->show_logo ? 'Datum:' : 'Date:')) }}">
-                                    @error('delivery_date_label') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Kunden-Nr.-Label</label>
-                                    <input name="delivery_customer_number_label" class="premium-input" value="{{ old('delivery_customer_number_label', $template->delivery_customer_number_label ?: ($template->show_logo ? 'Kunden-Nr.:' : 'Customer Nr.:')) }}">
-                                    @error('delivery_customer_number_label') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Bestell-Nr.-Label</label>
-                                    <input name="delivery_order_number_label" class="premium-input" value="{{ old('delivery_order_number_label', $template->delivery_order_number_label ?: ($template->show_logo ? 'Bestell-Nr.:' : 'Order Nr.:')) }}">
-                                    @error('delivery_order_number_label') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Versandart-Label</label>
-                                    <input name="delivery_shipping_method_label" class="premium-input" value="{{ old('delivery_shipping_method_label', $template->delivery_shipping_method_label ?: ($template->show_logo ? 'Versandart:' : 'Shipping Method:')) }}">
-                                    @error('delivery_shipping_method_label') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Versandart-Text</label>
-                                    <input name="delivery_shipping_method_text" class="premium-input" value="{{ old('delivery_shipping_method_text', $template->delivery_shipping_method_text ?: 'Lieferung oder Abholung') }}">
-                                    @error('delivery_shipping_method_text') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Spalte Menge</label>
-                                    <input name="delivery_quantity_label" class="premium-input" value="{{ old('delivery_quantity_label', $template->delivery_quantity_label ?: ($template->show_logo ? 'Menge' : 'Quantity')) }}">
-                                    @error('delivery_quantity_label') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field">
-                                    <label>Spalte Produkt / Bezeichnung</label>
-                                    <input name="delivery_product_label" class="premium-input" value="{{ old('delivery_product_label', $template->delivery_product_label ?: ($template->show_logo ? 'Bezeichnung' : 'Product')) }}">
-                                    @error('delivery_product_label') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field full">
-                                    <label>Einleitungstext</label>
-                                    <textarea name="delivery_intro_text" rows="4" class="premium-textarea">{{ old('delivery_intro_text', $template->delivery_intro_text) }}</textarea>
-                                    <div class="premium-muted" data-csp-style="s-4ca4648e">Mehrere Zeilen sind möglich.</div>
-                                    @error('delivery_intro_text') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field full">
-                                    <label>Schlusssatz / Hinweis</label>
-                                    <textarea name="delivery_footer_text" rows="3" class="premium-textarea">{{ old('delivery_footer_text', $template->delivery_footer_text) }}</textarea>
-                                    @error('delivery_footer_text') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                {{-- DELIVERY_FOOTER_EDIT_SETTINGS_START --}}
-                                <div class="premium-form-field full">
-                                    <label>Lieferschein-Footer links</label>
-                                    <textarea name="delivery_footer_left_text" rows="5" class="premium-textarea" placeholder="z. B. Firmenname, Adresse, Land">{{ old('delivery_footer_left_text', $template->delivery_footer_left_text) }}</textarea>
-                                    <div class="premium-muted" data-csp-style="s-4ca4648e">Leer lassen = automatische Firmendaten verwenden.</div>
-                                    @error('delivery_footer_left_text') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field full">
-                                    <label>Lieferschein-Footer Mitte</label>
-                                    <textarea name="delivery_footer_middle_text" rows="5" class="premium-textarea" placeholder="z. B. Kontakt, Telefon, E-Mail, Website">{{ old('delivery_footer_middle_text', $template->delivery_footer_middle_text) }}</textarea>
-                                    <div class="premium-muted" data-csp-style="s-4ca4648e">Leer lassen = automatische Kontaktdaten verwenden.</div>
-                                    @error('delivery_footer_middle_text') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-
-                                <div class="premium-form-field full">
-                                    <label>Lieferschein-Footer rechts</label>
-                                    <textarea name="delivery_footer_right_text" rows="5" class="premium-textarea" placeholder="z. B. USt-ID, Finanzamt, zusätzliche Hinweise">{{ old('delivery_footer_right_text', $template->delivery_footer_right_text) }}</textarea>
-                                    <div class="premium-muted" data-csp-style="s-4ca4648e">Leer lassen = USt-ID und Footer-Hinweis verwenden.</div>
-                                    @error('delivery_footer_right_text') <div class="premium-error">{{ $message }}</div> @enderror
-                                </div>
-                                {{-- DELIVERY_FOOTER_EDIT_SETTINGS_END --}}
-
-                            </div>
-                        </div>
-                        {{-- DELIVERY_NOTE_TEMPLATE_SETTINGS_END --}}
-
-                        <div class="premium-form-field">
-                            <label>Footer-Hinweise</label>
-                            <textarea name="footer_note" rows="3" class="premium-textarea">{{ old('footer_note', $template->footer_note) }}</textarea>
-                            @error('footer_note') <div class="premium-error">{{ $message }}</div> @enderror
-                        </div>
-
-                        <label data-csp-style="s-3b2abd22">
-                            <input type="checkbox" name="show_company_details" value="1" @checked(old('show_company_details', $template->show_company_details))>
-                            Firmeninformationen anzeigen
-                        </label>
-
-                        <label data-csp-style="s-3b2abd22">
-                            <input type="checkbox" name="show_logo" value="1" @checked(old('show_logo', $template->show_logo))>
-                            Logo anzeigen
-                        </label>
                     </div>
+                    <label class="row tg"><span class="g">Firmendaten anzeigen</span><input type="checkbox" class="sw" name="show_company_details" value="1" @checked($errors->any() ? old('show_company_details') : $template->show_company_details)></label>
+                    <label class="row tg"><span class="g">Logo anzeigen</span><input type="checkbox" class="sw" name="show_logo" value="1" @checked($errors->any() ? old('show_logo') : $template->show_logo)></label>
+                </x-section>
 
-                    <button class="premium-btn gold" type="submit" data-csp-style="s-e9f7b175">
-                        <i class="bi bi-save"></i>
-                        Vorlage speichern
-                    </button>
-                </form>
-            </section>
-        @endforeach
-    </div>
+                <x-section title="Firma">
+                    <div class="pad fg">
+                        @foreach ([['company_name', 'Firmenname', '', $template->company_name], ['company_vat_id', 'USt-ID', 'z. B. DE319000676', $template->company_vat_id], ['company_street', 'Straße', '', $template->company_street], ['company_house_number', 'Hausnummer', '', $template->company_house_number], ['company_postal_code', 'PLZ', '', $template->company_postal_code], ['company_city', 'Stadt', '', $template->company_city], ['company_country', 'Land', '', $template->company_country ?: 'Deutschland'], ['company_phone', 'Telefon', '', $template->company_phone], ['company_email', 'E-Mail', '', $template->company_email], ['company_website', 'Website', 'z. B. www.alowidat.de', $template->company_website]] as [$field, $label, $placeholder, $value])
+                            <x-field :label="$label" :for="$field" :name="$field">
+                                <input id="{{ $field }}" name="{{ $field }}" class="in" @if ($field === 'company_email') type="email" @endif value="{{ old($field, $value) }}" placeholder="{{ $placeholder }}">
+                            </x-field>
+                        @endforeach
+                    </div>
+                </x-section>
 
+                @foreach ([
+                    ['Angebot und Rechnung', null, [['logo', 'Logo', $template->logo_path, 'PNG oder JPG, höchstens 4 MB'], ['background_image', 'PDF-Hintergrund', $template->background_image_path, 'A4 Hochformat als JPG oder PNG, höchstens 8 MB']]],
+                    ['Lieferschein', 'Logo und Hintergrund gelten nur für den Lieferschein.', [['delivery_logo', 'Logo Lieferschein', $template->delivery_logo_path, 'PNG oder JPG, höchstens 4 MB'], ['delivery_background_image', 'PDF-Hintergrund Lieferschein', $template->delivery_background_image_path, 'A4 Hochformat als JPG oder PNG, höchstens 8 MB']]],
+                ] as [$heading, $sub, $uploads])
+                    <x-section :title="$heading" :sub="$sub">
+                        <div class="pad fg">
+                            @foreach ($uploads as [$field, $label, $path, $fileHint])
+                                <x-field :label="$label" :for="$field" :name="$field">
+                                    <label class="drop">@if ($path)<img src="{{ asset('storage/'.$path) }}" alt="" height="36">@else<i class="bi bi-image" aria-hidden="true"></i>@endif<span><b>Datei auswählen</b><small>{{ $path ? 'Aktuell: eigene Datei' : $fileHint }}</small></span><input class="vh" id="{{ $field }}" name="{{ $field }}" type="file" accept="{{ $files }}"></label>
+                                    @if ($path)<label class="weg"><input class="chk" type="checkbox" name="remove_{{ $field }}" value="1"><span>Beim Speichern entfernen</span></label>@endif
+                                </x-field>
+                            @endforeach
 
-
+                            @if ($loop->first)
+                                <x-field label="Footer-Hinweise" for="footer_note" name="footer_note" full>
+                                    <textarea id="footer_note" name="footer_note" rows="3" class="in">{{ old('footer_note', $template->footer_note) }}</textarea>
+                                </x-field>
+                            @else
+                                <x-field label="Titel" for="delivery_title" name="delivery_title">
+                                    <input id="delivery_title" name="delivery_title" class="in" value="{{ old('delivery_title', $template->delivery_title ?: ($template->show_logo ? 'Lieferschein' : 'Delivery Notice')) }}">
+                                </x-field>
+                                <x-field label="Versandart-Text" for="delivery_shipping_method_text" name="delivery_shipping_method_text">
+                                    <input id="delivery_shipping_method_text" name="delivery_shipping_method_text" class="in" value="{{ old('delivery_shipping_method_text', $template->delivery_shipping_method_text ?: 'Lieferung oder Abholung') }}">
+                                </x-field>
+                                <x-field label="Einleitungstext" for="delivery_intro_text" name="delivery_intro_text" full>
+                                    <textarea id="delivery_intro_text" name="delivery_intro_text" rows="3" class="in">{{ old('delivery_intro_text', $template->delivery_intro_text) }}</textarea>
+                                </x-field>
+                                <x-field label="Schlusssatz / Hinweis" for="delivery_footer_text" name="delivery_footer_text" full>
+                                    <textarea id="delivery_footer_text" name="delivery_footer_text" rows="3" class="in">{{ old('delivery_footer_text', $template->delivery_footer_text) }}</textarea>
+                                </x-field>
+                            @endif
+                        </div>
+                        @if ($loop->last)
+                            <details class="more" @if ($errors->hasAny(['delivery_date_label', 'delivery_customer_number_label', 'delivery_order_number_label', 'delivery_shipping_method_label', 'delivery_quantity_label', 'delivery_product_label', 'delivery_footer_left_text', 'delivery_footer_middle_text', 'delivery_footer_right_text'])) open @endif>
+                                <summary>Beschriftungen und Fußzeile</summary>
+                                <div class="pad fg">
+                                    @foreach ([['delivery_date_label', 'Datum', 'Datum:', 'Date:'], ['delivery_customer_number_label', 'Kunden-Nr.', 'Kunden-Nr.:', 'Customer Nr.:'], ['delivery_order_number_label', 'Bestell-Nr.', 'Bestell-Nr.:', 'Order Nr.:'], ['delivery_shipping_method_label', 'Versandart', 'Versandart:', 'Shipping Method:'], ['delivery_quantity_label', 'Spalte Menge', 'Menge', 'Quantity'], ['delivery_product_label', 'Spalte Produkt / Bezeichnung', 'Bezeichnung', 'Product']] as [$field, $label, $german, $english])
+                                        <x-field :label="$label" :for="$field" :name="$field">
+                                            <input id="{{ $field }}" name="{{ $field }}" class="in" value="{{ old($field, $template->{$field} ?: ($template->show_logo ? $german : $english)) }}">
+                                        </x-field>
+                                    @endforeach
+                                    @foreach ([['delivery_footer_left_text', 'Fußzeile links', 'z. B. Firmenname, Adresse, Land', 'Leer lassen = automatische Firmendaten verwenden.'], ['delivery_footer_middle_text', 'Fußzeile Mitte', 'z. B. Kontakt, Telefon, E-Mail, Website', 'Leer lassen = automatische Kontaktdaten verwenden.'], ['delivery_footer_right_text', 'Fußzeile rechts', 'z. B. USt-ID, Finanzamt, zusätzliche Hinweise', 'Leer lassen = USt-ID und Footer-Hinweis verwenden.']] as [$field, $label, $placeholder, $hint])
+                                        <x-field :label="$label" :for="$field" :name="$field" :hint="$hint" full>
+                                            <textarea id="{{ $field }}" name="{{ $field }}" rows="4" class="in" placeholder="{{ $placeholder }}">{{ old($field, $template->{$field}) }}</textarea>
+                                        </x-field>
+                                    @endforeach
+                                </div>
+                            </details>
+                        @endif
+                    </x-section>
+                @endforeach
+            </div>
+            <x-save-bar :cancel="auth()->user()->isAdmin() ? route('settings.index') : route('dashboard')" label="Vorlage speichern" />
+        </form>
+    @else
+        <div class="panel"><div class="empty">Noch keine Vorlagen vorhanden.</div></div>
+    @endif
 </x-layouts.premium>

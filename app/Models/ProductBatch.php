@@ -15,6 +15,25 @@ class ProductBatch extends Model
         'received_at',
     ];
 
+    /** Ab hier gilt eine Charge als „läuft bald ab“. */
+    public const EXPIRES_SOON_DAYS = 30;
+
+    /** Zustand für Farben und Filter: expired, soon, regular oder null ohne Ablaufdatum. */
+    public function expiryState(): ?string
+    {
+        return match (true) {
+            $this->expires_at === null => null,
+            $this->expires_at->isPast() => 'expired',
+            $this->expires_at->lte(now()->addDays(self::EXPIRES_SOON_DAYS)) => 'soon',
+            default => 'regular',
+        };
+    }
+
+    public function expiryTone(): string
+    {
+        return ['expired' => 'bad', 'soon' => 'warn', 'regular' => 'ok'][$this->expiryState()] ?? 'mute';
+    }
+
     protected function casts(): array
     {
         return [

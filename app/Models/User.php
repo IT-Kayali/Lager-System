@@ -31,6 +31,10 @@ class User extends Authenticatable
         self::ROLE_CRM => 'CRM / Kundenpflege',
     ];
 
+    public const THEME_DARK = 'dark';
+    public const THEME_LIGHT = 'light';
+    public const THEMES = [self::THEME_DARK, self::THEME_LIGHT];
+
     protected $fillable = [
         'name',
         'username',
@@ -165,6 +169,12 @@ class User extends Authenticatable
     public function canAccessMenu(array $roles): bool
     {
         return $this->is_active && $this->hasRole($roles);
+    }
+
+    /** Dunkel ist Standard, hell nur nach eigener Auswahl. */
+    public function designTheme(): string
+    {
+        return ($this->attributes['theme'] ?? null) === self::THEME_LIGHT ? self::THEME_LIGHT : self::THEME_DARK;
     }
 
     public function roleLabel(): string

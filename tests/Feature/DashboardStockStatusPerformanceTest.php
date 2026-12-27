@@ -93,7 +93,7 @@ it('zeigt im Dashboard die korrekten Lagerstatus-Zahlen mit wenigen Abfragen', f
     $queries = count(DB::getQueryLog());
     DB::disableQueryLog();
 
-    expect($html)->toMatch('/<b>Kritisch<\/b>\s*<span>2<\/span>/')
-        ->toMatch('/<b>Niedrig<\/b>\s*<span>1<\/span>/')
+    expect($html)->toMatch('/Kritisch<\/span>\s*<\/span>\s*<b class="num">2<\/b>/')
+        ->toMatch('/Niedrig<\/span>\s*<\/span>\s*<b class="num">1<\/b>/')
         ->and($queries)->toBeLessThan(60);
 });

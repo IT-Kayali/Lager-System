@@ -92,15 +92,12 @@ it('uses the completion date for completed sales statistics', function () {
 });
 
 it('contains the active filter dimensions in the simplified statistics view', function () {
-    $view = file_get_contents(resource_path('views/pages/statistics/index.blade.php'));
+    $manager = User::factory()->create(['role' => User::ROLE_MANAGER, 'is_active' => true]);
+    $response = $this->actingAs($manager)->get(route('statistics.index'))->assertOk();
 
-    expect($view)
-        ->toContain('name="period"')
-        ->toContain('name="customer_id"')
-        ->toContain('name="product_id"')
-        ->toContain('name="status"')
-        ->toContain('name="date_from"')
-        ->toContain('name="date_to"');
+    foreach (['period', 'customer_id', 'product_id', 'status', 'date_from', 'date_to'] as $field) {
+        $response->assertSee('name="'.$field.'"', false);
+    }
 });
 
 

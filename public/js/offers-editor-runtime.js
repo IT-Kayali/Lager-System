@@ -58,8 +58,6 @@
                     product: row.querySelector('select[name*="[product_id]"], select[data-name="product_id"]'),
                     quantity: row.querySelector('input[name*="[quantity]"], input[data-name="quantity"]'),
                     total: row.querySelector('input[name*="[line_total]"], input[data-name="line_total"]'),
-                    autoValue: row.querySelector('.offer-auto-price-value'),
-                    badge: row.querySelector('.offer-auto-price-badge'),
                     hint: row.querySelector('.offer-line-total-hint'),
                 };
             }
@@ -121,6 +119,80 @@
                 }).format(Number(value || 0)) + ' €';
             }
 
+            const manualHint = (row) => row.dataset.automaticTotal
+                ? `Preis manuell, automatisch wären es ${formatMoney(row.dataset.automaticTotal)}`
+                : 'Preis manuell';
+
+            const automaticHint = (data, amount) => {
+                const unitPrice = new Intl.NumberFormat('de-DE', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 5,
+                }).format(Number(data.line_total || 0) / amount);
+
+                return `Automatisch ${unitPrice} € je Einheit, ${data.tier_label || 'Preisregel'}. Änderbar.`;
+            };
+
+            // Fertige Positionen sind auf dem Handy eingeklappt, 0 € wird rot markiert.
+            function refreshRowState(row) {
+                const { product, quantity, total } = getRowFields(row);
+                const complete = rowIsComplete(row);
+                const free = complete && total?.value !== '' && moneyCents(total?.value) === 0;
+                const invalid = quantity?.classList.contains('offer-stock-invalid')
+                    || row.querySelector('.er') !== null;
+                // Beim Feldwechsel ist kurz nichts aktiv, deshalb zählt die Markierung statt activeElement.
+                const open = row.dataset.open === '1';
+                const name = product?.tomselect?.getItem(product.value)?.textContent
+                    || product?.selectedOptions?.[0]?.textContent.split('|')[0].trim()
+                    || '';
+                const unit = stockUnit(product?.value);
+
+                row.classList.toggle('null', free);
+                row.classList.toggle('leer', !rowHasData(row));
+                row.classList.toggle('fin', complete && !free && !invalid && !open && total?.value !== '');
+
+                const summary = row.querySelector('.psum');
+                if (!summary) return;
+                const [title, price] = summary.querySelectorAll('b');
+                title.textContent = name;
+                price.textContent = formatMoney(moneyCents(total?.value) / 100);
+                summary.querySelector('small').textContent = `${formatQuantity(quantity?.value)} ${unit}`.trim()
+                    + (total?.dataset.manualOverride === '1' ? ', Preis manuell' : '');
+                summary.setAttribute('aria-label', `${name || 'Position'} bearbeiten`);
+            }
+
+            const stockLimits = JSON.parse(wrapper.dataset.stockLimits || '{}');
+            const shortUnits = { Gramm: 'g', Liter: 'L', 'Stück': 'Stk.' };
+            const stockUnit = (id) => shortUnits[stockLimits[id]?.unit] || stockLimits[id]?.unit || '';
+            const formatQuantity = (value) => {
+                const amount = normalizedDecimal(value);
+                return Number.isFinite(amount)
+                    ? new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(amount)
+                    : '';
+            };
+
+            const freeRows = () => getRows().filter((row) => rowIsComplete(row)
+                && moneyCents(getRowFields(row).total?.value) === 0);
+
+            function refreshSummaryBar(totalText) {
+                const bar = document.getElementById('obt');
+                const warning = document.getElementById('nul');
+                const free = getRows().filter((row) => row.classList.contains('null')).length;
+                const count = getRows().filter(rowIsComplete).length;
+
+                if (bar) {
+                    bar.querySelector('small').textContent = `${count} ${count === 1 ? 'Position' : 'Positionen'}`;
+                    bar.querySelector('b').textContent = totalText;
+                    bar.classList.toggle('bad', free > 0);
+                }
+
+                if (warning) {
+                    warning.hidden = free === 0;
+                    warning.querySelector('span').textContent = free === 1
+                        ? '1 Position hat den Preis 0 €.'
+                        : `${free} Positionen haben den Preis 0 €.`;
+                }
+            }
+
             const vatCheckbox = document.getElementById('vat_enabled');
             const vatSummary = document.getElementById('offer-vat-summary');
             const vatOutput = document.getElementById('offer-vat-total');
@@ -177,11 +249,14 @@
                     shippingSummary.classList.toggle('csp-hidden', shippingCents <= 0);
                 }
 
+                const totalText = formatMoney((goodsCents + vatCents + shippingCents) / 100);
+
                 if (documentTotal) {
-                    documentTotal.textContent = formatMoney(
-                        (goodsCents + vatCents + shippingCents) / 100
-                    );
+                    documentTotal.textContent = totalText;
                 }
+
+                getRows().forEach(refreshRowState);
+                refreshSummaryBar(totalText);
             }
 
             vatCheckbox?.addEventListener('change', updateGrandTotal);
@@ -219,20 +294,18 @@
             }
 
             function setWaitingState(row) {
-                const { autoValue, badge, hint } = getRowFields(row);
-                if (autoValue) autoValue.textContent = '—';
+                const { hint } = getRowFields(row);
+                delete row.dataset.automaticTotal;
 
-                if (!customer?.value) {
-                    if (badge) badge.classList.add('is-waiting');
-                    if (hint) hint.textContent = 'Kunde auswählen, damit der automatische Preis berechnet wird.';
-                } else {
-                    if (badge) badge.classList.remove('is-waiting');
-                    if (hint) hint.textContent = 'Produkt und Menge auswählen · manuell änderbar';
+                if (hint) {
+                    hint.textContent = !customer?.value && rowHasData(row)
+                        ? 'Kunde auswählen, damit der Preis berechnet wird.'
+                        : '';
                 }
             }
 
             async function refreshAutomaticPrice(row, forceOverwrite = false) {
-                const { product, quantity, total, autoValue, badge, hint } = getRowFields(row);
+                const { product, quantity, total, hint } = getRowFields(row);
                 if (!product || !quantity || !total) return;
 
                 markInitialState(row);
@@ -281,8 +354,7 @@
                     if (response.status === 422) {
                         const failure = await response.json();
                         if (!isCurrentRequest()) return;
-                        if (autoValue) autoValue.textContent = '—';
-                        if (badge) badge.classList.add('is-waiting');
+                        delete row.dataset.automaticTotal;
                         if (hint) hint.textContent = failure.errors?.items?.[0] || 'Für diese Auswahl ist kein gültiger Preis hinterlegt.';
                         if (row.dataset.keepSavedTotal !== '1') {
                             total.value = '';
@@ -297,8 +369,7 @@
                     if (!isCurrentRequest()) return;
 
                     const automaticTotal = Number(data.line_total || 0);
-                    if (autoValue) autoValue.textContent = formatMoney(automaticTotal);
-                    if (badge) badge.classList.remove('is-waiting');
+                    row.dataset.automaticTotal = String(automaticTotal);
 
                     const savedTotal = row.dataset.keepSavedTotal === '1' && row.dataset.initialTotal !== ''
                         ? normalizedDecimal(row.dataset.initialTotal)
@@ -314,22 +385,19 @@
                         const differs = Math.abs(Number(savedTotal) - automaticTotal) > 0.004;
                         total.dataset.manualOverride = differs ? '1' : '0';
                         if (hint) {
-                            hint.textContent = differs
-                                ? 'Manuell angepasst · Automatik bleibt rechts sichtbar'
-                                : `${formatMoney(data.unit_price)} je Einheit · ${data.tier_label || 'Preisregel'}`;
+                            hint.textContent = differs ? manualHint(row) : automaticHint(data, amount);
                         }
                     } else if (total.dataset.manualOverride !== '1') {
                         total.value = automaticTotal.toFixed(2);
                         total.dataset.manualOverride = '0';
                         row.dataset.keepSavedTotal = '0';
-                        if (hint) hint.textContent = `${formatMoney(data.unit_price)} je Einheit · ${data.tier_label || 'Preisregel'}`;
+                        if (hint) hint.textContent = automaticHint(data, amount);
                     }
 
                     updateGrandTotal();
                 } catch (error) {
                     if (!isCurrentRequest()) return;
-                    if (autoValue) autoValue.textContent = '—';
-                    if (badge) badge.classList.add('is-waiting');
+                    delete row.dataset.automaticTotal;
                     if (hint) hint.textContent = 'Automatischer Preis konnte nicht geladen werden. Bitte erneut prüfen; ohne gültigen Preis ist kein Verkauf möglich.';
                     updateGrandTotal();
                 }
@@ -415,7 +483,7 @@
                         total.addEventListener('input', function () {
                             total.dataset.manualOverride = '1';
                             row.dataset.keepSavedTotal = '0';
-                            if (hint) hint.textContent = 'Manuell angepasst · Automatik bleibt rechts sichtbar';
+                            if (hint) hint.textContent = manualHint(row);
                             updateGrandTotal();
                         });
                     }
@@ -466,6 +534,53 @@
                     updateGrandTotal();
                 });
             }
+
+            // Handy: Position auf- und zuklappen.
+            wrapper.addEventListener('click', (event) => {
+                const summary = event.target.closest('.psum');
+                if (!summary) return;
+                const row = summary.closest('.offer-item-row');
+                row.dataset.open = '1';
+                refreshRowState(row);
+                getRowFields(row).quantity?.focus();
+            });
+            wrapper.addEventListener('focusin', (event) => {
+                const row = event.target.closest('.offer-item-row');
+                if (row) row.dataset.open = '1';
+            });
+            wrapper.addEventListener('focusout', (event) => {
+                const row = event.target.closest('.offer-item-row');
+                if (!row) return;
+                window.setTimeout(() => {
+                    if (row.contains(document.activeElement)) return;
+                    delete row.dataset.open;
+                    updateGrandTotal();
+                }, 150);
+            });
+            wrapper.addEventListener('offer:stock', updateGrandTotal);
+
+            // Positionen mit 0 € nur nach Rückfrage speichern.
+            const form = document.getElementById('offer-main-form');
+            form?.addEventListener('submit', (event) => {
+                const free = freeRows().length;
+                if (event.defaultPrevented || free === 0 || form.dataset.freeConfirmed === '1') return;
+                const submitter = event.submitter || undefined;
+                event.preventDefault();
+                window.erpAsk({
+                    title: free === 1 ? '1 Position mit 0 € speichern?' : `${free} Positionen mit 0 € speichern?`,
+                    text: 'Bitte prüfe die Preise der rot markierten Positionen.',
+                    ok: 'Trotzdem speichern',
+                    cancel: 'Preise prüfen',
+                    danger: true,
+                }).then((confirmed) => {
+                    if (!confirmed) {
+                        freeRows()[0]?.scrollIntoView({ block: 'center' });
+                        return;
+                    }
+                    form.dataset.freeConfirmed = '1';
+                    form.requestSubmit(submitter);
+                });
+            });
 
             refreshCustomerNote();
             bindRowEvents();
@@ -526,7 +641,7 @@
             }
 
             function getFieldWrapper(element) {
-                return element.closest('.premium-form-field')
+                return element.closest('.f')
                     || element.closest('.form-group')
                     || element.parentElement;
             }
@@ -787,41 +902,6 @@
         });
 
     // ==============================================
-    // Shipping card positioning
-    // ==============================================
-
-    document.addEventListener('DOMContentLoaded', function () {
-            const shippingCard = document.getElementById('offer-shipping-card');
-
-            if (!shippingCard) {
-                return;
-            }
-
-            const productHeadings = Array.from(document.querySelectorAll('h1,h2,h3,h4,strong,div,span'))
-                .filter((el) => (el.textContent || '').trim() === 'Produktpositionen');
-
-            const productHeading = productHeadings[0];
-
-            if (!productHeading) {
-                return;
-            }
-
-            const mainCard = productHeading.closest('.premium-card');
-            const notesTextarea = mainCard ? mainCard.querySelector('textarea') : null;
-
-            if (notesTextarea) {
-                const notesField = notesTextarea.closest('.premium-form-field') || notesTextarea.parentElement;
-
-                if (notesField && notesField.parentElement) {
-                    notesField.parentElement.insertBefore(shippingCard, notesField.nextSibling);
-                    return;
-                }
-            }
-
-            mainCard.insertBefore(shippingCard, productHeading);
-        });
-
-    // ==============================================
     // Shipping hidden field synchronization
     // ==============================================
 
@@ -881,7 +961,7 @@
                 return;
             }
 
-            const getFieldContainer = (field) => field?.closest('.premium-form-field') || field?.parentElement || null;
+            const getFieldContainer = (field) => field?.closest('.f') || field?.parentElement || null;
 
             function getVisualField(field) {
                 if (!field) {
@@ -926,9 +1006,12 @@
                 field.classList.add('offer-required-invalid');
                 container?.classList.add('offer-required-field-invalid');
 
+                // Der allgemeine Browserhinweis am selben Feld wäre doppelt.
+                container?.querySelectorAll('.er[data-client]').forEach((element) => element.remove());
+
                 if (container && message) {
                     const error = document.createElement('div');
-                    error.className = 'offer-required-message';
+                    error.className = 'er offer-required-message';
                     error.dataset.clientRequired = '1';
                     error.textContent = message;
                     container.appendChild(error);

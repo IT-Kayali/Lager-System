@@ -150,14 +150,14 @@ test('user edit form exposes explicit account status and password reset controls
 
     $response
         ->assertOk()
-        ->assertSee('Benutzerkonto')
+        ->assertSee('Benutzerdaten')
         ->assertSee('Kontostatus')
         ->assertSee('Aktiv')
         ->assertSee('Deaktiviert')
         ->assertSee('Passwort zurücksetzen')
         ->assertSee('Neues Passwort')
-        ->assertSee('Passwort bestätigen')
-        ->assertSee('Sitzungsschutz aktiv');
+        ->assertSee('Passwort wiederholen')
+        ->assertSee('muss sich dieser Benutzer neu anmelden');
 });
 
 test('administrator cannot deactivate own account from the edit form', function () {
@@ -194,6 +194,9 @@ test('login styling is scoped to the login form', function () {
     $css = file_get_contents(resource_path('css/app.css'));
 
     expect($css)
-        ->toContain('body:has(form.login-card[action$="/login"])')
         ->not->toContain('body:has(input[name="email"]):has(input[name="password"])');
+
+    expect(file_get_contents(public_path('css/erp.css')))
+        ->toContain('.login{')
+        ->not->toContain('body:has(input[name="email"])');
 });

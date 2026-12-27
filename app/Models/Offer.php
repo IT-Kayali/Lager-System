@@ -165,6 +165,17 @@ class Offer extends Model
     public function items(): HasMany { return $this->hasMany(OfferItem::class); }
     public function internalNotes(): HasMany { return $this->hasMany(OfferInternalNote::class)->latest(); }
     public function isReservationActive(): bool { return in_array($this->status, self::RESERVING_STATUSES, true); }
+    /** Verwaltung bis zum Abschluss, Verkauf nur vor der Übergabe an das Lager (wie OfferController). */
+    public function isEditableBy(?User $user): bool
+    {
+        return match (true) {
+            $user === null => false,
+            $user->isManager() => ! $this->isFinal(),
+            $user->isSales() => $this->status === self::STATUS_OFFER,
+            default => false,
+        };
+    }
+
     public function isFinal(): bool { return in_array($this->status, [self::STATUS_COMPLETED, self::STATUS_CANCELLED, self::STATUS_RESERVATION_EXPIRED], true); }
     public function isCompleted(): bool { return $this->status === self::STATUS_COMPLETED; }
 

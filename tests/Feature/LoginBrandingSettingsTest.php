@@ -29,11 +29,17 @@ it('stores the login texts and site name from settings', function () {
 
     $this->get(route('login'))
         ->assertOk()
-        ->assertSee('<title>Login · Alowidat Lager</title>', false)
-        ->assertSee('Sicher anmelden')
-        ->assertSee('Willkommen im Lager')
-        ->assertSee('Alle Bestände und Bestellungen sicher im Blick.')
-        ->assertSee(asset('css/browser-branding.css'), false);
+        // Die Anmeldeseite zeigt nur Logo und Formular und verrät nichts über das System.
+        ->assertSee('<title>Anmeldung</title>', false)
+        ->assertDontSee('Alowidat Lager')
+        ->assertDontSee('Sicher anmelden')
+        ->assertDontSee('Willkommen im Lager')
+        ->assertSee(asset('css/erp.css'), false);
+
+    $this->actingAs($admin)->get(route('settings.index'))
+        ->assertOk()
+        ->assertSee('data-document-title=', false)
+        ->assertSee('Alowidat Lager');
 });
 
 it('uploads logo background and favicon and serves the favicon publicly', function () {
@@ -76,8 +82,7 @@ it('uploads logo background and favicon and serves the favicon publicly', functi
     $this->get(route('login'))
         ->assertOk()
         ->assertSee(route('site.favicon', [], false), false)
-        ->assertSee(route('login.logo', [], false), false)
-        ->assertSee(route('login.styles', [], false), false);
+        ->assertSee(route('login.logo', [], false), false);
 
     $this->get(route('login.styles'))
         ->assertOk()

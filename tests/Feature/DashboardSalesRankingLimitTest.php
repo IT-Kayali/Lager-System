@@ -46,7 +46,7 @@ beforeEach(function () {
 
 function erp14Rows(string $html): int
 {
-    return substr_count($html, 'class="dashboard-ranking-row"');
+    return substr_count($html, 'class="rk num"');
 }
 
 it('zeigt standardmäßig 10 Artikel je Liste', function () {
@@ -56,7 +56,7 @@ it('zeigt standardmäßig 10 Artikel je Liste', function () {
         ->toContain('Top 10 am wenigsten verkauft')
         ->toContain('10 von 15 Artikeln')
         ->toContain('<strong>15</strong>')
-        ->not->toContain('<strong>15,00</strong>')
+        ->not->toContain('<strong>15,00')
         ->and(erp14Rows($html))->toBe(20);
 });
 

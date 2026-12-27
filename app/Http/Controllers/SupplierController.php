@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Supplier;
 use App\Models\Product;
+use App\Support\ListFilters;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,7 +18,7 @@ class SupplierController extends Controller
         $searchField = (string) $request->query('search_field', 'all');
         $exact = $request->boolean('exact');
 
-        $allowedSearchFields = ['all', 'number', 'name', 'contact', 'email', 'city'];
+        $allowedSearchFields = ['all', 'number', 'name', 'contact', 'email', 'phone', 'city'];
         if (! in_array($searchField, $allowedSearchFields, true)) {
             $searchField = 'all';
         }
@@ -28,20 +29,27 @@ class SupplierController extends Controller
                 $operator = $exact ? '=' : 'like';
                 $value = $exact ? $search : "%{$search}%";
 
-                $query->where(function ($subQuery) use ($searchField, $operator, $value) {
+                $query->where(function ($subQuery) use ($searchField, $operator, $value, $search, $exact) {
                     match ($searchField) {
                         'number' => $subQuery->where('supplier_number', $operator, $value),
                         'name' => $subQuery->where('company_name', $operator, $value),
                         'contact' => $subQuery->where('contact_person', $operator, $value),
                         'email' => $subQuery->where('email', $operator, $value),
+                        'phone' => $subQuery->where('phone', $operator, $value)->orWhere('whatsapp', $operator, $value),
                         'city' => $subQuery->where('city', $operator, $value),
                         default => $subQuery
                             ->where('supplier_number', $operator, $value)
                             ->orWhere('company_name', $operator, $value)
                             ->orWhere('contact_person', $operator, $value)
                             ->orWhere('email', $operator, $value)
+                            ->orWhere('phone', $operator, $value)
+                            ->orWhere('whatsapp', $operator, $value)
                             ->orWhere('city', $operator, $value),
                     };
+
+                    if (! $exact && in_array($searchField, ['all', 'phone'], true)) {
+                        ListFilters::orWherePhone($subQuery, $search, ['phone', 'whatsapp']);
+                    }
                 });
             })
             ->orderByRaw('LOWER(company_name) ASC')

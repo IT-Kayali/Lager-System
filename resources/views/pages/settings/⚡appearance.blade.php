@@ -1,22 +1,25 @@
 <?php
 
-use Livewire\Component;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Component;
 
-new #[Title('Appearance settings')] class extends Component {
+new
+#[Layout('components.layouts.premium', ['title' => 'Darstellung'])]
+#[Title('Darstellung')]
+class extends Component {
     //
 }; ?>
 
-<section class="w-full">
-    @include('partials.settings-heading')
-
-    <flux:heading class="sr-only">{{ __('Appearance settings') }}</flux:heading>
-
-    <x-pages::settings.layout :heading="__('Appearance')" :subheading="__('Update the appearance settings for your account')">
-        <flux:radio.group x-data variant="segmented" x-model="$flux.appearance">
-            <flux:radio value="light" icon="sun">{{ __('Light') }}</flux:radio>
-            <flux:radio value="dark" icon="moon">{{ __('Dark') }}</flux:radio>
-            <flux:radio value="system" icon="computer-desktop">{{ __('System') }}</flux:radio>
-        </flux:radio.group>
-    </x-pages::settings.layout>
-</section>
+<div class="stack one">
+    @php($design = auth()->user()->designTheme())
+    <x-section title="Darstellung">
+        <div class="row wr">
+            <span class="g">Design<small>Gilt nur für dein Konto, Standard ist Dunkel</small></span>
+            <div class="seg" role="group" aria-label="Design" wire:ignore>
+                <button type="button" data-theme-set="dark" aria-pressed="{{ $design === 'dark' ? 'true' : 'false' }}">Dunkel</button>
+                <button type="button" data-theme-set="light" aria-pressed="{{ $design === 'light' ? 'true' : 'false' }}">Hell</button>
+            </div>
+        </div>
+    </x-section>
+</div>

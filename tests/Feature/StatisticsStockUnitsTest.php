@@ -86,11 +86,10 @@ it('zeigt den Bestand je Einheit in der Kategorieliste', function () {
     $html = $this->actingAs($this->manager)->get(route('product-categories.index'))->assertOk()->getContent();
     $text = preg_replace('/\s+/', ' ', strip_tags($html));
 
-    expect($text)->toContain('Gesamtbestand')
-        ->toContain('Öl #d4af37') // Zeile der Kategorie Öl
-        ->toMatch('/Öl .*? 2 1\.750,5 kg 2,5 kg 1\.748 kg/u')
-        ->toMatch('/Alkohol .*? 1 500 L 0 L 500 L/u')
-        ->toMatch('/Flaschen .*? 1 200 Stück 0 Stück 200 Stück/u');
+    expect($text)->toContain('Gesamt Reserviert Verfügbar')
+        ->toMatch('/Öl .*? 2 Produkte 1\.750,5 kg 2,5 kg 1\.748 kg/u')
+        ->toMatch('/Alkohol .*? 1 Produkt 500 L 0 L 500 L/u')
+        ->toMatch('/Flaschen .*? 1 Produkt 200 Stück 0 Stück 200 Stück/u');
 });
 
 it('zeigt den Bestand je Einheit in der Kategorievorschau', function () {

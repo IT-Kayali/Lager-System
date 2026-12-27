@@ -1,24 +1,79 @@
-<x-layouts.premium title="Dashboard" subtitle="Übersicht über Lager, Reservierungen, Angebote und Verkauf.">
-<x-slot name="head">
-    <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}?v={{ filemtime(public_path('css/dashboard.css')) }}">
-</x-slot>
-<section class="dashboard-kpi-grid">
-@foreach ([['products.index','bi-box-seam','Inventar',$stats['products'],'Produkte'],['offers.index','bi-calendar-check','Reserviert',$stats['reservations'],'Aktive Reservierungen'],['offers.index','bi-receipt-cutoff','Vertrieb',$stats['offers'],'Angebote gesamt']] as $kpi)
-<a href="{{ route($kpi[0]) }}" class="dashboard-kpi-card"><div class="dashboard-kpi-top"><span class="dashboard-kpi-icon"><i class="bi {{ $kpi[1] }}"></i></span><span class="dashboard-kpi-pill">{{ $kpi[2] }}</span></div><div class="dashboard-kpi-value">{{ $kpi[3] }}</div><div class="dashboard-kpi-label">{{ $kpi[4] }}</div></a>
-@endforeach
-</section>
-<section class="dashboard-main-grid">
-@php($rankingPrefix = $rankingLimit === null ? 'Alle Artikel –' : 'Top '.$rankingLimit)
-<div class="dashboard-panel"><div class="dashboard-panel-header"><div><h2>Verkaufsstatistik</h2><p>Auswertung erledigter Verkäufe nach verkaufter Menge · {{ $topSellingProducts->count() }} von {{ $rankingTotal }} Artikeln je Liste.</p></div>
-</div>
-<div class="dashboard-ranking-toolbar"><div class="dashboard-ranking-presets" role="group" aria-label="Anzahl der Artikel"><span class="dashboard-ranking-caption">Anzeigen</span>@foreach ([10, 25, 50, 100] as $preset)<a href="{{ route('dashboard', ['anzahl' => $preset]) }}" class="dashboard-ranking-chip {{ $rankingLimit === $preset ? 'active' : '' }}" @if($rankingLimit === $preset) aria-current="true" @endif>{{ $preset }}</a>@endforeach<a href="{{ route('dashboard', ['anzahl' => 'alle']) }}" class="dashboard-ranking-chip {{ $rankingLimit === null ? 'active' : '' }}" @if($rankingLimit === null) aria-current="true" @endif>Alle</a></div>
-<form method="GET" action="{{ route('dashboard') }}" class="dashboard-ranking-form"><label for="ranking_limit">Eigene Anzahl</label><input id="ranking_limit" name="anzahl" type="number" min="1" max="{{ \App\Http\Controllers\DashboardController::RANKING_MAX }}" step="1" inputmode="numeric" value="{{ $rankingLimit }}" placeholder="z. B. 30" required><button type="submit" class="dashboard-ranking-button"><i class="bi bi-check2"></i> Übernehmen</button></form></div><div class="dashboard-ranking-grid">
-@foreach ([[$rankingPrefix.' meistverkauft',$topSellingProducts],[$rankingPrefix.' am wenigsten verkauft',$leastSellingProducts]] as $ranking)
-<div class="dashboard-ranking-block"><h3>{{ $ranking[0] }}</h3><div class="dashboard-ranking-list">@forelse($ranking[1] as $index=>$product)<a href="{{ route('products.show',$product->name) }}" class="dashboard-ranking-row"><span class="dashboard-rank">{{ $index+1 }}</span><span class="dashboard-product-name">{{ $product->name }}</span><strong>{{ \App\Support\GermanNumber::quantity($product->sold_quantity) }}</strong></a>@empty<div class="dashboard-empty">Noch keine Produkte vorhanden.</div>@endforelse</div></div>
-@endforeach
-</div></div>
-<div class="dashboard-side-column">
-<aside class="dashboard-panel dashboard-stock-panel"><div class="dashboard-panel-header"><div><h2>Lagerstatus</h2><p>Bestandslage und Warnungen.</p></div></div><div class="dashboard-stock-list"><a href="{{ route('warnings.index',['filter'=>'critical']) }}" class="dashboard-stock-item critical"><b>Kritisch</b><span>{{ $stats['critical'] }}</span></a><a href="{{ route('warnings.index',['filter'=>'low']) }}" class="dashboard-stock-item low"><b>Niedrig</b><span>{{ $stats['low'] }}</span></a><a href="{{ route('products.index') }}" class="dashboard-stock-item"><b>Produkte prüfen</b><span>{{ $stats['products'] }}</span></a></div><a href="{{ route('warnings.index') }}" class="dashboard-detail-link">Detailbericht öffnen →</a></aside>
-<aside class="dashboard-panel dashboard-activities"><div class="dashboard-panel-header"><div><h2>Letzte Aktivitäten</h2><p>Die neuesten Systemaktionen.</p></div></div><div class="dashboard-compact-list">@forelse($latestActivities->take(4) as $activity)<div class="dashboard-compact-row"><span><b>{{ $activity['action'] }}</b><small>{{ $activity['subject'] }} · {{ $activity['user'] }}</small></span><time>{{ $activity['time'] }}</time></div>@empty<div class="dashboard-empty">Noch keine Aktivitäten vorhanden.</div>@endforelse</div><button type="button" class="dashboard-detail-link dashboard-button" data-dialog-open="activityModal" aria-controls="activityModal">Mehr anzeigen →</button></aside>
-</div></section>
-<dialog id="activityModal" class="dashboard-modal"><div class="dashboard-modal-card"><div class="dashboard-modal-header"><div><h2>Letzte Aktivitäten</h2><p>Datum/Uhrzeit, Benutzer, Aktion und betroffener Datensatz.</p></div><button type="button" data-dialog-close="activityModal" aria-label="Dialog schließen">×</button></div><div class="dashboard-modal-list">@forelse($latestActivities as $activity)<div class="dashboard-modal-row"><b>{{ $activity['date'] }}</b><span>{{ $activity['user'] }}</span><span>{{ $activity['action'] }}</span><span>{{ $activity['subject'] }}</span></div>@empty<div class="dashboard-empty">Noch keine Aktivitäten vorhanden.</div>@endforelse</div></div></dialog></x-layouts.premium>
+@php
+    use App\Http\Controllers\DashboardController;
+    use App\Support\Ui;
+
+    $rankingPrefix = $rankingLimit === null ? 'Alle Artikel –' : 'Top '.$rankingLimit;
+    $presets = [10, 25, 50, 100];
+@endphp
+
+<x-layouts.premium title="Dashboard">
+    <x-slot name="actions">
+        <a class="btn pri" href="{{ route('offers.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Neues Angebot</a>
+    </x-slot>
+
+    <x-kpis :items="[
+        ['label' => 'Produkte', 'value' => $stats['products'], 'tone' => 'products', 'icon' => 'box-seam', 'url' => route('products.index')],
+        ['label' => 'Aktive Reservierungen', 'value' => $stats['reservations'], 'tone' => 'stats', 'icon' => 'layers', 'url' => route('offers.index', ['status' => 'reserved'])],
+        ['label' => 'Angebote gesamt', 'value' => $stats['offers'], 'tone' => 'offers', 'icon' => 'receipt', 'url' => route('offers.index')],
+        ['label' => 'Kritische Bestände', 'value' => $stats['critical'], 'tone' => 'warnings', 'icon' => 'exclamation-triangle', 'url' => route('warnings.index', ['filter' => 'critical'])],
+    ]" />
+
+    <div class="g2">
+        <x-section title="Verkaufsrangliste" :sub="'Erledigte Verkäufe nach Menge, '.$topSellingProducts->count().' von '.$rankingTotal.' Artikeln je Liste'">
+            <x-slot:actions>
+                <span class="rkf">
+                    <span class="seg" role="group" aria-label="Anzahl der Artikel">
+                        @foreach ($presets as $preset)
+                            <a href="{{ route('dashboard', ['anzahl' => $preset]) }}" @if ($rankingLimit === $preset) aria-current="true" @endif>{{ $preset }}</a>
+                        @endforeach
+                        <a href="{{ route('dashboard', ['anzahl' => 'alle']) }}" @if ($rankingLimit === null) aria-current="true" @endif>Alle</a>
+                    </span>
+                    <form method="GET" action="{{ route('dashboard') }}">
+                        <input class="in num" id="rkn" name="anzahl" type="number" min="1" max="{{ DashboardController::RANKING_MAX }}" step="1" inputmode="numeric" autocomplete="off" value="{{ $rankingLimit !== null && ! in_array($rankingLimit, $presets, true) ? $rankingLimit : '' }}" placeholder="Eigene" aria-label="Eigene Anzahl" title="Eigene Anzahl, mit Enter übernehmen" data-auto-submit required>
+                    </form>
+                </span>
+            </x-slot:actions>
+            <div class="half">
+                @foreach ([[$rankingPrefix.' meistverkauft', $topSellingProducts], [$rankingPrefix.' am wenigsten verkauft', $leastSellingProducts]] as [$heading, $ranking])
+                    <div>
+                        <h3>{{ $heading }}</h3>
+                        @forelse ($ranking as $product)
+                            <a class="row" href="{{ route('products.show', $product->name) }}"><span class="rk num">{{ $loop->iteration }}</span><span class="g trunc">{{ $product->name }}</span><span class="num nowrap"><strong>{{ Ui::quantity($product->sold_quantity) }}</strong> {{ Ui::unit($product->unit) }}</span></a>
+                        @empty
+                            <div class="empty">Noch keine Produkte vorhanden.</div>
+                        @endforelse
+                    </div>
+                @endforeach
+            </div>
+        </x-section>
+
+        <div class="stack">
+            <x-section title="Lagerstatus">
+                @foreach ([['bad', 'Kritisch', $stats['critical'], route('warnings.index', ['filter' => 'critical'])], ['warn', 'Niedrig', $stats['low'], route('warnings.index', ['filter' => 'low'])], ['ok', 'Ausreichend', $stats['products'] - $stats['critical'] - $stats['low'], route('products.index', ['status' => 'ok'])]] as [$tone, $label, $count, $url])
+                    <a class="row" href="{{ $url }}"><span class="g"><x-status :tone="$tone">{{ $label }}</x-status></span><b class="num">{{ $count }}</b><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                @endforeach
+            </x-section>
+
+            <x-section title="Letzte Aktivitäten">
+                <x-slot:actions><button type="button" class="btn" data-dialog-open="activityModal">Alle anzeigen</button></x-slot:actions>
+                @forelse ($latestActivities->take(4) as $activity)
+                    <x-activity-row :activity="$activity" />
+                @empty
+                    <div class="empty">Noch keine Aktivitäten vorhanden.</div>
+                @endforelse
+            </x-section>
+        </div>
+    </div>
+
+    <dialog id="activityModal" class="weit" aria-labelledby="activityModalTitle">
+        <h2 id="activityModalTitle">Letzte Aktivitäten</h2>
+        <div class="lgl">
+            @forelse ($latestActivities as $activity)
+                <div class="row"><span class="g"><b>{{ $activity['action'] }}</b><small>{{ collect([$activity['subject'] !== '—' ? $activity['subject'] : null, $activity['user']])->filter()->implode(', ') }}</small></span><span class="right num v">{{ $activity['date'] }}</span></div>
+            @empty
+                <div class="empty">Noch keine Aktivitäten vorhanden.</div>
+            @endforelse
+        </div>
+        <div class="a"><button type="button" class="btn pri" data-dialog-close="activityModal">Schließen</button></div>
+    </dialog>
+</x-layouts.premium>

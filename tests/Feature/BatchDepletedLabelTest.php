@@ -24,7 +24,7 @@ it('kennzeichnet leere Chargen in der Chargenliste als ausgebucht', function () 
 
     $html = $this->actingAs($manager)->get(route('batches.index'))->assertOk()->getContent();
 
-    expect(substr_count($html, 'batch-row-depleted'))->toBe(1)
+    expect(substr_count($html, '<tr class="aus">'))->toBe(1)
         ->and(substr_count($html, 'Ausgebucht</span>'))->toBe(1)
         ->and($html)->toContain('LEER-0001')
         ->toContain('VOLL-0002')
@@ -38,8 +38,8 @@ it('zeigt leere Chargen im Produktdetail weiter an und kennzeichnet sie', functi
 
     expect($html)->toContain('LEER-0001')
         ->toContain('VOLL-0002')
-        ->and(substr_count($html, 'batch-preview-card depleted'))->toBe(1)
-        ->and(substr_count($html, 'batch-depleted-badge'))->toBe(1);
+        ->and(substr_count($html, '<tr class="aus"'))->toBe(1)
+        ->and(substr_count($html, '<small>Ausgebucht</small>'))->toBe(1);
 });
 
 it('lässt das Löschen leerer Chargen weiterhin zu', function () {

@@ -1,52 +1,48 @@
 <?php
 
+/** Eine Gestaltung für alle Seiten und Rollen: css/erp.css, gemeinsamer Kopf, gemeinsame Suchleiste. */
 it('loads the unified app chrome and application theme globally from the premium layout head', function () {
     $layout = file_get_contents(resource_path('views/components/layouts/premium.blade.php'));
 
     expect($layout)
         ->toContain("route('application.theme.css')")
-        ->toContain("asset('css/csp/application-theme.css')")
-        ->toContain("asset('css/csp/unified-app-chrome.css')")
-        ->toContain("asset('css/csp/app-sidebar.css')");
+        ->toContain("asset('css/erp.css')")
+        ->toContain("@include('partials.app-sidebar')")
+        ->toContain("@include('partials.app-tabs')");
 });
 
-it('removes the global header quick actions visually on every premium page', function () {
-    $chrome = file_get_contents(public_path('css/csp/unified-app-chrome.css'));
+it('shows only page specific actions in the header of every premium page', function () {
+    $layout = file_get_contents(resource_path('views/components/layouts/premium.blade.php'));
+    $head = substr($layout, strpos($layout, '<div class="head">'));
+    $head = substr($head, 0, strpos($head, '{{ $slot }}'));
 
-    expect($chrome)
-        ->toContain('.premium-topbar > div:last-child:not(:first-child)')
-        ->toContain('display: none !important;');
+    expect($head)
+        ->toContain("{{ \$actions ?? '' }}")
+        ->not->toContain('route(')
+        ->not->toContain('href=');
 });
 
-it('keeps the page header inset with additional top and right spacing', function () {
-    $chrome = file_get_contents(public_path('css/csp/unified-app-chrome.css'));
+it('keeps the page header and content on one shared spacing', function () {
+    $styles = file_get_contents(public_path('css/erp.css'));
 
-    expect($chrome)
-        ->toContain('padding: 34px 54px 52px !important;')
-        ->toContain('margin: 0 0 30px !important;')
-        ->toContain('border-radius: 20px !important;');
+    expect($styles)
+        ->toContain('.app{display:grid;')
+        ->toContain('.head{display:flex;')
+        ->toContain('margin-bottom:16px;');
 });
 
 it('covers the main search and filter toolbars with one shared design', function () {
-    $chrome = file_get_contents(public_path('css/csp/unified-app-chrome.css'));
-
-    foreach ([
-        '.products-page-actions',
-        '.category-page-actions',
-        '.batches-page-actions',
-        '.offers-page-actions',
-        '.suppliers-toolbar-card',
-        '.customers-search-inline',
-        'section.premium-card > form.premium-toolbar',
-        'section.premium-card > form.premium-search',
-        '.stats-filter-card',
-    ] as $selector) {
-        expect($chrome)->toContain($selector);
+    foreach (['offers', 'customers', 'products', 'product-categories', 'batches', 'suppliers', 'branch-withdrawals', 'warehouse-offers', 'warnings', 'security'] as $page) {
+        expect(file_get_contents(resource_path("views/pages/{$page}/index.blade.php")))
+            ->toContain('<x-list-tools');
     }
 
-    expect($chrome)
-        ->toContain('min-height: 48px !important;')
-        ->toContain('grid-template-columns: minmax(300px, 1.35fr) minmax(240px, .9fr) auto !important;');
+    expect(file_get_contents(resource_path('views/components/list-tools.blade.php')))
+        ->toContain('role="search"')
+        ->toContain('data-live-form');
+
+    expect(file_get_contents(public_path('css/erp.css')))
+        ->toContain('.tools{display:flex;');
 });
 
 it('keeps page specific action buttons available outside the removed global header actions', function () {
@@ -55,7 +51,7 @@ it('keeps page specific action buttons available outside the removed global head
     $categoryPage = file_get_contents(resource_path('views/pages/product-categories/index.blade.php'));
 
     expect($productPage)
-        ->toContain('Produkt hinzufügen')
+        ->toContain("route('products.create')")
         ->toContain('Excel exportieren')
         ->toContain('Excel importieren');
 
@@ -63,35 +59,37 @@ it('keeps page specific action buttons available outside the removed global head
         ->toContain('Neues Angebot')
         ->not->toContain('PDF-Vorlagen');
 
-    expect($categoryPage)->toContain('Neue Kategorie');
+    expect($categoryPage)->toContain("route('product-categories.create')");
 });
 
 it('contains responsive toolbar rules for smaller screens', function () {
-    $chrome = file_get_contents(public_path('css/csp/unified-app-chrome.css'));
+    $styles = file_get_contents(public_path('css/erp.css'));
 
-    expect($chrome)
-        ->toContain('@media (max-width: 1240px)')
-        ->toContain('@media (max-width: 820px)')
-        ->toContain('@media (max-width: 560px)');
+    expect($styles)
+        ->toContain('@media (max-width:1180px)')
+        ->toContain('@media (max-width:860px)')
+        ->toContain('@media (max-width:640px)')
+        ->toContain('@media (pointer:coarse)')
+        ->toContain('@media (prefers-reduced-motion:reduce)');
 });
 
-
-it('keeps all ERP list filters in one desktop row and prices use the shared toolbar', function () {
-    $layout = file_get_contents(public_path('css/csp/premium-layout.css'));
-    $chrome = file_get_contents(public_path('css/csp/unified-app-chrome.css'));
+it('lets the price page use the shared toolbar and form fields', function () {
     $prices = file_get_contents(resource_path('views/pages/prices/index.blade.php'));
 
-    expect($layout)
-        ->toContain('flex-wrap:nowrap !important;')
-        ->toContain('flex:0 1 170px !important;');
-
-    expect($chrome)
-        ->toContain('.erp-list-filter-form,')
-        ->toContain('section.premium-card > form.premium-toolbar.erp-list-filter-form')
-        ->toContain('flex-wrap: nowrap !important;')
-        ->toContain('@media (max-width: 820px)');
-
     expect($prices)
-        ->toContain('class="premium-toolbar erp-list-filter-form"')
+        ->toContain('<div class="tools">')
+        ->toContain('data-auto-submit')
         ->not->toContain('<div class="premium-search">');
+});
+
+it('offers dark and light design with dark as the default', function () {
+    $user = App\Models\User::factory()->create(['role' => App\Models\User::ROLE_MANAGER, 'is_active' => true]);
+
+    $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('data-theme="dark"', false);
+
+    $this->putJson('/konto/darstellung', ['theme' => 'light'])->assertSuccessful();
+    expect($user->fresh()->designTheme())->toBe('light');
+
+    $this->putJson('/konto/darstellung', ['theme' => 'bunt'])->assertUnprocessable();
+    expect($user->fresh()->designTheme())->toBe('light');
 });

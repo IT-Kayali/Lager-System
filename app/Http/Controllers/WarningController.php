@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -39,7 +41,15 @@ class WarningController extends Controller
             'warning' => $allProducts->whereIn('status', ['low', 'critical'])->count(),
         ];
 
-        $searchedProducts = $this->searchRows($allProducts, $search, $searchField, $exact);
+        [$category, $supplier] = $this->rowFilters($request);
+        $searchedProducts = $this->narrowRows($this->searchRows($allProducts, $search, $searchField, $exact), $category, $supplier);
+
+        $filterCounts = [
+            'all' => $searchedProducts->count(),
+            'low' => $searchedProducts->where('status', 'low')->count(),
+            'critical' => $searchedProducts->where('status', 'critical')->count(),
+        ];
+        $filterCounts['warning'] = $filterCounts['low'] + $filterCounts['critical'];
 
         return view('pages.warnings.index', [
             'products' => $this->filteredRows($searchedProducts, $filter),
@@ -48,7 +58,28 @@ class WarningController extends Controller
             'search' => $search,
             'searchField' => $searchField,
             'exact' => $exact,
+            'filterCounts' => $filterCounts,
+            'category' => $category,
+            'supplier' => $supplier,
+            'categories' => ProductCategory::query()->orderByRaw('LOWER(name) ASC')->orderBy('id')->pluck('name', 'id'),
+            'suppliers' => Supplier::query()->orderByRaw('LOWER(company_name) ASC')->orderBy('id')->pluck('company_name', 'id'),
         ]);
+    }
+
+    /** @return array{0: int|null, 1: int|null} Kategorie und Lieferant aus der Adresse */
+    private function rowFilters(Request $request): array
+    {
+        $id = fn (string $key): ?int => filter_var($request->query($key), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
+
+        return [$id('category'), $id('supplier')];
+    }
+
+    private function narrowRows(Collection $rows, ?int $category, ?int $supplier): Collection
+    {
+        return $rows
+            ->when($category !== null, fn (Collection $items) => $items->filter(fn (array $row) => $row['product']->categories->contains('id', $category)))
+            ->when($supplier !== null, fn (Collection $items) => $items->filter(fn (array $row) => (int) $row['product']->supplier_id === $supplier))
+            ->values();
     }
 
     public function export(Request $request): BinaryFileResponse
@@ -69,7 +100,7 @@ class WarningController extends Controller
         }
 
         $products = $this->filteredRows(
-            $this->searchRows($this->productRows(), $search, $searchField, $exact),
+            $this->narrowRows($this->searchRows($this->productRows(), $search, $searchField, $exact), ...$this->rowFilters($request)),
             $filter
         );
 
@@ -139,14 +170,15 @@ class WarningController extends Controller
 
     private function productRows(): Collection
     {
-        return Product::query()
+        $products = Product::query()
             ->active()
-            ->with([
-                'supplierRecord',
-                'batches' => fn ($query) => $query->orderBy('received_at')->orderBy('id'),
-            ])
+            ->with(['supplierRecord', 'categories'])
             ->orderBy('name')
-            ->get()
+            ->get();
+
+        Product::preloadStock($products);
+
+        return $products
             ->map(function (Product $product) {
                 return [
                     'product' => $product,
