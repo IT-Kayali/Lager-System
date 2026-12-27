@@ -13,23 +13,24 @@ Das System verbindet Produkt- und Chargenverwaltung, FIFO-Lagerlogik, Kunden und
 | Version | Inhalt | Stand |
 | --- | --- | --- |
 | `v1.2.0` | Produktivstand vor dem neuen Design (`main` nach PR #202, Commit `ed3043c`) | Sicherungspunkt vom 27.12.2026 |
-| `v2.0.0` | Neues einheitliches Design für alle Rollen | Fachliche Abnahme und Installation auf dem Produktivserver ausstehend |
+| `v2.0.0` | Neues einheitliches Design für alle Rollen | Installiert und vom Betreiber bestätigt am 27.12.2026 (PR #203); Migrationen `2026_12_27_200000_set_primary_buttons_to_logo_gold` und `2026_12_27_210000_add_theme_to_users_table` |
 
-**Was die Versionen sichern:** nur den Programmcode. Datenbank, `.env` und hochgeladene Dateien liegen nicht auf GitHub. Vor der Installation von `v2.0.0` wird deshalb zusätzlich ein geprüftes Datenbank-Backup auf dem Server erstellt.
+**Was die Versionen sichern:** nur den Programmcode. Datenbank, `.env` und hochgeladene Dateien liegen nicht auf GitHub. Vor der Installation von `v2.0.0` wurde deshalb zusätzlich ein geprüftes Backup auf dem Server erstellt; es wird ab dem 10.01.2027 automatisch gelöscht, sofern kein Fehler gemeldet wird.
 
 **Zurück von `v2.0.0` auf `v1.2.0`** (Wartungsmodus, sauberer Git-Stand):
 
 ```bash
 cd /var/www/lager-system
 php artisan down
-php artisan migrate:rollback --force --path=database/migrations/2026_12_27_210000_add_theme_to_users_table.php --path=database/migrations/2026_12_27_200000_set_primary_buttons_to_logo_gold.php
 git switch --detach v1.2.0
 npm run build
-php artisan optimize:clear
+php artisan route:cache
+php artisan view:clear
+php artisan view:cache
 php artisan up
 ```
 
-Die Migrationen werden vor dem Codewechsel zurückgenommen, weil ihre Dateien in `v1.2.0` fehlen. Beide betreffen nur die Darstellung (Spalte `users.theme`, Knopffarbe); Bestände, Preise, Angebote und Guthaben ändern sie nicht. Ein Zurückspielen der Datenbank ist für diesen Weg nicht nötig und würde neue produktive Daten überschreiben. Anschließend PHP-FPM neu laden und den Server wieder mit `main` abgleichen, sobald die Ursache behoben ist.
+Die beiden Migrationen bleiben bestehen: Laravel sperrt `migrate:rollback` in Produktion (`DB::prohibitDestructiveCommands`), und `v1.2.0` läuft mit der zusätzlichen Spalte `users.theme`. Nur die Knopffarbe bleibt Gold und lässt sich in den Einstellungen zurückstellen. Ein Zurückspielen der Datenbank ist für diesen Weg nicht nötig und würde neue produktive Daten überschreiben. Anschließend PHP-FPM neu laden und den Server wieder mit `main` abgleichen, sobald die Ursache behoben ist.
 
 ### Neues Design (`v2.0.0`)
 
@@ -44,9 +45,9 @@ Die Migrationen werden vor dem Codewechsel zurückgenommen, weil ihre Dateien in
 - Rechte, Feldnamen, FIFO, Reservierungen und Preisberechnung bleiben unverändert. Keine neuen Pakete.
 - Bekannte Einschränkung (unverändert): „2.000“ ohne Komma wird in Mengen- und Mindestbestandsfeldern als 2 gelesen.
 
-## Aktueller Projekt- und Produktionsstand – 26.12.2026
+## Aktueller Projekt- und Produktionsstand – 27.12.2026
 
-**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #202 (Statistik: Jahresübersicht Verkauf als Excel und PDF, 26.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
+**Letzter produktiv bestätigter Funktionsstand:** `main` nach PR #203 (Neues Design `v2.0.0`, 27.12.2026). Alle unten aufgeführten Pull Requests sind gemergt und auf dem Produktivserver installiert.
 
 | Arbeitspaket | GitHub / Funktionscommit | Produktivstatus |
 | --- | --- | --- |
@@ -90,6 +91,7 @@ Die Migrationen werden vor dem Codewechsel zurückgenommen, weil ihre Dateien in
 | Lager-Glocke: Browser-Hinweise mit Klingelton bei geöffneter Seite | [#200](https://github.com/IT-Kayali/Lager-System/pull/200) · gemergt | Installiert am 23.12.2026; keine Migration, kein neues Paket |
 | Statistik: meistgefragte Produkte je Filiale aus Filialausgängen (kg/L/Stück, „Mehr anzeigen“) | [#201](https://github.com/IT-Kayali/Lager-System/pull/201) · gemergt | Installiert am 23.12.2026; keine Migration |
 | Statistik: Jahresübersicht Verkauf je Monat als Excel und PDF (Netto/MwSt./Brutto, Mengen, Kategorien, alle verkauften Produkte, Top-Kunden, Filialausgänge) | [#202](https://github.com/IT-Kayali/Lager-System/pull/202) · gemergt | Installiert am 26.12.2026; keine Migration, kein neues Paket |
+| Neues einheitliches Design für alle Rollen (`v2.0.0`) | [#203](https://github.com/IT-Kayali/Lager-System/pull/203) · gemergt | Installiert am 27.12.2026; zwei Migrationen nur für die Darstellung |
 
 Für PR #162–#165 sind die GitHub-Actions-Testläufe unter PHP 8.4 und 8.5 sowie der Linter erfolgreich abgeschlossen (Runs #540, #542, #544 und #546). Für diese vier Updates sind keine Datenbankmigrationen, zusätzlichen Abhängigkeiten oder Vite-Builds erforderlich. Die Änderungen an Export und Import verändern bei der Installation keine gespeicherten Preise, Bestände oder Angebote. Eine Preisübernahme erfolgt weiterhin erst nach bestätigter Importvorschau.
 
